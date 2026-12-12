@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1140" viewBox="0 0 1440 1140" font-family="Segoe UI,Arial,sans-serif">
+<rect x="0" y="0" width="1440" height="1140" rx="0" fill="#101D23"/>
+<text x="60" y="73" fill="#F4F1E7" font-size="45" font-weight="700">АС-001 «Байкал»</text>
+<text x="390" y="70" fill="#F4F1E7" font-size="28" font-weight="400">Схема эвакуационного состава</text>
+<text x="1070" y="68" fill="#FFCB7B" font-size="19" font-weight="700">30 ВАГОНОВ   +   ЛОКОМОТИВ</text>
+<text x="60" y="116" fill="#BDD0D5" font-size="20" font-weight="400">Нумерация от локомотива к хвосту. Каждая строка продолжается слева на следующей.</text>
+<rect x="60" y="151" width="16" height="16" rx="3" fill="#84C8E6"/>
+<text x="86" y="166" fill="#F4F1E7" font-size="18" font-weight="400">Служебные</text>
+<rect x="324" y="151" width="16" height="16" rx="3" fill="#FFCB7B"/>
+<text x="350" y="166" fill="#F4F1E7" font-size="18" font-weight="400">Жилые</text>
+<rect x="588" y="151" width="16" height="16" rx="3" fill="#EF9778"/>
+<text x="614" y="166" fill="#F4F1E7" font-size="18" font-weight="400">Технические</text>
+<rect x="852" y="151" width="16" height="16" rx="3" fill="#AEC0BC"/>
+<text x="878" y="166" fill="#F4F1E7" font-size="18" font-weight="400">Грузовые</text>
+<rect x="1116" y="151" width="16" height="16" rx="3" fill="#7DD9B2"/>
+<text x="1142" y="166" fill="#F4F1E7" font-size="18" font-weight="400">Медицина и приём</text>
+<rect x="60" y="212" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="224" width="44" height="32" rx="4" fill="#84C8E6"/>
+<text x="81" y="247" fill="#101D23" font-size="21" font-weight="700">01</text>
+<text x="72" y="293" fill="#84C8E6" font-size="22" font-weight="600">Командный</text>
+<text x="129" y="246" fill="#F4F1E7" font-size="17" font-weight="400">Капитан</text>
+<rect x="312" y="263" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="212" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="224" width="44" height="32" rx="4" fill="#84C8E6"/>
+<text x="347" y="247" fill="#101D23" font-size="21" font-weight="700">02</text>
+<text x="338" y="293" fill="#84C8E6" font-size="22" font-weight="600">Радиорубка</text>
+<rect x="578" y="263" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="212" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="224" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="613" y="247" fill="#101D23" font-size="21" font-weight="700">03</text>
+<text x="604" y="293" fill="#FFCB7B" font-size="22" font-weight="600">Экипаж</text>
+<rect x="844" y="263" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="212" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="224" width="44" height="32" rx="4" fill="#EF9778"/>
+<text x="879" y="247" fill="#101D23" font-size="21" font-weight="700">04</text>
+<text x="870" y="293" fill="#EF9778" font-size="22" font-weight="600">Генераторная</text>
+<rect x="1110" y="263" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="212" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="224" width="44" height="32" rx="4" fill="#EF9778"/>
+<text x="1145" y="247" fill="#101D23" font-size="21" font-weight="700">05</text>
+<text x="1136" y="293" fill="#EF9778" font-size="22" font-weight="600">Мастерская</text>
+<rect x="60" y="334" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="346" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="81" y="369" fill="#101D23" font-size="21" font-weight="700">06</text>
+<text x="72" y="415" fill="#AEC0BC" font-size="22" font-weight="600">Запчасти</text>
+<rect x="312" y="385" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="334" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="346" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="347" y="369" fill="#101D23" font-size="21" font-weight="700">07</text>
+<text x="338" y="415" fill="#AEC0BC" font-size="22" font-weight="600">Инструменты</text>
+<rect x="578" y="385" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="334" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="346" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="613" y="369" fill="#101D23" font-size="21" font-weight="700">08</text>
+<text x="604" y="415" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="844" y="385" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="334" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="346" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="879" y="369" fill="#101D23" font-size="21" font-weight="700">09</text>
+<text x="870" y="415" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="1110" y="385" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="334" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="346" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="1145" y="369" fill="#101D23" font-size="21" font-weight="700">10</text>
+<text x="1136" y="415" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="60" y="456" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="468" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="81" y="491" fill="#101D23" font-size="21" font-weight="700">11</text>
+<text x="72" y="537" fill="#AEC0BC" font-size="22" font-weight="600">Провизия</text>
+<rect x="312" y="507" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="456" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="468" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="347" y="491" fill="#101D23" font-size="21" font-weight="700">12</text>
+<text x="338" y="537" fill="#AEC0BC" font-size="22" font-weight="600">Запасы воды</text>
+<rect x="578" y="507" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="456" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="468" width="44" height="32" rx="4" fill="#84C8E6"/>
+<text x="613" y="491" fill="#101D23" font-size="21" font-weight="700">13</text>
+<text x="604" y="537" fill="#84C8E6" font-size="22" font-weight="600">Кухня</text>
+<rect x="844" y="507" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="456" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="468" width="44" height="32" rx="4" fill="#84C8E6"/>
+<text x="879" y="491" fill="#101D23" font-size="21" font-weight="700">14</text>
+<text x="870" y="537" fill="#84C8E6" font-size="22" font-weight="600">Столовая</text>
+<rect x="1110" y="507" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="456" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="468" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="1145" y="491" fill="#101D23" font-size="21" font-weight="700">15</text>
+<text x="1136" y="537" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<text x="1193" y="490" fill="#F4F1E7" font-size="17" font-weight="400">Чай</text>
+<rect x="60" y="578" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="590" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="81" y="613" fill="#101D23" font-size="21" font-weight="700">16</text>
+<text x="72" y="659" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="312" y="629" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="578" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="590" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="347" y="613" fill="#101D23" font-size="21" font-weight="700">17</text>
+<text x="338" y="659" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="578" y="629" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="578" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="590" width="44" height="32" rx="4" fill="#EF9778"/>
+<text x="613" y="613" fill="#101D23" font-size="21" font-weight="700">18</text>
+<text x="604" y="659" fill="#EF9778" font-size="22" font-weight="600">Отопление</text>
+<rect x="844" y="629" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="578" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="590" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="879" y="613" fill="#101D23" font-size="21" font-weight="700">19</text>
+<text x="870" y="659" fill="#AEC0BC" font-size="22" font-weight="600">Топливо</text>
+<rect x="1110" y="629" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="578" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="590" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="1145" y="613" fill="#101D23" font-size="21" font-weight="700">20</text>
+<text x="1136" y="659" fill="#AEC0BC" font-size="22" font-weight="600">Багаж</text>
+<rect x="60" y="700" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="712" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="81" y="735" fill="#101D23" font-size="21" font-weight="700">21</text>
+<text x="72" y="781" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="312" y="751" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="700" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="712" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="347" y="735" fill="#101D23" font-size="21" font-weight="700">22</text>
+<text x="338" y="781" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<rect x="578" y="751" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="700" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="712" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="613" y="735" fill="#101D23" font-size="21" font-weight="700">23</text>
+<text x="604" y="781" fill="#AEC0BC" font-size="22" font-weight="600">Резерв</text>
+<rect x="844" y="751" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="700" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="712" width="44" height="32" rx="4" fill="#AEC0BC"/>
+<text x="879" y="735" fill="#101D23" font-size="21" font-weight="700">24</text>
+<text x="870" y="781" fill="#AEC0BC" font-size="22" font-weight="600">Оборудование</text>
+<rect x="1110" y="751" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="700" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="712" width="44" height="32" rx="4" fill="#EF9778"/>
+<text x="1145" y="735" fill="#101D23" font-size="21" font-weight="700">25</text>
+<text x="1136" y="781" fill="#EF9778" font-size="22" font-weight="600">Электрощитовая</text>
+<text x="1193" y="734" fill="#F4F1E7" font-size="17" font-weight="400">Ремонт</text>
+<rect x="60" y="822" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="72" y="834" width="44" height="32" rx="4" fill="#FFCB7B"/>
+<text x="81" y="857" fill="#101D23" font-size="21" font-weight="700">26</text>
+<text x="72" y="903" fill="#FFCB7B" font-size="22" font-weight="600">Жилой</text>
+<text x="129" y="856" fill="#F4F1E7" font-size="17" font-weight="400">Размещение</text>
+<rect x="312" y="873" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="326" y="822" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="338" y="834" width="44" height="32" rx="4" fill="#7DD9B2"/>
+<text x="347" y="857" fill="#101D23" font-size="21" font-weight="700">27</text>
+<text x="338" y="903" fill="#7DD9B2" font-size="22" font-weight="600">Лазарет</text>
+<text x="395" y="856" fill="#F4F1E7" font-size="17" font-weight="400">Анна</text>
+<rect x="578" y="873" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="592" y="822" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="604" y="834" width="44" height="32" rx="4" fill="#7DD9B2"/>
+<text x="613" y="857" fill="#101D23" font-size="21" font-weight="700">28</text>
+<text x="604" y="903" fill="#7DD9B2" font-size="22" font-weight="600">Наблюдение</text>
+<text x="661" y="856" fill="#F4F1E7" font-size="17" font-weight="400">Койка</text>
+<rect x="844" y="873" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="858" y="822" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="870" y="834" width="44" height="32" rx="4" fill="#7DD9B2"/>
+<text x="879" y="857" fill="#101D23" font-size="21" font-weight="700">29</text>
+<text x="870" y="903" fill="#7DD9B2" font-size="22" font-weight="600">Карантин</text>
+<text x="927" y="856" fill="#F4F1E7" font-size="17" font-weight="400">Досмотр</text>
+<rect x="1110" y="873" width="14" height="4" rx="0" fill="#748A91"/>
+<rect x="1124" y="822" width="252" height="104" rx="7" fill="#21333B"/>
+<rect x="1136" y="834" width="44" height="32" rx="4" fill="#7DD9B2"/>
+<text x="1145" y="857" fill="#101D23" font-size="21" font-weight="700">30</text>
+<text x="1136" y="903" fill="#7DD9B2" font-size="22" font-weight="600">Посадочный</text>
+<text x="1193" y="856" fill="#F4F1E7" font-size="17" font-weight="400">Платформа</text>
+<rect x="60" y="959" width="1316" height="1" rx="0" fill="#667579"/>
+<text x="60" y="1006" fill="#FFCB7B" font-size="17" font-weight="700">К КАПИТАНУ</text>
+<text x="273" y="1006" fill="#F4F1E7" font-size="22" font-weight="400">30 → 29 → 26 → 01     Посадка, проверка, размещение, доклад</text>
+<text x="60" y="1053" fill="#FFCB7B" font-size="17" font-weight="700">ОБРАТНО</text>
+<text x="273" y="1053" fill="#F4F1E7" font-size="22" font-weight="400">01 → 15 → 30 → 25 → 27     Чай, тоннель, волна, ремонт, осмотр</text>
+<text x="60" y="1105" fill="#BDD0D5" font-size="18" font-weight="400">В каждом вагоне есть сквозной проход. Полоса над дверью указывает номер следующего вагона.</text></svg>
