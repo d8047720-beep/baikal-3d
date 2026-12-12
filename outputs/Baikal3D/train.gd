@@ -638,6 +638,7 @@ func enter_tunnel():
   return
  breach.pending=0.
  breach.turn=0.
+ breach.shutter(0.)
  result=""
  tunnel=34.
  tea=false
@@ -709,7 +710,7 @@ func _input(e):
      announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
    KEY_I:letter()
    KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
-   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("До двери №16. Удерживать E, пока затвор не закроется." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
 
 func letter():
  got_letter=true
@@ -805,7 +806,7 @@ func _physics_process(dt):
   stream_rooms()
   if car==23 and not checked:
    checked=true
-   announce("На полу мокрые следы. За спиной раздался ещё один шаг.")
+   announce("Сверху по обшивке что-то скребёт. Потом стихает.")
    effect(.65)
  for i in doors:
   var b=doors[i]
@@ -995,7 +996,7 @@ func breach_test():
   if DisplayServer.get_name()!="headless":capture_frame("attack")
   simulate_key(KEY_E,true)
  if frames==398:
-  print("TURN ",breach.turn)
+  print("TURN ",breach.turn," SLATS ",breach.slats.filter(func(o):return o.visible).size()," ROOF ",breach.roof.global_position)
   if DisplayServer.get_name()!="headless":capture_frame("lock")
  if frames==480:
   print("SUCCESS ",power," ",result)
