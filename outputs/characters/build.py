@@ -171,44 +171,62 @@ def clothing():
     mesh('Depot jacket',verts,faces,material,weights,uv)
 
 def head():
-    raw,triangles,_=section('Bomber' if infected else 'Denim',lambda x,y,z:y>.657)
-    verts=[];uv=[];weights=[]
-    material=mat('Weathered skin','ffffff',.71)
-    shader=material.node_tree.nodes.get('Principled BSDF')
-    shader.inputs['Subsurface Weight'].default_value=.045
-    tex=material.node_tree.nodes.new('ShaderNodeTexImage')
-    art='06-stages.png' if infected else '17-tea.png'
-    img=bpy.data.images.load(str(folder.parent/'concepts'/art))
-    img.pack()
-    img.filepath='//../concepts/'+art
-    tex.image=img
-    material.node_tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
-    w,h=img.size
-    for x,y,z in raw:
-        y=(y-.800)*1.042
-        if y>.045:y=.045+.78*(y-.045)
-        x*=1.01-.047*min(1,max(0,(-y-.04)/.064))
-        z+=.009 if infected else -.002
-        # Recess eyes and slim the lower jaw under the projecting cheekbones.
-        z-=.005*math.exp(-((abs(x)-.035)/.015)**2-(y/.011)**2)
-        z+=.006*math.exp(-((abs(x)-.038)/.031)**2-((y+.023)/.015)**2)
-        if infected:
-            x*=.96
-            z-=.007*math.exp(-((abs(x)-.046)/.023)**2-((y+.054)/.02)**2)
-        verts.append(H+V((x,y,z)))
-        a=-.09 if infected else -.34
-        u,v=(x*336,-y*350) if infected else (x*951,-y*896)
-        cx,cy=(773,261) if infected else (496,341)
-        if z<.043:
-            u*=.68;v*=.84
-        uv.append(((cx+u*cos(a)-v*sin(a))/w,1-(cy+u*sin(a)+v*cos(a))/h))
-        f=min(1,max(0,(-y-.063)*38))*min(1,max(0,(z-.03)*19))
-        weights.append([('Head',1-f),('Jaw',f)])
-    mesh('Face',verts,triangles,material,weights,uv)
+    # Bake identity while retaining animated eyelids, lashes and gaze.
+    for source in ('base_body','hair_short04' if infected else 'hair_short02'):
+        before=set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(folder/(source+'.glb')))
+        imported=set(bpy.data.objects)-before
+        for o in sorted(imported,key=lambda ob:ob.name):
+            if o.type!='MESH' or not o.data.shape_keys:continue
+            base=o.name=='Body'
+            keys=o.data.shape_keys.key_blocks
+            preset={'gender_male':1.}
+            if base:
+                preset.update({'face_jaw_width_incr':.42,'face_cheekbones_incr':.53,'face_nose_width_incr':.32} if infected else {'face_chin_decr':.22,'face_nose_width_decr':.17})
+            for name,val in preset.items():
+                if name in keys:keys[name].value=val
+            baked=o.shape_key_add(name='Identity',from_mix=True)
+            coords=[o.matrix_world@v.co for v in baked.data]
+            remap={};faces=[];slots=[]
+            uv={}
+            for poly in o.data.polygons:
+                if base and any(coords[i].z<1.414 or (coords[i].z<1.463 and coords[i].y>-.081 and abs(coords[i].x)>.052) or (coords[i].y>.002 and coords[i].z<1.485) or abs(coords[i].x)>.098 for i in poly.vertices):continue
+                faces.append(tuple(remap.setdefault(i,len(remap)) for i in poly.vertices))
+                slots.append(poly.material_index)
+                for l in poly.loop_indices:
+                    uv[o.data.loops[l].vertex_index]=o.data.uv_layers.active.data[l].uv[:]
+            points=[];weights=[]
+            for idx in remap:
+                x,y,z=coords[idx]
+                if o.name=='Eyes':
+                    y-=.0101
+                    z-=.0071
+                p=V((x,z-1.525,-y-.063))*1.065
+                points.append(H+p)
+                jaw=min(1.,max(0.,(-p.y-.066)*80))*min(1.,max(0.,(p.z-.018)*23))
+                weights.append([('Head',1-jaw),('Jaw',jaw)])
+            mats=list(o.data.materials)
+            for m in mats:m.name='Portrait '+('Skin' if base else m.name)
+            obj=mesh('Portrait '+o.name,points,faces,mats[0],weights,[uv[i] for i in remap])
+            for m in mats[1:]:obj.data.materials.append(m)
+            for poly,slot in zip(obj.data.polygons,slots):poly.material_index=slot
+            if base:verts,triangles=points,faces
+            if base or o.name in ('Eyelashes','Eyes'):
+                basis=obj.shape_key_add(name='Basis')
+                for k in keys:
+                    if not k.name.startswith(('blink_','look_')):continue
+                    delta=[(k.data[i].co-keys[0].data[i].co)*1.065 for i in remap]
+                    if max(d.length for d in delta)<.00001:continue
+                    key=obj.shape_key_add(name=k.name,from_mix=False)
+                    for n,d in enumerate(delta):key.data[n].co=basis.data[n].co+d
+        for o in imported:bpy.data.objects.remove(o,do_unlink=True)
+    for img in bpy.data.images:
+        if not img.packed_file:img.pack()
+        img.filepath='//'+img.name+'.png'
     if infected:
         # Project a branched fissure onto the actual cheek and jaw surface.
         from mathutils.bvhtree import BVHTree
-        surface=BVHTree.FromPolygons(verts,triangles,all_triangles=True)
+        surface=BVHTree.FromPolygons(verts,triangles,all_triangles=False)
         crust=mat('Cinder','211916')
         fire=mat('Ember','d56223',.78,1.08)
         paths=[[(57,-12),(53,-29),(43,-34),(49,-47),(36,-57),(34,-70),(21,-79),(25,-97),(12,-109)],
@@ -227,24 +245,6 @@ def head():
             radii=[(.0017 if j==0 else .00096)*(.28+.72*sin(pi*i/len(points)))*random.uniform(.63,1.22) for i in range(len(points))]
             tube('Crust',points,[r*1.65 for r in radii],crust,'Head',6)
             tube('Fissure',[q+Z*r*1.54 for q,r in zip(points,radii)],radii,fire,'Head',6)
-    for k,suffix in sides:
-        mid=H+V((.035*k,-.002,.093))
-        oval('Lid',mid+Y*.014+Z*.004,(.017,.005,.0045),skin,'Lid'+suffix)
-    if infected:
-        oval('Crown',H+V((0,.086,-.009)),(.099,.086,.127),hair,'Head',42)
-    oval('Nape',H+V((0,.032,-.045)),(.091,.108,.088),hair,'Head')
-    # Tapered wavy locks are joined for export.
-    for i in range(104):
-        a=random.uniform(-pi,pi)
-        fall=.046+.081*(1-max(0,cos(a)))+random.uniform(-.015,.014)
-        pts=[];rs=[]
-        for j in range(13):
-            t=j/12
-            b=a+.26*sin(4*a)*t+.12*t+.089*sin(6*t+a*3)
-            r=sin(min(1,t*1.6)*pi*.5)*(.095+.008*sin(12*a+t*7))
-            pts.append(H+V((sin(b)*r,.14-.067*t-fall*t*t,cos(b)*r*1.25-.01)))
-            rs.append((.009+.004*sin(a*7))*(1-.98*t**3))
-        tube('Curl',pts,rs,hair if i%4 else highlights,'Head',6)
     if not infected:
         knit=mat('Oxide red wool','522211')
         rings=[]
@@ -376,7 +376,7 @@ for infected in [False,True]:
             arms[k]=[V((.168*k,1.033,.095)),V((.287*k,.911,.418)),w,w+V((-.141*k,0,.137))]
     armature();head();body()
     bpy.ops.object.select_all(action='DESELECT')
-    parts=[o for o in scene.objects if o.type=='MESH' and o.name not in ('Face','Depot jacket')]
+    parts=[o for o in scene.objects if o.type=='MESH' and not o.name.startswith('Portrait ') and o.name!='Depot jacket']
     for o in parts:o.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]
     bpy.ops.object.join()

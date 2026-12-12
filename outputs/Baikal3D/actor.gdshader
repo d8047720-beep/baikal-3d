@@ -34,10 +34,17 @@ void fragment(){
   SPECULAR=.1;
  }else if(face){
   vec3 c=texture(portrait,UV).rgb;
-  ALBEDO=c*(1.09+thread*.21);
-  EMISSION=c*.42;
-  ROUGHNESS=.84;
-  SPECULAR=.042;
+  vec3 skin=c*vec3(.432,.304,.251);
+  if(infected){
+   float ash=smoothstep(.22,.85,stain*.2+dirt*.8);
+   skin=mix(vec3(dot(c,vec3(.21,.42,.18))),c,.2)*mix(.68,.30,ash)*vec3(.95,.83,.72);
+  }
+  ALBEDO=skin*(.79+thread*.19+stain*.16);
+  NORMAL_MAP=texture(folds,UV).rgb;
+  NORMAL_MAP_DEPTH=.32;
+  EMISSION=skin*.134;
+  ROUGHNESS=.62;
+  SPECULAR=.075;
  }else{
   float wear=smoothstep(.57,.84,thread*.48+stain*.52);
   ALBEDO=dye*(.28+thread*.47+stain*.59+dirt*.34+weave*.089)+vec3(.04,.023,.013)*wear;

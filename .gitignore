@@ -48,3 +48,6 @@
 /outputs/characters/study/characters/*
 !/outputs/characters/study/characters/*.blend
 !/outputs/characters/study/characters/build.py
+!/outputs/characters/base_body.glb
+!/outputs/characters/hair_short02.glb
+!/outputs/characters/hair_short04.glb

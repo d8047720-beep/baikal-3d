@@ -1,4 +1,4 @@
-АС-001 «Байкал»   ·   Проба 08   ·   Жилой вагон №15
+АС-001 «Байкал»   ·   Проба 09   ·   Жилой вагон №15
 Windows x64. Распакуйте архив целиком, запустите Play.cmd. Движок Godot 4.5.1 включён. Для редактирования импортируйте project.godot. Модели создаются во время запуска из train.gd, Fifteen.gd и Breach.gd. У персонажей есть собственные модели Sanka.glb и Burned.glb со встроенными текстурами. Материалы используют actor.gdshader. Сохраните atlas.png и sleeper.gdshader в корне проекта.
 
 Начало в проходе напротив чайного стола. Нажмите пробел и наведите точку на Саньку. Нажимайте E, чтобы продолжить разговор. Опустите взгляд к столу, осмотрите письмо, добавьте сахар и возьмите кружку. Левая кнопка мыши — глоток, R — вернуть на стол. У лампы есть отдельное действие. Снова нажмите пробел или начните движение, чтобы встать.
@@ -19,6 +19,7 @@ J — записи, I — письмо, M — схема, V — звук. Esc �
 https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Для голов и одежды адаптированы модели Mint (CC0 1.0).
+Головы, глаза и волосы адаптированы из CharacterCreator (CC0 1.0).
+https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md
+Основа курток от Mint (CC0 1.0).
 https://mint.gg/free-3d-models/man-in-denim-jacket
-https://mint.gg/free-3d-models/man-in-bomber-jacket

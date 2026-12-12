@@ -7,6 +7,7 @@ var playback:AnimationPlayer
 var clock=0.
 var lift=0.
 var gaze=Vector3(.09,.23,.17)
+var expressions=[]
 var joints={}
 var rest={}
 var axes={}
@@ -32,10 +33,23 @@ func setup(builder,actor):
  var cloth=Shader.new()
  cloth.code=FileAccess.get_file_as_string("res://actor.gdshader")
  for obj in body.find_children("*","MeshInstance3D",true,false):
+  for index in obj.get_blend_shape_count():
+   expressions.append([obj,index,obj.mesh.get_blend_shape_name(index)])
   for i in obj.mesh.get_surface_count():
    var src=obj.mesh.surface_get_material(i)
    if not src:continue
    var key=src.resource_name
+   if key.begins_with("Portrait ") and key!="Portrait Skin":
+    if key.contains("Hair") or key.contains("Eyebrow") or key.contains("Eyelash"):
+     src.metallic_specular=.04
+     src.roughness=.92
+     src.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+     src.alpha_scissor_threshold=.32
+     src.cull_mode=BaseMaterial3D.CULL_DISABLED
+    if key=="Portrait Eye":src.albedo_color=Color(.56,.48,.42)
+    if key=="Portrait Cornea":src.metallic_specular=.12
+    if key=="Portrait Iris":src.albedo_color=Color(.26,.205,.157)
+    continue
    if key.begins_with("Ember") or key=="Old brass":continue
    var m=ShaderMaterial.new()
    m.shader=cloth
@@ -46,7 +60,7 @@ func setup(builder,actor):
    elif key=="Wool":color=Color(.089,.069,.056)
    elif key in ["Hair","Chestnut","Boot leather","Skin"]:color=color.lerp(src.albedo_color,.32)
    m.set_shader_parameter("dye",Vector3(color.r,color.g,color.b))
-   m.set_shader_parameter("face",key=="Weathered skin")
+   m.set_shader_parameter("face",key=="Portrait Skin")
    m.set_shader_parameter("jacket",key=="Depot jacket")
    m.set_shader_parameter("infected",actor=="Burned")
    m.set_shader_parameter("wool",key=="Oxide red wool")
@@ -78,11 +92,17 @@ func face(dt,look,mouth):
  pose("Head",gaze)
  pose("Jaw",Vector3(.118*mouth,0,0))
  var blink=1.-smoothstep(.013,.109,absf(fmod(clock,3.83)-2.51))
- for side in [".L",".R"]:
-  var lid="Lid"+side
-  var parent=skeleton.get_bone_parent(joints[lid])
-  var offset=skeleton.get_bone_global_rest(parent).basis.inverse()*Vector3(0,-.014,.011)
-  skeleton.set_bone_pose_position(joints[lid],skeleton.get_bone_rest(joints[lid]).origin+offset*blink)
+ var horizontal=clampf((look.y-gaze.y)*1.75+.09*sin(floor(clock*1.6)*7.1),-.56,.56)
+ var vertical=clampf(gaze.x-.03+.042*cos(clock*2.),-.4,.4)
+ for e in expressions:
+  var amount=0.
+  match e[2]:
+   "blink_left","blink_right":amount=blink
+   "look_left":amount=maxf(0.,horizontal)
+   "look_right":amount=maxf(0.,-horizontal)
+   "look_up":amount=maxf(0.,vertical)
+   "look_down":amount=maxf(0.,-vertical)
+  e[0].set_blend_shape_value(e[1],amount)
 
 func build(builder):
  setup(builder,"Sanka")
