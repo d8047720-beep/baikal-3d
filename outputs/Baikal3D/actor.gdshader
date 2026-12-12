@@ -6,6 +6,8 @@ uniform vec3 dye;
 uniform bool face;
 uniform bool wool;
 uniform bool jacket;
+uniform vec3 uniform_color=vec3(0.);
+uniform float age=0.;
 uniform bool infected;
 uniform sampler2D folds:hint_normal,filter_linear_mipmap;
 varying vec3 pos;
@@ -20,11 +22,12 @@ void fragment(){
   vec3 original=texture(portrait,UV).rgb;
   float luma=dot(original,vec3(.29,.57,.14));
   vec3 dye2=infected?vec3(.18,.143,.102):vec3(.098,.123,.119);
+  if(uniform_color.r>0.)dye2=uniform_color;
   float patches=smoothstep(.57,.74,thread*.4+stain*.6);
   vec3 canvas=dye2*(.48+thread*.42+stain*.42+weave*.12)*clamp(luma*2.35,.2,2.);
   if(original.r>.8&&abs(original.b-original.r)<.08)canvas*=.47;
   float stripe=1.-smoothstep(.014,.017,abs(pos.y-.928));
-  if(!infected && abs(pos.x)<.207 && pos.z>.156 && pos.z<.437){
+  if(uniform_color.r==0. && !infected && abs(pos.x)<.207 && pos.z>.156 && pos.z<.437){
    canvas=mix(canvas,pos.x>.112?vec3(.31,.078,.041):vec3(.39,.347,.24),stripe*(.74+.23*thread));
   }
   ALBEDO=canvas+patches*vec3(.06,.046,.023);
@@ -35,6 +38,11 @@ void fragment(){
  }else if(face){
   vec3 c=texture(portrait,UV).rgb;
   vec3 skin=c*vec3(.432,.304,.251);
+  if(age>0.){
+   float creases=smoothstep(.82,.99,sin(pos.y*675.+2.4*sin(pos.x*39.)+thread*2.));
+   float forehead=smoothstep(1.285,1.31,pos.y);
+   skin*=1.-age*(.13*thread+.20*creases*forehead+.12*dirt);
+  }
   if(infected){
    float ash=smoothstep(.22,.85,stain*.2+dirt*.8);
    skin=mix(vec3(dot(c,vec3(.21,.42,.18))),c,.2)*mix(.68,.30,ash)*vec3(.95,.83,.72);

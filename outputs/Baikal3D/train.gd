@@ -1,6 +1,7 @@
 extends Node3D
 
 const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
+var passage=preload("res://Passage.gd").new()
 var sleeper
 var player=CharacterBody3D.new()
 var cam=Camera3D.new()
@@ -275,6 +276,7 @@ func room(n):
   fixture(Vector3(0,2.5,z),"grid")
  for k in [-1,1]:
   var z=8.91*k
+  if n==0 and k==1:continue
   var dest=n-k
   for side in [-1,1]:
    box(Vector3(side*1.12,1.24,z),Vector3(1.06,2.55,.14),GREEN)
@@ -288,6 +290,7 @@ func room(n):
    box(Vector3(0,1.1,z),Vector3(1.17,2.2,.15),RED)
    solid(Vector3(0,1.1,z),Vector3(1.15,2.2,.14))
  for i in 6:
+  if n==0 and i>=2:continue
   var z=-7.5+i*3
   for side in [-1,1]:
    if n==15 and i==3 and side==-1:table(z,side,true)
@@ -295,6 +298,7 @@ func room(n):
    elif n in [6,7,11,12,19,20,23,24]:crates(z,side,i,n)
    elif n in [4,5,18,25] and (i%2==0 or side==1):machine(z,side,n,i)
    else:table(z,side,false)
+ if n in [0,1,14]:passage.furnish(self,n)
  flush()
  update_room(n)
 
@@ -358,7 +362,7 @@ func table(z,k,main):
  var x=k*1.09
  var id="table"
  if main:id="tea"
- elif root.name=="Car1":id="captain"
+ elif root.name=="Car1":id="route" if k<0 and z==1.5 else "table"
  elif root.name=="Car5":id="fan"
  elif root.name=="Car14":id="radio"
  solid(Vector3(x,.414,z),Vector3(.94,.828,1.08),id)
@@ -516,6 +520,7 @@ func sky():
 
 func _ready():
  get_tree().auto_accept_quit=false
+ if "--crew-film" in OS.get_cmdline_user_args():Engine.physics_ticks_per_second=24
  check="--test" in OS.get_cmdline_user_args()
  setup_material()
  sleeper=preload("res://Fifteen.gd").new().init(self)
@@ -580,7 +585,7 @@ func _ready():
  sound_start()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
- if "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func sound_start():
  add_child(amb)
@@ -666,7 +671,7 @@ func _input(e):
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventMouseMotion:
-  if "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
+  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
   yaw-=e.relative.x*.0022
   pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
  if e is InputEventMouseButton and e.pressed:
@@ -711,7 +716,7 @@ func _input(e):
      announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
    KEY_I:letter()
    KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
-   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+passage.journal()+"\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
 
 func letter():
  got_letter=true
@@ -733,6 +738,9 @@ func update_all():
 func interact():
  if selected=="":return
  effect(1.7)
+ if passage.PROMPTS.has(selected):
+  passage.interact(selected)
+  return
  match selected:
   "sleep":announce("Тише. Он впервые за двое суток уснул.")
   "sanka":talk()
@@ -768,7 +776,6 @@ func interact():
     power=true
     update_all()
     announce("Вагоны снова освещены. До Карымской осталось немного.")
-  "captain":announce("Капитан по рации    /    Про состав твоей сестры пока тихо, Дим.")
   "fan":announce("На схеме карандашом отмечен вентилятор из пятнадцатого.")
   "radio":announce("Из динамика доносится далёкий шум моря. Или помехи?")
   "motor":announce("Металл дрожит. Под ногами пахнет машинным маслом.")
@@ -786,6 +793,7 @@ func interact():
 
 func _physics_process(dt):
  if not running:return
+ if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
  player.rotation.y=yaw
  cam.rotation.x=pitch
  var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
@@ -828,6 +836,7 @@ func _physics_process(dt):
  var h=cam.get_node("Held")
  h.position=Vector3(.215,-.17,-.41)+Vector3(-.14,.122,.18)*sin(tick*PI/.68)
  h.rotation.x=.65*sin(tick*PI/.68)
+ pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():
   if t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
@@ -838,13 +847,15 @@ func _physics_process(dt):
   selected="sanka"
  if selected=="lamp" and not power:selected=""
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
- var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","crate":"Прочесть бирку","captain":"Вызвать капитана","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
+ var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","crate":"Прочесть бирку","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
+ prompts.merge(passage.PROMPTS)
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
  timer-=dt
  if timer<=0:info.text=""
  if check:test_step()
+ if "--crew" in OS.get_cmdline_user_args():crew_test()
  if "--interactions" in OS.get_cmdline_user_args():interaction_test()
  if "--breach" in OS.get_cmdline_user_args():breach_test()
 
@@ -886,6 +897,9 @@ func _exit_tree():
 
 var mood=0.
 func _process(_delta):
+ if "--crew-film" in OS.get_cmdline_user_args() and frames>0 and frames%104>=16 and frames%104<96:
+  var image=get_viewport().get_texture().get_image()
+  image.save_jpg(ProjectSettings.globalize_path("res://../../work/crew11/%04d.jpg"%(floori(frames/104.)*80+frames%104-16)),.96)
  if loaded.has(15):
   var npc=loaded[15].get_node_or_null("Sanka")
   if npc and running:
@@ -1038,3 +1052,49 @@ func breach_test():
   interact()
   print("REPAIR ",power and repaired)
   shutdown()
+
+func crew_test():
+ var shots=[
+  ["kolya",14,Vector3(.14,0,1.64),Vector3(-1.04,1.22,.84)],
+  ["semen",14,Vector3(.14,0,1.42),Vector3(-1.,1.22,2.19)],
+  ["orlov",1,Vector3(.17,0,1.89),Vector3(-1.,1.21,.86)],
+  ["route",1,Vector3(.06,0,1.68),Vector3(-1.,.844,1.55)],
+  ["orlov",1,Vector3(-.06,0,1.64),Vector3(-1.,1.24,.86)],
+  ["instruments",0,Vector3(.07,0,5.61),Vector3(0,1.147,7.77)],
+  ["driver",0,Vector3(.13,0,6.12),Vector3(-.71,1.22,6.99)],
+  ["plate",0,Vector3(.01,0,6.54),Vector3(.841,1.326,7.665)],
+  ["driver",0,Vector3(.17,0,6.24),Vector3(-.71,1.22,6.99)],
+  ["drawing",0,Vector3(.09,0,6.97),Vector3(-.77,2.16,8.4)],
+  ["driver",0,Vector3(.02,0,6.31),Vector3(-.71,1.22,6.99)]]
+ var step=floori(frames/104.)
+ if step>=shots.size():return
+ var shot=shots[step]
+ match frames%104:
+  0:
+   hud.hide()
+   player.position=shot[2]+Vector3.BACK*(15-shot[1])*18
+   var dir=shot[3]-shot[2]-Vector3.UP*1.61
+   yaw=atan2(-dir.x,-dir.z)
+   pitch=atan2(dir.y,Vector2(dir.x,dir.z).length())
+  12:
+   print("AIM ",shot[0]," actual ",selected)
+   if selected!=shot[0]:
+    push_error("Could not reach "+shot[0])
+    get_tree().quit(1)
+    return
+   interact()
+   if "--crew-film" in OS.get_cmdline_user_args():
+    hud.show()
+    for control in hud.get_children():control.visible=control==info
+  96:hud.hide()
+  22:
+   if shot[0]=="instruments":pitch=-.034
+  101:
+   if DisplayServer.get_name()!="headless":capture_frame(shot[0])
+   if step==shots.size()-1:
+    print("VISITS ",passage.counts)
+    if not (passage.counts.has("name") and passage.counts.has("sketch")):
+     get_tree().quit(1)
+     return
+    shutdown()
+ frames+=1

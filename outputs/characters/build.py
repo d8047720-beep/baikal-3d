@@ -170,6 +170,33 @@ def clothing():
         weights.append([('Spine',1-part),('UpperArm'+suffix,part*(1-m)),('Forearm'+suffix,part*m)])
     mesh('Depot jacket',verts,faces,material,weights,uv)
 
+def driver_details():
+    tweed=mat('Tweed','39332e')
+    seam=mat('Cap seam','584f42')
+    peak=mat('Peak','251e1a')
+    # Sloped eight-panel railway cap and stitched visor.
+    sections=[(.035,.96,0),(.05,1.,0),(.054,1.1,.008),(.076,1.13,.006),(.102,1.07,-.009),(.134,.83,-.022),(.155,.51,-.029),(.165,.01,-.03)]
+    rings=[]
+    for y,r,z in sections:
+        rings.append([H+V((sin(a)*.101*r,y-.016*cos(a)*r+.004*sin(a),cos(a)*.128*r+z)) for a in angles(96)])
+    grids('Tweed',rings,tweed,'Head')
+    for j in range(0,96,12):tube('Gore',[row[j] for row in rings[2:]],.0015,seam,'Head',5)
+    for j in [0,2]:tube('Piping',rings[j]+[rings[j][0]],.0018,seam,'Head',6)
+    oval('Peak',H+V((0,.026,.097)),(.096,.006,.071),peak,'Head',48)
+    greys=[mat('Whiskers'+str(i),c) for i,c in enumerate(['857463','53493d','b19d84','73685b'])]
+    for s in [-1,1]:
+        for j in range(72):
+            t=j/72
+            h=random.uniform(-.003,.003)
+            pts=[]
+            for l in range(8):
+                u=l/7
+                pts.append(H+V((s*(.002+.021*t+.024*u),-.053-.013*t-.023*u*u+h,.116-.013*t+.006*sin(pi*u)-.015*u*u)))
+            tube('Whisker',pts,[.0026*(1-.91*(i/7)**3) for i in range(8)],random.choice(greys),'Head',5)
+        for i in range(16):
+            p=H+V((s*(.076+.008*random.random()),.036,.044+.022*random.random()))
+            tube('Sideburn',[p,p-Y*.03,p-Y*(.052+.02*random.random())+Z*.009],[.005,.004,.001],random.choice(greys),'Head',5)
+
 def head():
     # Bake identity while retaining animated eyelids, lashes and gaze.
     for source in ('base_body','hair_short04' if infected else 'hair_short02'):
@@ -183,6 +210,8 @@ def head():
             preset={'gender_male':1.}
             if base:
                 preset.update({'face_jaw_width_incr':.42,'face_cheekbones_incr':.53,'face_nose_width_incr':.32} if infected else {'face_chin_decr':.22,'face_nose_width_decr':.17})
+            if driver and base:
+                preset.update(face_jaw_width_incr=.68,face_cheekbones_incr=.41,face_nose_width_incr=.67,face_nose_height_incr=.28,face_chin_incr=.34)
             for name,val in preset.items():
                 if name in keys:keys[name].value=val
             baked=o.shape_key_add(name='Identity',from_mix=True)
@@ -202,6 +231,14 @@ def head():
                     y-=.0101
                     z-=.0071
                 p=V((x,z-1.525,-y-.063))*1.065
+                if driver:
+                    p.x*=1.08
+                    if o.name.startswith("Hair") and p.y>.008:
+                        p.y=.008+(p.y-.008)*.63
+                        p.z*=.88
+                    if base and p.y>.038:p.y=.038+(p.y-.038)*.82
+                    if base and p.z>.055 and -.095<p.y<-.01:
+                        p.y-=.006*sin(pi*(p.y+.095)/.085)*min(1,abs(p.x)*25)
                 points.append(H+p)
                 jaw=min(1.,max(0.,(-p.y-.066)*80))*min(1.,max(0.,(p.z-.018)*23))
                 weights.append([('Head',1-jaw),('Jaw',jaw)])
@@ -245,7 +282,8 @@ def head():
             radii=[(.0017 if j==0 else .00096)*(.28+.72*sin(pi*i/len(points)))*random.uniform(.63,1.22) for i in range(len(points))]
             tube('Crust',points,[r*1.65 for r in radii],crust,'Head',6)
             tube('Fissure',[q+Z*r*1.54 for q,r in zip(points,radii)],radii,fire,'Head',6)
-    if not infected:
+    if driver:driver_details()
+    elif not infected:
         knit=mat('Oxide red wool','522211')
         rings=[]
         for j in range(37):
@@ -350,13 +388,15 @@ def clips():
     scene.frame_set(1)
 
 sides=[(-1,'.R'),(1,'.L')]
-for infected in [False,True]:
+import sys
+for label in (['Driver'] if '--driver' in sys.argv else ['Sanka','Burned','Driver']):
+    infected=label=='Burned'
+    driver=label=='Driver'
     random.seed(347)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     bpy.context.preferences.filepaths.save_version=0
     bpy.context.preferences.filepaths.use_auto_save_temporary_files=False
-    label='Burned' if infected else 'Sanka'
     hair=mat('Hair','241911')
     highlights=mat('Chestnut','422c20')
     skin=mat('Skin','573324' if not infected else '50433c')
@@ -399,5 +439,5 @@ for infected in [False,True]:
     data=re.sub(rb'[A-Za-z]:[\\/]Users[\\/][^\x00]+',portable,data)
     data=re.sub(rb'(?<=\x00)[^\x00]{0,160}[\\/]outputs[\\/]concepts[\\/][^\x00]+\.png\x00',lambda m:bytes(len(m.group(0))),data)
     saved.write_bytes(zstandard.ZstdCompressor(level=5).compress(data))
-    bpy.ops.export_scene.gltf(filepath=str(game/(label+'.glb')),export_format='GLB',export_animations=True,export_yup=True,export_skins=True,export_image_format='AUTO')
+    bpy.ops.export_scene.gltf(filepath=str(game/(label+'.glb')),export_format='GLB',export_animations=True,export_yup=True,export_skins=True,export_image_format='NONE' if driver else 'AUTO')
     print('EXPORTED',label,len(rig.data.bones))

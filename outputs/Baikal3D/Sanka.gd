@@ -22,23 +22,39 @@ var joints={}
 var rest={}
 var axes={}
 
-func setup(builder,actor):
- g=builder.game
- name=actor
- builder.car.add_child(self)
+static func load_body(actor):
  if not templates.has(actor):
   var document=GLTFDocument.new()
   var state=GLTFState.new()
   var error=document.append_from_file("res://"+actor+".glb",state)
   if error!=OK:
    push_error("Could not load "+actor+" "+str(error))
-   return
+   return null
   var model=document.generate_scene(state)
   var packed=PackedScene.new()
   packed.pack(model)
   templates[actor]=packed
   model.free()
- var body=templates[actor].instantiate()
+ return templates[actor].instantiate()
+
+func setup(builder,actor):
+ g=builder.game
+ name=actor
+ builder.car.add_child(self)
+ var body=load_body(actor)
+ # The driver GLB shares the portrait and jacket textures with Sanka.
+ if actor=="Driver":
+  var source=load_body("Sanka")
+  var materials={}
+  for obj in source.find_children("*","MeshInstance3D",true,false):
+   for i in obj.mesh.get_surface_count():
+    var material=obj.mesh.surface_get_material(i)
+    materials[material.resource_name]=material
+  for obj in body.find_children("*","MeshInstance3D",true,false):
+   for i in obj.mesh.get_surface_count():
+    var key=obj.mesh.surface_get_material(i).resource_name
+    if key in materials:obj.mesh.surface_set_material(i,materials[key])
+  source.free()
  add_child(body)
  var cloth=Shader.new()
  cloth.code=FileAccess.get_file_as_string("res://actor.gdshader")
@@ -65,7 +81,7 @@ func setup(builder,actor):
    m.shader=cloth
    var color=src.albedo_color.srgb_to_linear()
    if key=="Hands":color=Color(.19,.109,.074)
-   elif key=="Weathered canvas":color=Color(.095,.106,.102) if actor=="Sanka" else Color(.143,.118,.098)
+   elif key=="Weathered canvas":color=Color(.095,.106,.102) if actor!="Burned" else Color(.143,.118,.098)
    elif key=="Oxide red wool":color=Color(.205,.083,.045)
    elif key=="Wool":color=Color(.089,.069,.056)
    elif key in ["Hair","Chestnut","Boot leather","Skin"]:color=color.lerp(src.albedo_color,.32)
@@ -94,7 +110,7 @@ func setup(builder,actor):
  collar.shader=cloth
  collar.set_shader_parameter("wool",true)
  collar.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))
- collar.set_shader_parameter("dye",Vector3(.088,.064,.05) if actor=="Sanka" else Vector3(.29,.173,.066))
+ collar.set_shader_parameter("dye",Vector3(.088,.064,.05) if actor!="Burned" else Vector3(.29,.173,.066))
  var neck=skeleton.get_bone_global_rest(joints.Head).origin
  add_child(gaiter)
  gaiter.position=neck
