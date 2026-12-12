@@ -676,11 +676,22 @@ func hatch():
   b.set_meta("trimmed",true)
   for o in b.get_children():
    if o is MeshInstance3D or o is Label3D:o.hide()
-  soft(Vector3.ZERO,Vector3(1.165,2.17,.076),.032,P,0)
+  if n==15:
+   for side in [-1,1]:
+    soft(Vector3(side*.426,0,0),Vector3(.313,2.17,.076),.014,P,0)
+   blk(Vector3(0,-.55,0),Vector3(.54,1.07,.076),P)
+   blk(Vector3(0,.895,0),Vector3(.54,.38,.076),P)
+  else:soft(Vector3.ZERO,Vector3(1.165,2.17,.076),.032,P,0)
   for k in [-1,1]:
    var q=Vector3(0,.348,.052*k)
-   soft(q,Vector3(.64,.829,.049),.024,K,4)
-   soft(q+Z*k*.017,Vector3(.57,.765,.038),.018,"252e31",3)
+   if n==15:
+    for side in [-1,1]:
+     soft(q+X*side*.293,Vector3(.058,.83,.064),.011,K,4)
+     soft(q+Y*side*.385,Vector3(.57,.066,.064),.01,K,4)
+     line(q+Vector3(side*.199,-.37,.02*k),q+Vector3(side*.199,.37,.02*k),.019,S)
+   else:
+    soft(q,Vector3(.64,.829,.049),.024,K,4)
+    soft(q+Z*k*.017,Vector3(.57,.765,.038),.018,"252e31",3)
    for j in [-1,1]:
     for y in [-.36,0.,.36]:egg(q+Vector3(j*.291,y,k*.029),Vector3(.016,.016,.009),S,4)
    var plate=Vector3(-.408,-.096,.045*k)
@@ -699,6 +710,10 @@ func hatch():
    num.outline_size=0
    b.add_child(num)
   bake(b)
+  if n==15:
+   game.breach=preload("res://Breach.gd").new()
+   b.add_child(game.breach)
+   game.breach.build(self)
 
 func vapour(par):
  var sh=Shader.new()

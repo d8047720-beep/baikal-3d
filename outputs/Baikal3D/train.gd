@@ -47,6 +47,8 @@ var saved_yaw=0.
 var saved_pitch=0.
 var talk_index=0
 var tunnel=0.
+var breach
+var result=""
 var intro_on=true
 var ui_on=true
 func seat():
@@ -70,6 +72,7 @@ func talk():
  var lines=["Санька    /    «Тебе как всегда? Покрепче и без сахара?»","Дима    /    «Кристинка кладёт две ложки. Даже когда сахара на дне одна».","Санька    /    «Маяк на письме тоже она нарисовала?»","Дима    /    «Угу. Велела искать её на вокзале. В столовой, у батареи».","Санька    /    «Найдём, Дим. Давай пока чай не остыл»."]
  announce(lines[talk_index%lines.size()],6)
  talk_index+=1
+ if talk_index==5 and power and result=="":breach.pending=5.
 
 var checked=false
 var got_letter=false
@@ -582,6 +585,7 @@ func _ready():
 func sound_start():
  add_child(amb)
  add_child(knock)
+ if DisplayServer.get_name()=="headless":return
  var wav=AudioStreamWAV.new()
  var data=PackedByteArray()
  var rate=22050
@@ -617,6 +621,7 @@ func sound_start():
  knock.volume_db=vol
 
 func effect(speed):
+ if not knock.stream:return
  knock.pitch_scale=speed
  knock.play()
 
@@ -624,19 +629,30 @@ func enter_tunnel():
  if car!=15:
   announce("Вернись в вагон №15, чтобы запустить сцену тоннеля.")
   return
- if not power:return
- tunnel=10.
+ if tunnel>0:return
+ if not power:
+  announce("Сначала верни питание в №25.")
+  return
+ if player.position.z< -6.9:
+  announce("Отойди от перехода к чайному столу.")
+  return
+ breach.pending=0.
+ breach.turn=0.
+ result=""
+ tunnel=34.
  tea=false
  update_all()
  effect(.51)
  announce("Впереди тоннель. Ложка в стакане перестаёт звенеть.",2.)
 
 func pause_page(title):
+ hud.show()
  running=false
  modal.show()
  modal.text=title
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func resume_play():
+ hud.visible=ui_on
  running=true
  modal.hide()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -684,7 +700,7 @@ func _input(e):
     knock.volume_db=vol
     announce("Звук выключен" if vol< -50 else "Звук включён")
    KEY_T:
-    if power:
+    if power and tunnel<=0:
      power=false
      tea=false
      repaired=false
@@ -693,7 +709,7 @@ func _input(e):
      announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
    KEY_I:letter()
    KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
-   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("До двери №16. Удерживать E, пока затвор не закроется." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
 
 func letter():
  got_letter=true
@@ -761,6 +777,7 @@ func interact():
   "rest":announce("Матрас ещё тёплый. Человек недавно встал.")
   "table":announce("Между страницами засохшая хвоя.")
   "door":
+   if tunnel>0:return
    var body=aim.get_collider()
    if body:door_open[body.get_meta("n")]=1.7
    effect(.72)
@@ -771,24 +788,8 @@ func _physics_process(dt):
  cam.rotation.x=pitch
  var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
  crouch=Input.is_key_pressed(KEY_CTRL)
- if tunnel>0:
-  var before=tunnel
-  tunnel=maxf(0,tunnel-dt)
-  if before>8.6 and tunnel<=8.6:
-   power=false
-   update_all()
-   effect(.53)
-  if before>7.5 and tunnel<=7.5:
-   announce("Санька    /    «Дим, ты слышал? Там за дверью кто-то есть».",4.)
-  if before>5. and tunnel<=5.:
-   effect(.73)
-   door_open[15]=.7
-  if before>4.65 and tunnel<=4.65:effect(.65)
-  if before>2. and tunnel<=2.:effect(.52)
-  if tunnel==0:
-   power=true
-   update_all()
-   announce("Свет вернулся. Санька молча смотрит на дверь.")
+ if car==15:
+  breach.advance(dt)
  if seated and v.length()>0:seat()
  sitmix=move_toward(sitmix,1. if seated else 0.,dt*2.7)
  if check:v=Vector3(0,0,-1) if frames<11000 else Vector3.ZERO
@@ -799,6 +800,7 @@ func _physics_process(dt):
  var next=clampi(roundi(15-player.position.z/18.),0,30)
  if car!=next:
   if cup:put_back()
+  if tunnel>0:breach.finish(false)
   car=next
   stream_rooms()
   if car==23 and not checked:
@@ -812,6 +814,7 @@ func _physics_process(dt):
   var left=maxf(0,door_open.get(i,0.)-dt)
   door_open[i]=left
   var target=1.205 if distance<1.85 or left>0 else 0.
+  if i==15 and tunnel>0:target=0.
   b.position.x=move_toward(was,target,dt*4.3)
   if was==0 and target>0:effect(.59)
  bob+=dt*speed*3.1
@@ -834,12 +837,13 @@ func _physics_process(dt):
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
  var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","crate":"Прочесть бирку","captain":"Вызвать капитана","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
- if tunnel>0:top.text="АС–001    /    ТОННЕЛЬ"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
+ if tunnel>0:breach.prompt()
  timer-=dt
  if timer<=0:info.text=""
  if check:test_step()
  if "--interactions" in OS.get_cmdline_user_args():interaction_test()
+ if "--breach" in OS.get_cmdline_user_args():breach_test()
 
 func test_step():
  frames+=1
@@ -958,7 +962,49 @@ func interaction_test():
  if frames==279:
   print("TUNNEL ",not power)
   torch.visible=true
+ if frames==350:breach.advance(35.)
  if frames==717:
-  print("RESTORED ",power," TALK ",talk_index," SITTING ",seated)
+  print("BLACKOUT ",not power," TALK ",talk_index," SITTING ",seated)
   seat()
+  shutdown()
+
+func simulate_key(key,down):
+ var e=InputEventKey.new()
+ e.physical_keycode=key
+ e.pressed=down
+ Input.parse_input_event(e)
+
+func breach_test():
+ frames+=1
+ if frames==2:seat()
+ if frames==45:
+  for i in 5:talk()
+  breach.advance(5.1)
+ if frames==65:
+  breach.advance(3.)
+  simulate_key(KEY_W,true)
+ if frames==69:
+  yaw=0
+  pitch=-.05
+ if frames==159 and DisplayServer.get_name()!="headless":capture_frame("alarm")
+ if frames==300:
+  simulate_key(KEY_W,false)
+  pitch=-.24
+ if frames==316:
+  print("FROM TABLE ",player.position," TARGET ",selected," DARK ",not power)
+  if DisplayServer.get_name()!="headless":capture_frame("attack")
+  simulate_key(KEY_E,true)
+ if frames==398:
+  print("TURN ",breach.turn)
+  if DisplayServer.get_name()!="headless":capture_frame("lock")
+ if frames==480:
+  print("SUCCESS ",power," ",result)
+  simulate_key(KEY_E,false)
+  player.position.z=2.
+  enter_tunnel()
+  breach.advance(35.)
+  print("FAILURE ",not power," ",result)
+  selected="panel"
+  interact()
+  print("REPAIR ",power and repaired)
   shutdown()
