@@ -36,17 +36,21 @@ func setup(builder,actor):
    var src=obj.mesh.surface_get_material(i)
    if not src:continue
    var key=src.resource_name
-   if key in ["Sclera","Iris","Ember","Old brass"]:continue
+   if key.begins_with("Ember") or key=="Old brass":continue
    var m=ShaderMaterial.new()
    m.shader=cloth
    var color=src.albedo_color.srgb_to_linear()
    if key=="Hands":color=Color(.19,.109,.074)
    elif key=="Weathered canvas":color=Color(.095,.106,.102) if actor=="Sanka" else Color(.143,.118,.098)
-   elif key=="Oxide red wool":color=Color(.27,.094,.051)
+   elif key=="Oxide red wool":color=Color(.205,.083,.045)
    elif key=="Wool":color=Color(.089,.069,.056)
    elif key in ["Hair","Chestnut","Boot leather","Skin"]:color=color.lerp(src.albedo_color,.32)
    m.set_shader_parameter("dye",Vector3(color.r,color.g,color.b))
-   m.set_shader_parameter("face",src.albedo_texture!=null)
+   m.set_shader_parameter("face",key=="Weathered skin")
+   m.set_shader_parameter("jacket",key=="Depot jacket")
+   m.set_shader_parameter("infected",actor=="Burned")
+   m.set_shader_parameter("wool",key=="Oxide red wool")
+   if src.normal_texture:m.set_shader_parameter("folds",src.normal_texture)
    if src.albedo_texture:m.set_shader_parameter("portrait",src.albedo_texture)
    m.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))
    obj.set_surface_override_material(i,m)
@@ -77,7 +81,7 @@ func face(dt,look,mouth):
  for side in [".L",".R"]:
   var lid="Lid"+side
   var parent=skeleton.get_bone_parent(joints[lid])
-  var offset=skeleton.get_bone_global_rest(parent).basis.inverse()*Vector3(0,-.011,.003)
+  var offset=skeleton.get_bone_global_rest(parent).basis.inverse()*Vector3(0,-.014,.011)
   skeleton.set_bone_pose_position(joints[lid],skeleton.get_bone_rest(joints[lid]).origin+offset*blink)
 
 func build(builder):

@@ -5,6 +5,9 @@ uniform sampler2D portrait:source_color,filter_linear_mipmap_anisotropic;
 uniform vec3 dye;
 uniform bool face;
 uniform bool wool;
+uniform bool jacket;
+uniform bool infected;
+uniform sampler2D folds:hint_normal,filter_linear_mipmap;
 varying vec3 pos;
 void vertex(){pos=VERTEX;}
 void fragment(){
@@ -13,7 +16,23 @@ void fragment(){
  float stain=texture(pat,uv*4.).r;
  float dirt=texture(pat,uv*.92).r;
  float weave=sin(uv.x*1280.+uv.y*720.)*sin(uv.y*1530.-uv.x*630.);
- if(face){
+ if(jacket){
+  vec3 original=texture(portrait,UV).rgb;
+  float luma=dot(original,vec3(.29,.57,.14));
+  vec3 dye2=infected?vec3(.18,.143,.102):vec3(.098,.123,.119);
+  float patches=smoothstep(.57,.74,thread*.4+stain*.6);
+  vec3 canvas=dye2*(.48+thread*.42+stain*.42+weave*.12)*clamp(luma*2.35,.2,2.);
+  if(original.r>.8&&abs(original.b-original.r)<.08)canvas*=.47;
+  float stripe=1.-smoothstep(.014,.017,abs(pos.y-.928));
+  if(!infected && abs(pos.x)<.207 && pos.z>.156 && pos.z<.437){
+   canvas=mix(canvas,pos.x>.112?vec3(.31,.078,.041):vec3(.39,.347,.24),stripe*(.74+.23*thread));
+  }
+  ALBEDO=canvas+patches*vec3(.06,.046,.023);
+  ROUGHNESS=.89;
+  NORMAL_MAP=texture(folds,UV).rgb;
+  NORMAL_MAP_DEPTH=.84;
+  SPECULAR=.1;
+ }else if(face){
   vec3 c=texture(portrait,UV).rgb;
   ALBEDO=c*(1.09+thread*.21);
   EMISSION=c*.42;
@@ -22,6 +41,10 @@ void fragment(){
  }else{
   float wear=smoothstep(.57,.84,thread*.48+stain*.52);
   ALBEDO=dye*(.28+thread*.47+stain*.59+dirt*.34+weave*.089)+vec3(.04,.023,.013)*wear;
+  if(wool){
+   float knit=sin(pos.x*1060.+.9*sin(pos.y*536.))*sin(pos.y*618.);
+   ALBEDO*=.91+.25*knit+.19*stain;
+  }
   ROUGHNESS=.91;
   SPECULAR=.055;
   EMISSION=dye*.023;

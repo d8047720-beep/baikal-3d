@@ -59,8 +59,8 @@ func seat():
  if seated:
   saved_yaw=yaw
   saved_pitch=pitch
-  yaw=.05
-  pitch=-.13
+  yaw=.098
+  pitch=-.139
   announce("E   взаимодействовать     •     Пробел   встать     •     G   тоннель")
  else:
   yaw=saved_yaw
@@ -824,7 +824,7 @@ func _physics_process(dt):
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
  cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
- if cam.fov!=49:cam.fov=lerpf(68.,51.,sitmix)
+ if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
  var h=cam.get_node("Held")
  h.position=Vector3(.215,-.17,-.41)+Vector3(-.14,.122,.18)*sin(tick*PI/.68)
  h.rotation.x=.65*sin(tick*PI/.68)

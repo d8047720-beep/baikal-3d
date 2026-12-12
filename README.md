@@ -14,9 +14,11 @@
 
 [Санька](outputs/characters/Sanka.blend) и [Горелый](outputs/characters/Burned.blend) сделаны в Blender 5.1. У каждого 21 кость, четырёхсекундный цикл дыхания и встроенная текстура лица. В Godot к анимации добавляются повороты головы, моргание, движения челюсти и реакции на стук. Пальцы пока без индивидуальных костей.
 
-Для правок вручную откройте нужный файл Blender, затем экспортируйте модель в формате GLB вместе с арматурой и анимацией в папку Baikal3D под исходным именем. Сохраните имена костей. [Скрипт генерации](outputs/characters/build.py) запускается через Python 3.13 с bpy 5.1.2 и zstandard. Он заново создаёт обе модели из anatomy.json и артов, перезаписывая файлы Blender и GLB. Перед запуском сохраните ручные правки отдельно.
+Для правок вручную откройте нужный файл Blender, затем экспортируйте модель в формате GLB вместе с арматурой и анимацией в папку Baikal3D под исходным именем. Сохраните имена костей. [Скрипт генерации](outputs/characters/build.py) запускается через Python 3.13 с bpy 5.1.2 и zstandard. Он заново создаёт обе модели из Denim.glb, Bomber.glb, anatomy.json и артов, перезаписывая файлы Blender и GLB. Перед запуском сохраните ручные правки отдельно.
 
-Геометрия голов и кистей в [anatomy.json](outputs/Baikal3D/anatomy.json) адаптирована из [MakeHuman HM08](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) по [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md).
+За основу взяты две модели Mint под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Man in Denim Jacket](https://mint.gg/free-3d-models/man-in-denim-jacket) дал форму головы Саньки и основу рабочих курток, [Man in Bomber Jacket](https://mint.gg/free-3d-models/man-in-bomber-jacket) — форму головы Горелого. Для вагона изменены пропорции лиц, окраска и посадка одежды, добавлены шапка, шарфы и трещины. Текстуры лиц используют арты [чайного стола](outputs/concepts/17-tea.png) и [стадий заражения](outputs/concepts/06-stages.png). Окраску одежды и полосу экипажа задаёт [шейдер Godot](outputs/Baikal3D/actor.gdshader).
+
+Геометрия кистей в [anatomy.json](outputs/Baikal3D/anatomy.json) адаптирована из [MakeHuman HM08](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) по [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md).
 
 ## На крыше
 

@@ -106,8 +106,72 @@ def armature():
     bpy.ops.object.mode_set(mode='OBJECT')
     arm.display_type='STICK'
 
+def section(src,include):
+    # The source scans use a single indexed triangle primitive. Retain the UV seams.
+    import struct
+    buf=(folder/(src+'.glb')).read_bytes()
+    length=struct.unpack_from('<I',buf,12)[0]
+    meta=json.loads(buf[20:20+length])
+    def read(attr,fmt):
+        ac=meta['accessors'][attr]
+        block=meta['bufferViews'][ac['bufferView']]
+        return list(struct.iter_unpack(fmt,buf[28+length+block['byteOffset']:28+length+block['byteOffset']+block['byteLength']]))
+    points=read(0,'<fff')
+    uv=read(2,'<ff')
+    ids=[i for i, in read(3,'<I')]
+    faces=[];mapping={}
+    for i in range(0,len(ids),3):
+        corners=ids[i:i+3]
+        if all(include(*points[j]) for j in corners):
+            faces.append(tuple(mapping.setdefault(j,len(mapping)) for j in corners))
+    return [points[i] for i in mapping],faces,[(uv[i][0],1-uv[i][1]) for i in mapping]
+
+def clothing():
+    # Keep Mint's normal map, stitch layout and original surface UVs.
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.import_scene.gltf(filepath=str(folder/'Denim.glb'))
+    garment=next(o for o in bpy.context.selected_objects if o.type=='MESH')
+    material=garment.data.materials[0]
+    material.name='Depot jacket'
+    for node in material.node_tree.nodes:
+        if node.type=='TEX_IMAGE':
+            if not node.image.packed_file:node.image.pack()
+            node.image.filepath='//'+node.image.name+'.jpg'
+    bpy.data.objects.remove(garment,do_unlink=True)
+    raw,faces,uv=section('Denim',lambda x,y,z:.013<y<.65)
+    verts=[];weights=[]
+    def smooth(t):
+        t=max(0,min(1,t))
+        return t*t*(3-2*t)
+    for x,y,z in raw:
+        k=1 if x>0 else -1
+        suffix='.L' if x>0 else '.R'
+        a,e,w,h=arms[k]
+        part=smooth((abs(x)-.19)/.024)*(1-smooth((y-.34)/.25))
+        if y>.22:part*=smooth((abs(x)-.154)/.082)
+        center=hip.lerp(neck,(y-.023)/.635)
+        torso=center+V((x*1.12,0,(z+.023)*1.1))
+        t=(.566-y)/.555
+        m=smooth((t-.36)/.3)
+        axis=(e-a).lerp(w-e,m).normalized()
+        right=X-axis*X.dot(axis)
+        right.normalize()
+        cross=axis.cross(right)
+        line=a.lerp(e,2*t) if t<.5 else e.lerp(w,2*t-1)
+        if .36<t<.64:
+            u=(t-.36)/.28
+            line=a.lerp(e,.72).lerp(e,u).lerp(e.lerp(e.lerp(w,.28),u),u)
+        adjust=z+.062-.106*max(0,t-.51)*1.8
+        delta=right*(x-k*(.211+.063*min(1,max(0,t*2))))+cross*adjust
+        arm=line+delta*(1.15+.065*sin(48*t+8*z))
+        if infected and t>.55:arm=line+delta*.62
+        if t>.79 and not infected:arm=line+delta*(1.12-.13*smooth((t-.79)/.2))
+        verts.append(torso.lerp(arm,part))
+        weights.append([('Spine',1-part),('UpperArm'+suffix,part*(1-m)),('Forearm'+suffix,part*m)])
+    mesh('Depot jacket',verts,faces,material,weights,uv)
+
 def head():
-    raw,idx=anatomy[0]
+    raw,triangles,_=section('Bomber' if infected else 'Denim',lambda x,y,z:y>.657)
     verts=[];uv=[];weights=[]
     material=mat('Weathered skin','ffffff',.71)
     shader=material.node_tree.nodes.get('Principled BSDF')
@@ -121,8 +185,13 @@ def head():
     material.node_tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
     w,h=img.size
     for x,y,z in raw:
-        x*=1-.048*min(1,max(0,(-y-.04)/.064))
-        y*=1.05
+        y=(y-.800)*1.042
+        if y>.045:y=.045+.78*(y-.045)
+        x*=1.01-.047*min(1,max(0,(-y-.04)/.064))
+        z+=.009 if infected else -.002
+        # Recess eyes and slim the lower jaw under the projecting cheekbones.
+        z-=.005*math.exp(-((abs(x)-.035)/.015)**2-(y/.011)**2)
+        z+=.006*math.exp(-((abs(x)-.038)/.031)**2-((y+.023)/.015)**2)
         if infected:
             x*=.96
             z-=.007*math.exp(-((abs(x)-.046)/.023)**2-((y+.054)/.02)**2)
@@ -135,14 +204,34 @@ def head():
         uv.append(((cx+u*cos(a)-v*sin(a))/w,1-(cy+u*sin(a)+v*cos(a))/h))
         f=min(1,max(0,(-y-.063)*38))*min(1,max(0,(z-.03)*19))
         weights.append([('Head',1-f),('Jaw',f)])
-    mesh('Face',verts,[idx[i:i+3][::-1] for i in range(0,len(idx),3)],material,weights,uv)
-    eye_mat=mat('Sclera','372925')
-    pupil=mat('Iris','1d140f',.68)
+    mesh('Face',verts,triangles,material,weights,uv)
+    if infected:
+        # Project a branched fissure onto the actual cheek and jaw surface.
+        from mathutils.bvhtree import BVHTree
+        surface=BVHTree.FromPolygons(verts,triangles,all_triangles=True)
+        crust=mat('Cinder','211916')
+        fire=mat('Ember','d56223',.78,1.08)
+        paths=[[(57,-12),(53,-29),(43,-34),(49,-47),(36,-57),(34,-70),(21,-79),(25,-97),(12,-109)],
+               [(49,-47),(62,-48),(69,-58)],[(34,-70),(45,-72),(49,-83)],
+               [(-59,-39),(-52,-52),(-39,-53),(-44,-62),(-31,-77)],
+               [(-52,-52),(-58,-62),(-65,-65)]]
+        for j,path in enumerate(paths):
+            points=[]
+            for a,b in zip(path,path[1:]):
+                for i in range(5):
+                    v=V(a).lerp(V(b),i/5)
+                    v.x+=random.uniform(-1.3,1.3)
+                    hit=surface.ray_cast(H+V((v.x*.001,v.y*.001,.21)),-Z,.2)[0]
+                    if hit is not None:points.append(hit)
+            if len(points)<2:continue
+            radii=[(.0017 if j==0 else .00096)*(.28+.72*sin(pi*i/len(points)))*random.uniform(.63,1.22) for i in range(len(points))]
+            tube('Crust',points,[r*1.65 for r in radii],crust,'Head',6)
+            tube('Fissure',[q+Z*r*1.54 for q,r in zip(points,radii)],radii,fire,'Head',6)
     for k,suffix in sides:
         mid=H+V((.035*k,-.002,.093))
-        oval('Eye',mid,(.013,.011,.0124),eye_mat,'Eye'+suffix)
-        oval('Iris',mid+Z*.012,(.0071,.0071,.002),pupil,'Eye'+suffix)
-        oval('Lid',mid+Y*.009+Z*.009,(.016,.005,.0045),skin,'Lid'+suffix)
+        oval('Lid',mid+Y*.014+Z*.004,(.017,.005,.0045),skin,'Lid'+suffix)
+    if infected:
+        oval('Crown',H+V((0,.086,-.009)),(.099,.086,.127),hair,'Head',42)
     oval('Nape',H+V((0,.032,-.045)),(.091,.108,.088),hair,'Head')
     # Tapered wavy locks are joined for export.
     for i in range(104):
@@ -162,7 +251,7 @@ def head():
         for j in range(37):
             t=j/36
             r=(1.03 if t<.33 else .96)*math.sqrt(max(.0001,1-max(0,(t-.33)/.67)**2))
-            rings.append([H+V((.108*r*sin(a)-.019*t,.057+.14*t+.011*cos(a),.128*r*cos(a)-.042*t))+V((sin(a),0,cos(a)))*.0025*cos(57*a)*(1-t) for a in angles(228)])
+            rings.append([H+V((.109*r*sin(a)-.019*t,.049+.143*t+.01*cos(a),.134*r*cos(a)-.031*t))+V((sin(a),0,cos(a)))*.0025*cos(57*a)*(1-t) for a in angles(228)])
         grids('Rib knit cap',rings,knit,'Head')
         for j in (0,11):
             tube('Fold',rings[j]+[rings[j][0]],.004,knit,'Head',6)
@@ -175,30 +264,21 @@ def body():
     ochre=mat('Old scarf','ae7934')
     black=mat('Boot leather','231e19',.52)
     ember=mat('Ember','c05422',.52,.9)
-    tube('Neck',[neck-Y*.065,H-Y*.052],[.098,.072],skin,'Neck',32)
-    rings=[]
-    for j in range(49):
-        t=j/48
-        center=hip.lerp(neck,t)
-        r=.91+.105*sin(t*pi)-.46*t**12
-        rings.append([center+V((sin(a)*.251,0,cos(a)*.184))*(r+.013*sin(30*t+3*sin(a))+.009*cos(a*17)) for a in angles(80)])
-    grids('Padded jacket',rings,coat,'Spine')
+    tube('Neck',[neck-Y*.041,H-Y*.052],[.079,.07],skin,'Neck',32)
+    tube('Pullover',[neck-Y*.184-Z*.086,neck-Y*.07,neck+Y*.026],[.086,.118,.097],dark,'Spine',96,.022)
+    tube('Knit collar',[neck-Y*.112,neck-Y*.052,neck+Y*.013],[.126,.129,.124],dark,'Neck',120,.042)
+    clothing()
     for k,suffix in sides:
-        lapel=[neck+V((k*.115,.021,.085)),neck+V((k*.16,-.064,.133)),neck+V((k*.111,-.098,.175)),neck+V((.009*k,-.243,.142))]
-        tube('Lapel',lapel,[.029,.023,.02,.005],coat,'Spine',18)
-        tube('Piping',[q+Z*.025 for q in lapel],.0023,trim,'Spine',6)
-        for j in range(5):
-            oval('Stud',rings[8+5*j][0]+Z*.005,(.01,.01,.004),brass,'Spine')
-        if not infected:
-            for j in range(12):
-                point=rings[32][k*(j+2)]
-                tube('Topstitch',[point+Z*.012+X*d*k+Y*.013 for d in (0,.008)],.0011,trim,'Spine',5)
-            tube('Stripe',[rings[31][k*i]+Z*.014 for i in range(2,14)],.014,trim if k<0 else oxide,'Spine')
-            if k>0:
-                for j in range(2):
-                    a=rings[22][6]+X*(.025*j)+Z*.027
-                    tube('Pencil',[a-Y*.027,a+Y*.037],.006,brass if j else black,'Spine')
-                tube('Pocket',[rings[21][i]+Z*.026 for i in range(4,11)],.014,coat,'Spine')
+        # Faced lapel over the work jacket and double topstitching.
+        collar=[neck+V((k*x,y,z)) for x,y,z in [(.109,.041,.046),(.173,-.032,.087),(.136,-.078,.123),(.144,-.088,.123),(.011,-.214,.097),(.079,-.078,.146)]]
+        fac=[(0,1,2),(0,2,5),(5,2,3),(5,3,4)]
+        mesh('Folded collar',collar,[f[::(-k)] for f in fac],coat,'Spine')
+        tube('Trim',collar[:5],.0032,dark,'Spine',6)
+        for j in range(10):
+            a=collar[3].lerp(collar[4],j/10)
+            b=collar[3].lerp(collar[4],(j+.55)/10)
+            tube('Thread',[a+Z*.003,b+Z*.003],.0009,trim,'Spine',5)
+        oval('Snap',collar[2]+Z*.005,(.007,.007,.003),brass,'Spine')
         a,e,w,h=arms[k]
         pts=[];radii=[];weights=[]
         count=72
@@ -215,11 +295,13 @@ def body():
             mix=max(0,min(1,(t-.36)/.27))
             weights.extend([[('UpperArm'+suffix,1-mix),('Forearm'+suffix,mix)]]*count)
         end=31 if infected else 55
-        tube('Sleeve',pts[:end],radii[:end],coat,weights,count,.002)
+
+        if not infected:
+            tube('Inner sleeve',pts[3:54],[r*.974 for r in radii[3:54]],coat,weights[216:54*72],count,.012)
         if infected:
             tube('Charred arm',pts[end-1:],radii[end-1:],black,'Forearm'+suffix,32)
             tube('Vein',[v+Z*.042+X*.005*sin(i*2.) for i,v in enumerate(pts[end:])],.0017,ember,'Forearm'+suffix,5)
-        tube('Cuff',pts[end-4:end]+[pts[end]],[(.079 if infected else .068)-.005*i for i in range(5)],dark,'Forearm'+suffix,96,.046)
+        tube('Cuff',pts[end-4:end]+[pts[end]],[(.077 if infected else .078)-.006*i for i in range(5)],dark,'Forearm'+suffix,96,.046)
         fore=(w-e).normalized()
         end_pt=pts[end]
         tube('Wrist binding',[end_pt-fore*.004,end_pt+fore*.013,end_pt+fore*.015],[.051,.039,.001],dark,'Forearm'+suffix,64,.04)
@@ -238,15 +320,16 @@ def body():
         faces=[idx[i:i+3][::k] for i in range(0,len(idx),3)]
         mesh('Fingers',verts,faces,black if infected else hands,'Hand'+suffix)
         if infected:
-            tube('Fracture',[w+axis*(.02+j*.011)+Z*.023+X*.008*sin(j*4) for j in range(10)],.0014,ember,'Hand'+suffix,5)
-            tube('Cheek',[H+V((k*(.056-.002*j+.005*sin(j*4)),-.018-.008*j,.112+.002*sin(j))) for j in range(8 if k<0 else 4)],.0013,ember,'Head',6)
+            line=[w+axis*(.017+j*.007)+Z*.023+X*(.009*sin(j*.8)+.002*sin(j*3)) for j in range(16)]
+            tube('Fracture',line,.0011,ember,'Hand'+suffix,5)
+            tube('Branch',[line[8],line[8]+V((.011,.003,0)),line[8]+V((.018,.017,-.004))],.00081,ember,'Hand'+suffix,5)
         q,r,b=legs[k]
         tube('Thigh',[q,r],[.115,.097],dark,'Thigh'+suffix,28)
         oval('Knee',r,(.098,.1,.104),dark,'Shin'+suffix)
         tube('Trousers',[r,b],[.093,.073],dark,'Shin'+suffix,36)
         oval('Shoe',b+Z*.044,(.087,.101,.17),black,'Boot'+suffix)
     for i in range(4):
-        pts=[neck+V((.119*sin(a),.02*i-.025+.012*sin(2*a+i*.3),.132*cos(a)+.03)) for a in angles(60)]
+        pts=[neck+V((.117*sin(a),.017*i-.027+.023*sin(a+i*.27)-.017*cos(a),.131*cos(a)+.017)) for a in angles(60)]
         tube('Scarf',pts+[pts[0]],.023,ochre if infected else dark,'Neck',12)
     if infected:
         for k in (-1,1):
@@ -272,6 +355,7 @@ for infected in [False,True]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     bpy.context.preferences.filepaths.save_version=0
+    bpy.context.preferences.filepaths.use_auto_save_temporary_files=False
     label='Burned' if infected else 'Sanka'
     hair=mat('Hair','241911')
     highlights=mat('Chestnut','422c20')
@@ -280,7 +364,7 @@ for infected in [False,True]:
     oxide=mat('Oxide','783320')
     H=V((0,0,0)) if infected else V((-.028,1.278,.324))
     hip=V((0,-.745,-.18)) if infected else V((0,.54,0))
-    neck=H+V((.013,-.156,-.113))
+    neck=H+V((.013,-.148,-.105))
     legs={};arms={}
     for k in [-1,1]:
         legs[k]=[hip+X*k*.127,hip+V((k*.156,-.429,.136) if infected else (k*.156,-.002,.465)),hip+V((k*.17,-.806,-.01) if infected else (k*.172,-.441,.351))]
@@ -288,11 +372,11 @@ for infected in [False,True]:
             w=V((.241*k,.201 if k<0 else -.105,.206))
             arms[k]=[V((.181*k,-.228,-.127)),V((.376*k,-.007 if k<0 else -.289,.013)),w,w+Y*.172]
         else:
-            w=V((.148*k,.883,.81 if k<0 else .646))
-            arms[k]=[V((.168*k,1.033,.095)),V((.287*k,.911,.418)),w,w+V((-.127*k,0,.142))]
+            w=V((.135*k,.881,.833 if k<0 else .63))
+            arms[k]=[V((.168*k,1.033,.095)),V((.287*k,.911,.418)),w,w+V((-.141*k,0,.137))]
     armature();head();body()
     bpy.ops.object.select_all(action='DESELECT')
-    parts=[o for o in scene.objects if o.type=='MESH' and o.name!='Face']
+    parts=[o for o in scene.objects if o.type=='MESH' and o.name not in ('Face','Depot jacket')]
     for o in parts:o.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]
     bpy.ops.object.join()

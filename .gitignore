@@ -30,3 +30,5 @@
 !/outputs/characters/*.blend
 !/outputs/characters/build.py
 !/outputs/Car15-characters.mp4
+!/outputs/characters/Denim.glb
+!/outputs/characters/Bomber.glb

@@ -352,6 +352,7 @@ func tea_table():
  ring(l,.183,.012,B)
  egg(l+Y*.013,Vector3(.074,.118,.074),"ffb66d",6)
  pipe(l+Y*.015,Vector3(.31,.006,.31),"ffcc90",6)
+ game.lamp(Vector3(-1.39,1.42,.85),"ffa95c",.15,.82,"tea")
  var fill=game.lamp(Vector3(-.745,1.436,1.203),"a5c1df",.36,1.64,"sky")
  var light=game.lamp(l-Y*.092,"ffbc76",.45,1.83,"tea")
  light.shadow_enabled=true
