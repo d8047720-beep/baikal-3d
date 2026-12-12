@@ -895,15 +895,15 @@ func _process(_delta):
   hud.hide()
   frames+=1
   if frames==2:seat()
-  if frames==24:talk()
-  if frames==122:enter_tunnel()
-  var follow=smoothstep(134.,171.,frames)*(1.-smoothstep(229.,261.,frames))
+  if frames==372:talk()
+  if frames==451:enter_tunnel()
+  var follow=smoothstep(471.,509.,frames)*(1.-smoothstep(579.,603.,frames))
   yaw=.083+.753*follow
   pitch=-.119+.101*follow
-  if frames>=24 and frames<264:
+  if frames>=24 and frames<600:
    var shot=get_viewport().get_texture().get_image()
    shot.save_jpg(ProjectSettings.globalize_path("res://../../work/preview07/%04d.jpg"%(frames-24)),.96)
-  if frames==264:shutdown()
+  if frames==600:shutdown()
  if "--portraits" in OS.get_cmdline_user_args():
   hud.hide()
   frames+=1

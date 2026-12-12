@@ -25,12 +25,16 @@ func animate(dt):
  if visible!=active:
   visible=active
   pane.material_override=clear if active else frozen
- if not active:return
- var drop=smoothstep(.35,1.66,t)*(1.-smoothstep(4.41,5.4,t))
+ if not active:
+  breath_time=0.
+  return
+ var drop=smoothstep(.35,1.66,t)*(1.-smoothstep(4.78,5.19,t))
  position=Vector3(-1.925,2.24-.969*drop+.013*sin(5*t),1.436+.042*sin(t*2.))
- face(dt,Vector3(.15*cos(t*3.),-.29+.19*sin(t*2.),-.15+.15*sin(t*3.7)),.58+.39*sin(11*t))
+ face(dt,Vector3(.15*cos(t*3.),-.43+.41*smoothstep(1.5,2.46,t)-.53*smoothstep(4.14,4.54,t),-.15+.15*sin(t*3.7)),.58+.39*sin(11*t))
  glow.light_energy=.39+.09*sin(t*4.)
 
- var reach=smoothstep(1.05,1.68,t)*(1.-smoothstep(3.84,4.52,t))
- pose("Forearm.L",Vector3(-.13+.15*reach,.12*(1.-reach),0.))
- pose("Hand.L",Vector3(-.21*(1.-reach),0.,.095*sin(4*t)))
+ var cling=smoothstep(.63,1.36,t)*(1.-smoothstep(4.6,4.97,t))
+ var grip=Vector3(.238,1.184-position.y,.249)
+ reach_arm(".L",arms[".L"][2].lerp(grip,cling),Vector3(.405,-.29,.013),Quaternion.from_euler(Vector3(-.18+.26*cling,0.,.06*sin(4*t))))
+ pose("Hand.R",Vector3(-.31*cling,0.,.22*cling))
+ exhale(dt,t>1.25,2.7)
