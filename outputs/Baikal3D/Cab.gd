@@ -115,7 +115,7 @@ func build(game):
  g.mesh(self,Vector3(0,2.295,7.71),Vector3(.172,.127,.172),light_color("ffd599",3.),2)
 
 func drawing():
- var p=Vector3(-.77,2.163,8.401)
+ var p=Vector3(-.77,2.163,8.228)
  block(p,Vector3(.447,.273,.009),"ddd0a2")
  block(p+Y*.13-Z*.014,Vector3(.046,.05,.024),EDGE)
  for i in 4:

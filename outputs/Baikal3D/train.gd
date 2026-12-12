@@ -2,6 +2,7 @@ extends Node3D
 
 const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
 var passage=preload("res://Passage.gd").new()
+var lining
 var sleeper
 var player=CharacterBody3D.new()
 var cam=Camera3D.new()
@@ -153,7 +154,7 @@ func box(pos,sz,c,kind=0,rot=Vector3.ZERO):
  if not batch.has(kind):batch[kind]=[]
  batch[kind].append([Transform3D(Basis.from_euler(rot).scaled_local(sz),pos),Color(c).srgb_to_linear()])
 
-func flush():
+func flush(surface=null):
  for k in batch:
   var mm=MultiMesh.new()
   mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -165,7 +166,7 @@ func flush():
    mm.set_instance_color(i,batch[k][i][1])
   var obj=MultiMeshInstance3D.new()
   obj.multimesh=mm
-  obj.material_override=metal
+  obj.material_override=surface if surface else metal
   root.add_child(obj)
  batch.clear()
 
@@ -231,6 +232,7 @@ func room(n):
  loaded[n]=root
  if n==15:
   sleeper.build(self)
+  lining.fit(n)
   update_room(n)
   return
  solid(Vector3(0,-.12,0),Vector3(3.4,.24,18))
@@ -241,12 +243,12 @@ func room(n):
    box(Vector3(x,-.022,z),Vector3(1.11,.04,.492),"3a3933" if x==0 else "403932")
   if i%2==0:
    for x in [-.48,.48]:box(Vector3(x,.002,z),Vector3(.031,.01,.031),STEEL,1)
- box(Vector3(0,2.73,0),Vector3(3.4,.18,18),"665e4e")
+ box(Vector3(0,2.73,0),Vector3(3.4,.18,18),"4c4a43")
  for side in [-1,1]:
   var x=side*1.65
   solid(Vector3(x,1.32,0),Vector3(.13,2.7,18))
   box(Vector3(x, .55,0),Vector3(.12,1.1,18),GREEN)
-  box(Vector3(x,2.06,0),Vector3(.12,1.18,18),"968976")
+  box(Vector3(x,2.06,0),Vector3(.12,1.18,18),"69665c")
   box(Vector3(x*.957,1.04,0),Vector3(.045,.07,18),RED)
   box(Vector3(side*1.4,2.51,0),Vector3(.55,.09,18),STEEL,0,Vector3(0,0,-side*.5))
   for j in 3:
@@ -300,6 +302,7 @@ func room(n):
    else:table(z,side,false)
  if n in [0,1,14]:passage.furnish(self,n)
  flush()
+ lining.fit(n)
  update_room(n)
 
 func pad_num(n):
@@ -523,6 +526,7 @@ func _ready():
  if "--crew-film" in OS.get_cmdline_user_args():Engine.physics_ticks_per_second=24
  check="--test" in OS.get_cmdline_user_args()
  setup_material()
+ lining=preload("res://Frames.gd").new().init(self)
  sleeper=preload("res://Fifteen.gd").new().init(self)
  add_child(player)
  var cs=CollisionShape3D.new()
@@ -1064,7 +1068,7 @@ func crew_test():
   ["driver",0,Vector3(.13,0,6.12),Vector3(-.71,1.22,6.99)],
   ["plate",0,Vector3(.01,0,6.54),Vector3(.841,1.326,7.665)],
   ["driver",0,Vector3(.17,0,6.24),Vector3(-.71,1.22,6.99)],
-  ["drawing",0,Vector3(.09,0,6.97),Vector3(-.77,2.16,8.4)],
+  ["drawing",0,Vector3(.09,0,6.97),Vector3(-.77,2.16,8.228)],
   ["driver",0,Vector3(.02,0,6.31),Vector3(-.71,1.22,6.99)]]
  var step=floori(frames/104.)
  if step>=shots.size():return
