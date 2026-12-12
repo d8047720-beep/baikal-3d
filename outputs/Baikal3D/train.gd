@@ -59,8 +59,8 @@ func seat():
  if seated:
   saved_yaw=yaw
   saved_pitch=pitch
-  yaw=-.195
-  pitch=-.094
+  yaw=.05
+  pitch=-.13
   announce("E   взаимодействовать     •     Пробел   встать     •     G   тоннель")
  else:
   yaw=saved_yaw
@@ -740,7 +740,7 @@ func interact():
     sweet=true
     announce("Один кусочек в чай. Второй оставлю Саньке.")
    else:announce("Последний кусочек для Саньки.")
-  "frost":announce("В окне темно. Только отражение фонаря." if not power else "За окном бегут сосны. На внутренней стороне стекла тонкая корка льда.")
+  "frost":announce("Горелый! Он держится снаружи за поручень." if car==15 and loaded[15].get_node("Burned").visible else "В окне темно. Только отражение фонаря." if not power else "За окном бегут сосны. На внутренней стороне стекла тонкая корка льда.")
   "cup","tea":
    cup=not cup
    tea=power
@@ -822,7 +822,8 @@ func _physics_process(dt):
  tick=maxf(tick-dt,0.)
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
- cam.position=center.lerp(player.to_local(Vector3(-.601,1.282,2.441)),smoothstep(0.,1.,sitmix))
+ cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
+ if cam.fov!=49:cam.fov=lerpf(68.,51.,sitmix)
  var h=cam.get_node("Held")
  h.position=Vector3(.215,-.17,-.41)+Vector3(-.14,.122,.18)*sin(tick*PI/.68)
  h.rotation.x=.65*sin(tick*PI/.68)
@@ -886,11 +887,25 @@ var mood=0.
 func _process(_delta):
  if loaded.has(15):
   var npc=loaded[15].get_node_or_null("Sanka")
-  if npc:
-   mood+=_delta if running else 0.
-   npc.rotation.x=lerpf(npc.rotation.x,(.07 if tea else .29)+.018*sin(mood*2.),minf(1.,_delta*3.))
-   npc.rotation.y=lerpf(npc.rotation.y,(.156 if seated else .47 if tea else .18)+.039*sin(mood*.91),minf(1.,_delta*2.9))
-
+  if npc and running:
+   npc.animate(_delta)
+   loaded[15].get_node("Burned").animate(_delta)
+ if "--portraits" in OS.get_cmdline_user_args():
+  hud.hide()
+  frames+=1
+  if frames==2:
+   seat()
+   tea=true
+   update_all()
+  if frames==62:
+   capture_frame("sanka")
+   enter_tunnel()
+   yaw=.788
+   pitch=-.023
+  if frames==205:
+   capture_frame("burned")
+   print("OUTSIDE ",loaded[15].get_node("Burned").global_position)
+   shutdown()
  if "--bench" in OS.get_cmdline_user_args():
   frames+=1
   if frames==5:

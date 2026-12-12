@@ -425,6 +425,7 @@ func build(g):
  hatch()
  character()
  glass()
+ preload("res://Burned.gd").new().build(self)
  make_mug(car.get_node("Mug"))
  refresh()
 func refresh():
@@ -437,119 +438,7 @@ func coat_segment(a,b,r,c):
  egg((a+b)*.5,Vector3(r,(b-a).length()+.069,r*.98),c,5,Basis(side,direction,side.cross(direction)))
 
 func character():
- var skin="c1977f"
- var dark="633e30"
- var jacket="364843"
- var cap="ac592e"
- var scarf="584d40"
- var hair="32251e"
- var mid=Vector3(-.994,0,.588)
- for k in [-1,1]:
-  var knee=mid+Vector3(k*.157,.541,.474)
-  coat_segment(mid+Vector3(k*.122,.555,0),knee,.198,"363633")
-  coat_segment(knee,mid+Vector3(k*.17,.108,.381),.162,"373732")
-  soft(mid+Vector3(k*.168,.104,.428),Vector3(.171,.211,.326),.071,"40362d",8)
-  soft(mid+Vector3(k*.168,.043,.435),Vector3(.182,.063,.355),.028,K,3)
- soft(mid+Vector3(0,.841,.022),Vector3(.494,.621,.364),.153,jacket,5,X*.158)
- egg(mid+Vector3(.0,.787,.083),Vector3(.512,.456,.366),jacket,5)
- for j in 8:
-  var h=.657+.058*j
-  var d=.236+.014*sin(j*.46)
-  line(mid+Vector3(-.02,h,d),mid+Vector3(-.02,h+.06,d),.028,O)
-  egg(mid+Vector3(-.014,h,.011+d),Vector3(.019,.019,.012),B,4)
- for k in [-1,1]:
-  var a=mid+Vector3(.226*k,1.034,.095)
-  var elbow=mid+Vector3(.286*k,.932,.411)
-  var wrist=mid+Vector3(.103*k,.934,.692)
-  var hand=mid+Vector3(.061*k,.923,.753)
-  egg(a,Vector3(.212,.214,.23),jacket)
-  coat_segment(a,elbow,.226,jacket)
-  coat_segment(elbow,wrist,.189,"30413e")
-  egg(elbow,Vector3(.201,.194,.218),jacket)
-  var u=(wrist-elbow).normalized()
-  var sa=u.cross(Y).normalized()
-  var basis=Basis(sa,u,sa.cross(u))
-  for j in 5:
-   pipe(wrist-u*.015*j,Vector3(.116+j*.004,.019,.124+j*.004),"5a5043" if j%2==0 else "423b32",5,basis)
-  for j in 3:
-   var ctr=wrist-u*(.09+.034*j)
-   egg(ctr,Vector3(.178,.072,.169),jacket,5,basis)
-  var v=(elbow-a).normalized()
-  var va=v.cross(Y).normalized()
-  pipe(a+v*.143,Vector3(.222,.043,.225),L if k<0 else R,5,Basis(va,v,va.cross(v)))
-  soft(mid+Vector3(.135*k,.985,.217),Vector3(.164,.038,.033),.009,L if k<0 else R,5,Y*k*.17)
-  egg(hand,Vector3(.119,.101,.149),skin,9,Y*(-k*.49))
-  for j in 4:
-   var pt=mid+Vector3(.002*k,.887+.02*j,.815+.012*sin(j)+.009*k)
-   var end=pt+Vector3(-k*(.048+.009*sin(j)),.008,.002)
-   arc([hand+Vector3(-k*.012,j*.019-.029,.038),pt,end],.022,"bf8c70",9)
-  egg(hand+Vector3(-k*.047,.044,.027),Vector3(.042,.039,.096),"cd9274",9,Y*(-k*.93))
- for j in 6:
-  var q=mid+Vector3(0,1.091+j*.022,.121)
-  egg(q,Vector3(.337-j*.012,.091,.314-j*.008),scarf if j%2==0 else "4a4031",5,Vector3(.23,.05,.077*cos(j)))
- var face=Node3D.new()
- car.add_child(face)
- face.name="Sanka"
- face.position=mid+Vector3(.017,1.303,.193)
- face.rotation=Vector3(.31,.22,-.056)
- bake(car)
- var rings=[[-.146,.035,.043,.066],[-.13,.061,.071,.047],[-.092,.083,.086,.03],[-.051,.095,.102,.017],[-.024,.103,.112,.009],[.007,.102,.107,.005],[.032,.104,.115,.008],[.074,.108,.116,.001],[.117,.089,.092,0.],[.141,.03,.044,0.]]
- if not geo.has("face"):
-  geo.face=grid(48,36,func(u,v):
-   var a=TAU*u
-   var y=v*9
-   var j=mini(8,floori(y))
-   var f=y-j
-   var r=rings[j]
-   var b=rings[j+1]
-   var xx=lerpf(r[1],b[1],f)*cos(a)
-   var zz=lerpf(r[3],b[3],f)-sin(a)*lerpf(r[2],b[2],f)
-   var yy=lerpf(r[0],b[0],f)
-   if zz>.052:zz+=.011*exp(-pow((abs(xx)-.05)*28,2)-pow((yy+.035)*48,2))
-   return Vector3(xx,yy,zz))
- put("face",Vector3.ZERO,Vector3.ONE,skin,9)
- egg(Vector3(0,.027,-.058),Vector3(.238,.259,.202),hair)
- for k in [-1,1]:
-  egg(Vector3(k*.103,-.015,.009),Vector3(.038,.076,.048),skin,9)
-  egg(Vector3(k*.115,-.016,.018),Vector3(.019,.049,.028),"995842",9)
-  for j in 7:
-   egg(Vector3(k*(.088+j*.003),.027-j*.009,.046-j*.007),Vector3(.034,.091,.054),hair,5,Vector3(.13,0,.23*k))
-  var eye=Vector3(.044*k,.002,.111)
-  egg(eye,Vector3(.058,.024,.016),"946049",9,Y*k*.36)
-  egg(eye+Z*.005,Vector3(.04,.012,.014),"ae9381",9,Y*k*.36)
-  egg(eye+Z*.011-X*k*.003,Vector3(.013,.011,.007),"31241d",9)
-  egg(eye+Z*.014-X*k*.002+Y*.003,Vector3.ONE*.003,"e1d7bc",5)
-  var lash=[]
-  var brow=[]
-  for j in 7:
-   var t=j/6.
-   var a=.019+.052*t
-   lash.append(Vector3(k*a,.004+.004*sin(t*PI)+.002*t,.123-.029*t*t-.006*t))
-   brow.append(Vector3(k*(.014+.067*t),.021+.011*sin(PI*t)-.003*t,.125-.036*t*t))
-  arc(lash,.0038,"432b21",9)
-  arc(brow,.011,hair,5)
-  egg(Vector3(k*.013,-.044,.129),Vector3(.018,.014,.017),"b8775c",9)
-  egg(Vector3(k*.012,-.048,.137),Vector3(.01,.004,.006),dark,9)
-  for j in 16:
-   var xx=.035+rng.randf()*.042
-   egg(Vector3(k*xx,-.032-rng.randf()*.023,.125-xx*xx*5.1),Vector3(.0025,.002,.0027),"885744",9)
- egg(Vector3(0,-.016,.127),Vector3(.025,.076,.032),"be8369",9,X*-.29)
- egg(Vector3(0,-.04,.141),Vector3(.024,.02,.018),"cd9072",9)
- egg(Vector3(0,-.082,.114),Vector3(.052,.01,.011),"aa6e5c",9)
- arc([Vector3(-.029,-.076,.109),Vector3(-.011,-.074,.118),Vector3(.004,-.076,.119),Vector3(.024,-.073,.112)],.0045,dark,9)
- for j in 17:
-  var x=-.098+j*.012
-  egg(Vector3(x,.063+sin(j*3.1)*.008,.116-x*x*6),Vector3(.025,.051+.033*abs(cos(j)),.035),hair,5,Vector3(.14,0,-.5))
- egg(Vector3(0,.129,-.034),Vector3(.302,.236,.319),cap)
- egg(Vector3(-.028,.187,-.065),Vector3(.227,.143,.216),"9a4123")
- for i in 64:
-  var u=TAU*i/64
-  var a=Vector3(.144*cos(u),.075+.013*sin(u),.153*sin(u)-.011)
-  var b=Vector3(.14*cos(u),.138+.015*sin(u),.154*sin(u)-.017)
-  line(a,b,.017,cap if i%2 else "92381d",5)
-  egg(a,Vector3.ONE*.016,cap)
-  arc([b,Vector3(.132*cos(u),.179,.143*sin(u)-.033),Vector3(.093*cos(u)-.011,.218,.101*sin(u)-.054),Vector3(.038*cos(u)-.024,.246,.04*sin(u)-.063)],.012,"a34422",5)
- bake(face)
+ preload("res://Sanka.gd").new().build(self)
 func glass():
  var shader=Shader.new()
  shader.code="""
@@ -597,6 +486,7 @@ void fragment(){
    g.rotation.y=-k*H
    g.position=Vector3(k*1.587,1.28,-7.5+j*3)
    g.material_override=m
+   if k==-1 and j==3:g.name="TeaGlass"
    g.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
    car.add_child(g)
  car.set_meta("glass",m)
