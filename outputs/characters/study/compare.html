@@ -1,0 +1,18 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Байкал · Сравнение персонажей</title>
+<style>
+*{box-sizing:border-box}body{background:#101518;color:#e8dfcd;font:16px system-ui;margin:4vh auto;width:min(94vw,1150px)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(18px,3vw,26px)}button{background:none;color:inherit;border:1px solid #6c6d61;padding:9px 16px;cursor:pointer;font:inherit}
+[aria-pressed=true]{color:#ffcd97;border-color:#de9456}figure{position:relative;margin:15px 0 10px;aspect-ratio:16/9;--pos:50%}img{width:100%;position:absolute;inset:0}
+#after{clip-path:inset(0 0 0 var(--pos))}figure:after{content:"";position:absolute;top:0;bottom:0;left:var(--pos);width:2px;background:#ffc58c;pointer-events:none}
+input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}figure:focus-within{outline:2px solid #ffc58c}small{color:#aaa99e}
+</style>
+<header><h1>АС-001 «Байкал» · Вагон 15</h1><nav><button aria-pressed="true" data-id="sanka">Санька</button> <button aria-pressed="false" data-id="burned">Горелый</button></nav></header>
+<figure><img id="before" src="sanka-old.png" alt="Сборка 08"><img id="after" src="sanka-new.png" alt="Пробная версия"><input type="range" min="0" max="100" value="50" aria-label="Граница сравнения"></figure>
+<footer><span>Сборка 08</span><small>Потяни границу или используй стрелки</small><span>Пробная версия</span></footer>
+<script>
+const range=document.querySelector('input'),buttons=document.querySelectorAll('button')
+range.oninput=()=>range.parentElement.style.setProperty('--pos',range.value+'%')
+buttons.forEach(b=>b.onclick=()=>{buttons.forEach(t=>t.setAttribute('aria-pressed',t===b));document.querySelector('#before').src=b.dataset.id+'-old.png';document.querySelector('#after').src=b.dataset.id+'-new.png'})
+</script></html>

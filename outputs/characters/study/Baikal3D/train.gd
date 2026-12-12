@@ -1,0 +1,1051 @@
+extends Node3D
+
+const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
+var sleeper
+var player=CharacterBody3D.new()
+var cam=Camera3D.new()
+var torch=SpotLight3D.new()
+var aim=RayCast3D.new()
+var hud=CanvasLayer.new()
+var top:Label
+var tip:Label
+var info:Label
+var modal:Label
+var root:Node3D
+var car=15
+var loaded={}
+var batch={}
+var proto=[]
+var mats={}
+var metal:ShaderMaterial
+var power=true
+var tea=false
+var cup=false
+var sips=0
+var sweet=false
+var blanket=17
+var repaired=false
+var timer=0.0
+var tick=0.0
+var bob=0.0
+var yaw=.22
+var pitch=-.122
+var crouch=false
+var running=true
+var pines=Node3D.new()
+var amb=AudioStreamPlayer.new()
+var knock=AudioStreamPlayer.new()
+var vol=-12.0
+var check=false
+var frames=0
+var bench_start=0
+var doors={}
+var door_open={}
+var seated=false
+var sitmix=0.
+var saved_yaw=0.
+var saved_pitch=0.
+var talk_index=0
+var tunnel=0.
+var breach
+var result=""
+var intro_on=true
+var ui_on=true
+func seat():
+ if car!=15 or absf(player.position.z-1.96)>2.35:
+  announce("Подойди к столику в середине вагона №15.")
+  return
+ seated=not seated
+ if seated:
+  saved_yaw=yaw
+  saved_pitch=pitch
+  yaw=.098
+  pitch=-.139
+  announce("E   взаимодействовать     •     Пробел   встать     •     G   тоннель")
+ else:
+  yaw=saved_yaw
+  pitch=saved_pitch
+  announce("Снова в проходе.",1.5)
+func talk():
+ tea=power
+ update_all()
+ var lines=["Санька    /    «Тебе как всегда? Покрепче и без сахара?»","Дима    /    «Кристинка кладёт две ложки. Даже когда сахара на дне одна».","Санька    /    «Маяк на письме тоже она нарисовала?»","Дима    /    «Угу. Велела искать её на вокзале. В столовой, у батареи».","Санька    /    «Найдём, Дим. Давай пока чай не остыл»."]
+ announce(lines[talk_index%lines.size()],6)
+ talk_index+=1
+ if talk_index==5 and power and result=="":breach.pending=5.
+
+var checked=false
+var got_letter=false
+var selected=""
+var current_hint=""
+var notes=[]
+const DARK="202728"
+const BRASS="a4814d"
+const STEEL="596263"
+const GREEN="294440"
+const CREAM="afa48b"
+const WOOD="6c4633"
+const RED="823e31"
+const BLACK="141d1c"
+
+func paint(c):
+ if not mats.has(c):
+  var m=StandardMaterial3D.new()
+  m.albedo_color=Color(c)
+  m.emission_enabled=true
+  m.emission=Color(c)
+  m.emission_energy_multiplier=1.2
+  mats[c]=m
+ return mats[c]
+
+func setup_material():
+ var sh=Shader.new()
+ sh.code="""
+shader_type spatial;
+render_mode cull_disabled;
+uniform float glow = 0.;
+uniform sampler2D pat : repeat_enable, filter_linear_mipmap;
+varying vec3 P;
+varying vec3 tint;
+void vertex(){
+ P=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ tint=COLOR.rgb;
+}
+void fragment(){
+ vec3 n=abs(NORMAL);
+ vec2 uv=vec2(P.x+P.z*.71,P.y+P.z*.14-P.x*.11);
+ float f=texture(pat,uv*.73).r;
+ float grit=texture(pat,uv*6.).r;
+ float stain=texture(pat,uv*vec2(2.,.24)).r;
+ float wear=smoothstep(.57,.84,stain*.45+f*.42+grit*.26);
+ vec3 base=mix(tint,vec3(.23,.115,.058),wear*.47);
+ ALBEDO=base*(.55+f*.56+grit*.38)*(.6+.4*smoothstep(0.,.32,P.y));
+ float dist=length((P-vec3(-1.21,1.49,1.5))*vec3(1.,.75,1.));
+ float warm=pow(max(0.,1.-dist/1.94),2.);
+ EMISSION=base*vec3(2.4,1.12,.34)*glow*warm;
+ ROUGHNESS=.52+.43*f;
+ METALLIC=.13;
+}
+"""
+ metal=ShaderMaterial.new()
+ metal.shader=sh
+ var tex=NoiseTexture2D.new()
+ var noise=FastNoiseLite.new()
+ noise.frequency=.056
+ noise.fractal_octaves=5
+ tex.noise=noise
+ tex.seamless=true
+ metal.set_shader_parameter("pat",tex)
+ var cyl=CylinderMesh.new()
+ cyl.top_radius=.5
+ cyl.bottom_radius=.5
+ cyl.height=1
+ cyl.radial_segments=12
+ var ball=SphereMesh.new()
+ ball.radius=.5
+ ball.height=1
+ ball.radial_segments=16
+ ball.rings=8
+ proto=[BoxMesh.new(),cyl,ball]
+
+func box(pos,sz,c,kind=0,rot=Vector3.ZERO):
+ if not batch.has(kind):batch[kind]=[]
+ batch[kind].append([Transform3D(Basis.from_euler(rot).scaled_local(sz),pos),Color(c).srgb_to_linear()])
+
+func flush():
+ for k in batch:
+  var mm=MultiMesh.new()
+  mm.transform_format=MultiMesh.TRANSFORM_3D
+  mm.use_colors=true
+  mm.mesh=proto[k]
+  mm.instance_count=batch[k].size()
+  for i in mm.instance_count:
+   mm.set_instance_transform(i,batch[k][i][0])
+   mm.set_instance_color(i,batch[k][i][1])
+  var obj=MultiMeshInstance3D.new()
+  obj.multimesh=mm
+  obj.material_override=metal
+  root.add_child(obj)
+ batch.clear()
+
+func solid(pos,sz,id="",par=null):
+ var b=StaticBody3D.new()
+ var cs=CollisionShape3D.new()
+ cs.shape=BoxShape3D.new()
+ cs.shape.size=sz
+ b.add_child(cs)
+ b.position=pos
+ b.set_meta("act",id)
+ if par==null:par=root
+ par.add_child(b)
+ return b
+
+func mesh(par,pos,sz,mat,k=0):
+ var o=MeshInstance3D.new()
+ o.mesh=proto[k]
+ o.material_override=mat
+ o.position=pos
+ o.scale=sz
+ par.add_child(o)
+ return o
+
+func sign3(txt,pos,size,angle=0):
+ var t=Label3D.new()
+ t.text=txt
+ t.pixel_size=size/64.0
+ t.font_size=64
+ t.outline_size=3
+ t.modulate=Color("dfd4af")
+ t.position=pos
+ t.rotation.y=angle
+ root.add_child(t)
+
+func lamp(pos,c,e,r,mode="grid"):
+ var l=OmniLight3D.new()
+ l.position=pos
+ l.light_color=Color(c)
+ l.light_energy=e
+ l.omni_range=r
+ l.omni_attenuation=1.25
+ root.add_child(l)
+ l.set_meta("mode",mode)
+ l.set_meta("watts",e)
+ return l
+
+func fixture(p,mode):
+ var hot=mode=="tea"
+ box(p+Vector3(0,.06,0),Vector3(.29,.12,.29) if hot else Vector3(.34,.09,.9),DARK,1 if hot else 0)
+ var shade=mesh(root,p,Vector3(.235,.05,.235) if hot else Vector3(.23,.037,.73),paint("ffbb65" if hot else "b4cfbf"),1 if hot else 0)
+ shade.set_meta("mode",mode)
+ lamp(p-Vector3(0,.16,0),"ffad54" if hot else "c3e1cf",1.75 if hot else .91,2.4 if hot else 4.5,mode)
+ if not hot:
+  for i in range(-3,4):
+   box(p+Vector3(0,-.024,i*.11),Vector3(.29,.012,.014),DARK)
+
+func room(n):
+ root=Node3D.new()
+ root.name="Car"+str(n)
+ root.position.z=(15-n)*18
+ add_child(root)
+ loaded[n]=root
+ if n==15:
+  sleeper.build(self)
+  update_room(n)
+  return
+ solid(Vector3(0,-.12,0),Vector3(3.4,.24,18))
+ box(Vector3(0,-.085,0),Vector3(3.36,.16,18),DARK)
+ for i in 36:
+  var z=-8.75+i*.5
+  for x in [-1.12,0,1.12]:
+   box(Vector3(x,-.022,z),Vector3(1.11,.04,.492),"3a3933" if x==0 else "403932")
+  if i%2==0:
+   for x in [-.48,.48]:box(Vector3(x,.002,z),Vector3(.031,.01,.031),STEEL,1)
+ box(Vector3(0,2.73,0),Vector3(3.4,.18,18),"665e4e")
+ for side in [-1,1]:
+  var x=side*1.65
+  solid(Vector3(x,1.32,0),Vector3(.13,2.7,18))
+  box(Vector3(x, .55,0),Vector3(.12,1.1,18),GREEN)
+  box(Vector3(x,2.06,0),Vector3(.12,1.18,18),"968976")
+  box(Vector3(x*.957,1.04,0),Vector3(.045,.07,18),RED)
+  box(Vector3(side*1.4,2.51,0),Vector3(.55,.09,18),STEEL,0,Vector3(0,0,-side*.5))
+  for j in 3:
+   box(Vector3(side*(1.12-j*.102),2.52,0),Vector3(.064,.064,18),DARK if j<2 else BRASS,1,Vector3(PI/2,0,0))
+  for j in 6:
+   var z=-7.5+3*j
+   var closed=n in [6,7,11,12,19,20,23,24,25] or (j%3==0 and n!=15)
+   box(Vector3(x,1.285,z-1.05),Vector3(.12,.37,.9),GREEN)
+   box(Vector3(x,1.285,z+1.05),Vector3(.12,.37,.9),GREEN)
+   for yy in [1.1,1.47]:
+    box(Vector3(side*1.565,yy,z),Vector3(.083,.078,1.35),DARK)
+    for dz in [-.55,0,.55]:box(Vector3(side*1.514,yy,z+dz),Vector3(.025,.033,.033),BRASS,2)
+   for dz in [-.6,.6]:box(Vector3(side*1.56,1.29,z+dz),Vector3(.085,.44,.081),DARK)
+   if closed:box(Vector3(x,1.28,z),Vector3(.12,.38,1.23),STEEL)
+   else:
+    box(Vector3(side*1.53,1.63,z),Vector3(.052,.185,1.49),WOOD,0,Vector3(.04,0,0))
+    if j==3:lamp(Vector3(side*1.4,1.32,z),"92bcfa",.74,2.5,"sky")
+   box(Vector3(side*1.54,1.29,z-1.46),Vector3(.09,2.58,.075),DARK)
+   box(Vector3(side*.98,2.47,z),Vector3(.46,.045,.045),STEEL)
+  for j in 12:
+   var z=-8.25+1.5*j
+   box(Vector3(side*1.58,2,z),Vector3(.034,1.07,.024),DARK)
+   for y in [1.73,2.22]:
+    box(Vector3(side*1.547,y,z),Vector3(.06,.033,.033),BRASS,2)
+  box(Vector3(side*1.557,2.27,0),Vector3(.055,.058,18),DARK,1,Vector3(PI*.5,0,0))
+ for z in [-6,0,6]:
+  fixture(Vector3(0,2.5,z),"grid")
+ for k in [-1,1]:
+  var z=8.91*k
+  var dest=n-k
+  for side in [-1,1]:
+   box(Vector3(side*1.12,1.24,z),Vector3(1.06,2.55,.14),GREEN)
+   solid(Vector3(side*1.12,1.24,z),Vector3(1.06,2.55,.14))
+   box(Vector3(side*.6,1.12,z),Vector3(.08,2.26,.21),STEEL)
+   for yy in [.21,.27,2.04]:box(Vector3(side*1.11,yy,z),Vector3(1,.035,.16),CREAM)
+  box(Vector3(0,2.4,z),Vector3(1.36,.43,.18),DARK)
+  sign3(("К ХВОСТУ   " if k<0 else "К ГОЛОВЕ   ")+pad_num(dest) if dest>=0 and dest<=30 else "КОНЕЦ СОСТАВА",Vector3(0,2.39,z-k*.11),.112,0 if k<0 else PI)
+  if k==-1 and n<30:door(n)
+  elif dest<0 or dest>30:
+   box(Vector3(0,1.1,z),Vector3(1.17,2.2,.15),RED)
+   solid(Vector3(0,1.1,z),Vector3(1.15,2.2,.14))
+ for i in 6:
+  var z=-7.5+i*3
+  for side in [-1,1]:
+   if n==15 and i==3 and side==-1:table(z,side,true)
+   elif n in [3,8,9,10,15,16,17,21,22,26,27,28]:bunk(z,side,n,i)
+   elif n in [6,7,11,12,19,20,23,24]:crates(z,side,i,n)
+   elif n in [4,5,18,25] and (i%2==0 or side==1):machine(z,side,n,i)
+   else:table(z,side,false)
+ flush()
+ update_room(n)
+
+func pad_num(n):
+ return "%02d"%n
+func door(n):
+ var b=solid(Vector3(0,1.08,-9),Vector3(1.16,2.16,.06),"door")
+ b.set_meta("n",n)
+ doors[n]=b
+ var mat=StandardMaterial3D.new()
+ mat.albedo_color=Color("385449")
+ mesh(b,Vector3.ZERO,Vector3(1.16,2.16,.067),mat)
+ var rim=StandardMaterial3D.new()
+ rim.albedo_color=Color("142023")
+ mesh(b,Vector3(0,.4,0),Vector3(.62,.67,.085),rim)
+ mesh(b,Vector3(-.4,-.01,0),Vector3(.17,.048,.22),paint("836948"))
+ for k in [-1,1]:
+  var t=Label3D.new()
+  b.add_child(t)
+  t.text=pad_num(n+1 if k==1 else n)
+  t.position=Vector3(0,.4,k*.055)
+  t.rotation.y=0 if k==1 else PI
+  t.font_size=96
+  t.pixel_size=.003
+  t.modulate=Color("d8c49b")
+
+func bunk(z,k,n,i):
+ var x=k*1.14
+ var med=n>=27
+ var id="rest"
+ if n==17 and i==3 and k==-1:id="blanket"
+ if n==27:id="doctor"
+ solid(Vector3(x,1,z),Vector3(.89,2,2.38),id)
+ for h in [.42,1.52]:
+  if med and h>1:continue
+  box(Vector3(x,h,z),Vector3(.88,.10,2.35),DARK)
+  box(Vector3(x,h+.1,z),Vector3(.86,.14,2.31),CREAM)
+  box(Vector3(x,h+.2,z-.83),Vector3(.72,.19,.56),"cec4a5",2)
+  var col=["63433c","515c55","505665","624e44"][(i+n)%4]
+  if med:col="8b9b92"
+  if id=="blanket":col="436da1"
+  box(Vector3(x,h+.19,z+.27),Vector3(.87,.094,1.7),col)
+  for off in [-.48,-.4,.91,.98]:
+   box(Vector3(x,h+.206,z+off),Vector3(.88,.081,.034),CREAM)
+  box(Vector3(k*.703,h+.07,z),Vector3(.028,.12,2.32),WOOD)
+  for j in 7:
+   box(Vector3(k*.72,h+.172,z-.488+j*.202),Vector3(.056,.118,.123),col,2)
+  if h>1:
+   box(Vector3(k*.702,h+.37,z+.4),Vector3(.035,.035,1.25),STEEL,1,Vector3(PI*.5,0,0))
+   for dz in [-.22,1.02]:box(Vector3(k*.702,h+.21,z+dz),Vector3(.034,.32,.034),STEEL,1)
+ for dz in [-1.17,1.17]:
+  box(Vector3(k*.72,1.25,z+dz),Vector3(.06,2.48,.06),STEEL,1)
+  box(Vector3(k*1.16,1.17,z+dz),Vector3(.85,2.29,.046),"635244" if not med else CREAM)
+ if not med:
+  box(Vector3(x,2.18,z),Vector3(.78,.045,2.22),WOOD)
+  box(Vector3(x,2.32,z+.22),Vector3(.54,.24,.87),"54412f")
+  for off in [-.03,.47]:box(Vector3(x,2.32,z+off),Vector3(.552,.25,.04),BLACK)
+  box(Vector3(x,.19,z-.36),Vector3(.64,.33,1.01),WOOD)
+
+func table(z,k,main):
+ var x=k*1.09
+ var id="table"
+ if main:id="tea"
+ elif root.name=="Car1":id="captain"
+ elif root.name=="Car5":id="fan"
+ elif root.name=="Car14":id="radio"
+ solid(Vector3(x,.414,z),Vector3(.94,.828,1.08),id)
+ box(Vector3(x,.78,z),Vector3(.94,.087,1.08),"8f6c4a")
+ for dz in [-.53,.53]:box(Vector3(x,.773,z+dz),Vector3(.96,.055,.025),BRASS)
+ box(Vector3(x,.4,z),Vector3(.105,.78,.105),DARK,1)
+ for dz in [-1,1]:
+  var p=Vector3(x,.41,z+dz*.99)
+  box(p,Vector3(.89,.18,.52),RED)
+  box(p+Vector3(0,.35,dz*.26),Vector3(.89,.79,.127),RED)
+  box(p-Vector3(0,.24,0),Vector3(.75,.34,.43),DARK)
+  solid(p,Vector3(.89,.91,.56),"seat")
+  for yy in [.52,.62]:box(Vector3(x,yy,z+dz*1.25),Vector3(.86,.013,.142),WOOD)
+ var m=Vector3(k*.86,.834,z+.19)
+ if main:
+  for dz in [-.79,.79]:
+   for i in 7:
+    var px=Vector3(-1.465,1.54,z+dz+i*.048-.145)
+    box(px,Vector3(.081,1.24+(i%3)*.035,.059),"543333" if i%2 else "783f32",1)
+    box(px+Vector3(.01,-.15,0),Vector3(.09,.091,.063),BRASS)
+  box(Vector3(-1.45,2.2,z),Vector3(.032,.032,2.22),BRASS,1,Vector3(PI*.5,0,0))
+  for i in 4:
+   box(Vector3(-1.23,.86+i*.058,z-.415),Vector3(.32,.048,.155),["6f3426","947140","385047","8c4633"][i])
+  fixture(Vector3(-1.21,1.83,z),"tea")
+  box(Vector3(-1.21,2.19,z),Vector3(.025,.75,.025),BLACK,1)
+  var mug=solid(m+Vector3(0,.076,0),Vector3(.205,.168,.184),"cup")
+  mug.name="Mug"
+  make_cup(mug)
+  sign3("АС–001   •   15",Vector3(-1.51,2.05,z-.21),.09,PI*.5)
+  solid(Vector3(-1.22,1.85,z),Vector3(.3,.23,.3),"lamp")
+  solid(Vector3(x,.85,z-.19),Vector3(.43,.05,.31),"letter")
+ else:
+  box(m+Vector3(0,.071,0),Vector3(.128,.14,.128),CREAM,1)
+  box(m+Vector3(0,.14,0),Vector3(.112,.007,.112),WOOD,1)
+ box(Vector3(x,.83,z-.19),Vector3(.39,.012,.28),"dec798",0,Vector3(0,.12,0))
+ for j in 5:box(Vector3(x,.838,z-.26+j*.034),Vector3(.25,.003,.006),"807052")
+ box(Vector3(k*1.34,.88,z+.35),Vector3(.16,.11,.16),STEEL,1)
+ box(Vector3(k*1.34,.942,z+.35),Vector3(.17,.022,.17),BRASS,1)
+
+func make_cup(par):
+ var m=StandardMaterial3D.new()
+ m.albedo_color=Color("dfd6ba")
+ var tin=StandardMaterial3D.new()
+ tin.albedo_color=Color(BRASS)
+ tin.metallic=.55
+ var drink=StandardMaterial3D.new()
+ drink.albedo_color=Color("431c0d")
+ mesh(par,Vector3.ZERO,Vector3(.116,.144,.116),m,1)
+ mesh(par,Vector3(0,-.02,0),Vector3(.124,.087,.124),tin,1)
+ mesh(par,Vector3(0,.073,0),Vector3(.105,.004,.105),drink,1)
+ for h in [-.04,.04]:mesh(par,Vector3(.076,h,0),Vector3(.054,.012,.014),tin)
+ mesh(par,Vector3(.101,0,0),Vector3(.012,.087,.014),tin)
+
+func crates(z,k,i,n):
+ if n==23 and i%2==1:return
+ var x=k*1.14
+ var count=1+(i+n)%3
+ solid(Vector3(x,.33*count,z),Vector3(.83,.66*count,1.97),"crate")
+ for j in count:
+  var p=Vector3(x,.332+j*.66,z)
+  box(p,Vector3(.8,.63,1.95),WOOD)
+  for dz in [-.9,-.51,.51,.9]:
+   box(p+Vector3(0,0,dz),Vector3(.84,.655,.056),STEEL if abs(dz)<.7 else "91714b")
+  for h in [-.265,.265]:
+   box(p+Vector3(-k*.408,h,0),Vector3(.04,.081,1.94),"907046")
+  box(p+Vector3(-k*.432,0,0),Vector3(.024,.23,.42),CREAM)
+  sign3("АС  001",p+Vector3(-k*.451,0,0),.06,-k*PI/2)
+
+func machine(z,k,n,i):
+ var x=k*1.12
+ var panel=n==25
+ var p=Vector3(x,1,z)
+ solid(p,Vector3(.92,2,2.1),"panel" if panel else "motor")
+ box(p,Vector3(.8,2,2.06),"987339" if panel else GREEN)
+ for dz in [-.85,.85]:
+  box(p+Vector3(-k*.39,.18,dz),Vector3(.14,2.3,.14),DARK,1)
+  for y in [-.55,.55]:box(p+Vector3(-k*.39,y,dz),Vector3(.18,.09,.18),BRASS,1)
+ for j in 11:box(p+Vector3(-k*.414,-.67+j*.043,0),Vector3(.034,.024,1.12),BLACK)
+ for dz in [-.4,0,.4]:
+  var pt=p+Vector3(-k*.42,.36,dz)
+  box(pt,Vector3(.288,.08,.288),BLACK,1,Vector3(0,0,PI/2))
+  box(pt+Vector3(-k*.04,0,0),Vector3(.23,.025,.23),CREAM,1,Vector3(0,0,PI/2))
+  box(pt+Vector3(-k*.065,0,0),Vector3(.011,.14,.016),RED,0,Vector3(.6+dz,0,0))
+ sign3("СВЕТ   /   25" if panel else "АС–001",p+Vector3(-k*.431,.75,0),.096,-k*PI/2)
+
+func update_room(n):
+ for o in loaded[n].get_children():
+  if o.has_meta("mode"):
+   var mode=o.get_meta("mode")
+   o.visible=(power and (mode!="tea" or tea)) or (mode=="sky" and (power or n!=15))
+ var m=loaded[n].get_node_or_null("Mug")
+ if m:
+  m.visible=not cup
+  m.collision_layer=0 if cup else 1
+
+func stream_rooms():
+ for i in loaded.keys():
+  if abs(i-car)>1:
+   loaded[i].queue_free()
+   loaded.erase(i)
+   doors.erase(i)
+ for i in range(maxi(0,car-1),mini(31,car+2)):
+  if not loaded.has(i):room(i)
+
+func label_at(x,y,w,h,fs):
+ var l=Label.new()
+ hud.add_child(l)
+ l.position=Vector2(x,y)
+ l.size=Vector2(w,h)
+ l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ l.add_theme_font_size_override("font_size",fs)
+ l.add_theme_color_override("font_color",Color("f7ead1"))
+ l.add_theme_color_override("font_outline_color",Color("0a0c0c"))
+ l.add_theme_constant_override("outline_size",6)
+ return l
+
+func announce(t,seconds=4.0):
+ info.text=t
+ timer=seconds
+
+func sky():
+ var e=Environment.new()
+ e.background_mode=Environment.BG_COLOR
+ e.background_color=Color("405776")
+ e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ e.ambient_light_color=Color("b1c6dc")
+ e.ambient_light_energy=.39
+ e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+ cam.environment=e
+ add_child(pines)
+ var tree=CylinderMesh.new()
+ tree.top_radius=0
+ tree.bottom_radius=1.5
+ tree.height=5
+ tree.radial_segments=7
+ var mat=StandardMaterial3D.new()
+ mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ mat.albedo_color=Color("172d3a")
+ for i in 80:
+  var pin=MeshInstance3D.new()
+  pin.mesh=tree
+  pin.material_override=mat
+  pin.position=Vector3((6+i%5)*(-1 if i%2==0 else 1),.25+(i*7%5)*.34,i*.9-36)
+  pin.scale=Vector3(.46,.79+(i%6)*.15,.46)
+  for j in 3:
+   var branch=MeshInstance3D.new()
+   branch.mesh=tree
+   branch.material_override=mat
+   branch.position.y=-1+j*.97
+   branch.scale=Vector3(1.65-j*.33,.56,1.65-j*.33)
+   pin.add_child(branch)
+  pines.add_child(pin)
+ mesh(pines,Vector3(0,-1.7,0),Vector3(150,.12,150),paint("708698"))
+
+func _ready():
+ get_tree().auto_accept_quit=false
+ check="--test" in OS.get_cmdline_user_args()
+ setup_material()
+ sleeper=preload("res://Fifteen.gd").new().init(self)
+ add_child(player)
+ var cs=CollisionShape3D.new()
+ cs.shape=CapsuleShape3D.new()
+ cs.shape.height=1.77
+ cs.shape.radius=.29
+ cs.position.y=.9
+ player.add_child(cs)
+ player.position=Vector3(-.02,.05,3.54)
+ player.add_child(cam)
+ cam.current=true
+ cam.fov=68
+ cam.near=.035
+ cam.position.y=1.62
+ cam.add_child(aim)
+ aim.target_position=Vector3(0,0,-2.35)
+ aim.add_exception(player)
+ cam.add_child(torch)
+ torch.position=Vector3(.15,-.11,0)
+ torch.light_color=Color("ffeccd")
+ torch.light_energy=3.0
+ torch.spot_range=10
+ torch.spot_angle=24
+ torch.shadow_enabled=true
+ torch.shadow_bias=.23
+ torch.shadow_normal_bias=1.1
+ torch.light_energy=2.2
+ torch.visible=false
+ var hand=Node3D.new()
+ hand.name="Held"
+ cam.add_child(hand)
+ sleeper.make_mug(hand)
+ var glove=StandardMaterial3D.new()
+ glove.albedo_color=Color("503c31")
+ var coat=StandardMaterial3D.new()
+ coat.albedo_color=Color("2d403d")
+ mesh(hand,Vector3(.133,-.032,.03),Vector3(.102,.132,.146),glove,2)
+ for j in 4:
+  mesh(hand,Vector3(.088,.006-j*.022,.028),Vector3(.068,.028,.083),glove,2)
+ var thumb=mesh(hand,Vector3(.097,.039,.043),Vector3(.092,.04,.05),glove,2)
+ thumb.rotation.z=-.42
+ var arm=mesh(hand,Vector3(.207,-.15,.174),Vector3(.143,.402,.14),coat,1)
+ arm.rotation=Vector3(-.92,0,.51)
+ hand.position=Vector3(.215,-.17,-.41)
+ hand.visible=false
+ sky()
+ stream_rooms()
+ add_child(hud)
+ top=label_at(0,15,1440,40,18)
+ tip=label_at(0,459,1440,44,21)
+ info=label_at(0,718,1440,75,20)
+ label_at(700,385,40,40,21).text="·"
+ modal=label_at(210,130,1020,550,25)
+ var bg=StyleBoxFlat.new()
+ bg.bg_color=Color("101b20f5")
+ bg.border_color=Color("bb9064")
+ bg.set_border_width_all(2)
+ modal.add_theme_stylebox_override("normal",bg)
+ modal.hide()
+ sound_start()
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
+ if "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func sound_start():
+ add_child(amb)
+ add_child(knock)
+ if DisplayServer.get_name()=="headless":return
+ var wav=AudioStreamWAV.new()
+ var data=PackedByteArray()
+ var rate=22050
+ var total=int(rate*6.4)
+ data.resize(total*2)
+ var low=0.
+ var r=RandomNumberGenerator.new()
+ r.seed=37
+ for i in total:
+  var t=float(i)/rate
+  var w=r.randf_range(-1,1)
+  low=low*.977+w*.023
+  var u=fmod(t,.8)
+  var v=low*.77+w*.012+sin(t*TAU*47.5)*.043+sin(t*TAU*95)*.018
+  for d in [0.,.154,.401,.53]:
+   var q=u-d
+   if q>=0 and q<.24:
+    v+=(.31*sin(q*501)*exp(-q*29)+.16*sin(q*1048)*exp(-q*34)+.18*w*exp(-q*60))*(.48 if d>.3 else 1.)
+  data.encode_s16(i*2,int(clamp(v,-1.,1.)*29500))
+ wav.data=data
+ wav.format=AudioStreamWAV.FORMAT_16_BITS
+ wav.mix_rate=rate
+ wav.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ wav.loop_end=total
+ amb.stream=wav
+ amb.volume_db=vol
+ amb.play()
+ var fx=AudioStreamWAV.new()
+ fx.format=AudioStreamWAV.FORMAT_16_BITS
+ fx.mix_rate=rate
+ fx.data=data.slice(0,6000)
+ knock.stream=fx
+ knock.volume_db=vol
+
+func effect(speed):
+ if not knock.stream:return
+ knock.pitch_scale=speed
+ knock.play()
+
+func enter_tunnel():
+ if car!=15:
+  announce("Вернись в вагон №15, чтобы запустить сцену тоннеля.")
+  return
+ if tunnel>0:return
+ if not power:
+  announce("Сначала верни питание в №25.")
+  return
+ if player.position.z< -6.9:
+  announce("Отойди от перехода к чайному столу.")
+  return
+ breach.pending=0.
+ breach.turn=0.
+ breach.shutter(0.)
+ result=""
+ tunnel=34.
+ tea=false
+ update_all()
+ effect(.51)
+ announce("Впереди тоннель. Ложка в стакане перестаёт звенеть.",2.)
+
+func pause_page(title):
+ hud.show()
+ running=false
+ modal.show()
+ modal.text=title
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+func resume_play():
+ hud.visible=ui_on
+ running=true
+ modal.hide()
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func _input(e):
+ if not running:
+  if e is InputEventKey and e.pressed and not e.echo:
+   if e.keycode==KEY_Q:shutdown()
+   elif e.keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER]:resume_play()
+  if e is InputEventMouseButton and e.pressed:resume_play()
+  return
+ if e is InputEventMouseMotion:
+  if "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
+  yaw-=e.relative.x*.0022
+  pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
+ if e is InputEventMouseButton and e.pressed:
+  if e.button_index==MOUSE_BUTTON_LEFT and cup:
+   if sips>=3:
+    announce("Кружка пуста.")
+    return
+   sips+=1
+   announce("На дне осталась заварка." if sips>=3 else "Сладко. Как любит Кристина." if sweet else "Горячий чай. Наконец-то можно согреть руки.")
+   tick=.68
+   effect(2.7)
+  elif e.button_index==MOUSE_BUTTON_LEFT:interact()
+  elif e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=49
+ if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
+ if e is InputEventKey and e.pressed and not e.echo:
+  match e.physical_keycode:
+   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук\n\nПробел   сесть / встать     •     G   тоннель в №15     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
+   KEY_E:interact()
+   KEY_SPACE:seat()
+   KEY_H:
+    ui_on=not ui_on
+    hud.visible=ui_on
+   KEY_G:enter_tunnel()
+
+   KEY_F:
+    torch.visible=not torch.visible
+    effect(2.8)
+   KEY_R:
+    if cup:put_back()
+   KEY_V:
+    vol=-80 if vol>-50 else -12
+    amb.volume_db=vol
+    knock.volume_db=vol
+    announce("Звук выключен" if vol< -50 else "Звук включён")
+   KEY_T:
+    if power and tunnel<=0:
+     power=false
+     tea=false
+     repaired=false
+     update_all()
+     effect(.45)
+     announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
+   KEY_I:letter()
+   KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
+   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+
+func letter():
+ got_letter=true
+ pause_page("КРИСТИНА    /    ПИСЬМО\n\n«Дим, как приедешь, иди в столовую на вокзале.\nЯ тебе место займу. У батареи, как всегда».\n\nНа обороте — маяк, нарисованный красным карандашом.\n\nEsc   закрыть")
+func put_back():
+ cup=false
+ cam.get_node("Held").hide()
+ if loaded.has(15):update_room(15)
+ announce("Кружка на столе.")
+func update_all():
+ sleeper.refresh()
+ metal.set_shader_parameter("glow",1.0 if tea and power else 0.0)
+ for i in loaded:update_room(i)
+ cam.environment.ambient_light_energy=.39 if power else .062
+ cam.environment.background_color=Color("405776") if power else Color("060b10")
+ pines.visible=power
+ amb.pitch_scale=1.0 if power else .91
+
+func interact():
+ if selected=="":return
+ effect(1.7)
+ match selected:
+  "sleep":announce("Тише. Он впервые за двое суток уснул.")
+  "sanka":talk()
+  "sugar":
+   if not sweet:
+    sweet=true
+    announce("Один кусочек в чай. Второй оставлю Саньке.")
+   else:announce("Последний кусочек для Саньки.")
+  "frost":announce("Горелый! Он держится снаружи за поручень." if car==15 and loaded[15].get_node("Burned").visible else "В окне темно. Только отражение фонаря." if not power else "За окном бегут сосны. На внутренней стороне стекла тонкая корка льда.")
+  "cup","tea":
+   cup=not cup
+   tea=power
+   cam.get_node("Held").visible=cup
+   update_all()
+   announce("ЛКМ   отпить чай     •     R   поставить кружку" if cup else "Кружка на столе.")
+  "letter":letter()
+  "lamp":
+   tea=not tea
+   update_all()
+   if not power:announce("Нет питания. Щит в №25.")
+  "blanket":
+   if blanket==17:
+    blanket=-1
+    announce("Синий плед в сумке. Анна ждёт в лазарете №27.")
+   else:announce("Плед уже забрали.")
+  "doctor":
+   if blanket==-1:blanket=27
+   announce("Анна по рации    /    Спасибо, Дим. Ему уже теплее." if blanket==27 else "Анна по рации    /    Принеси плед из вагона №17.")
+  "panel":
+   if power:announce("Освещение в норме.")
+   else:
+    repaired=true
+    power=true
+    update_all()
+    announce("Вагоны снова освещены. До Карымской осталось немного.")
+  "captain":announce("Капитан по рации    /    Про состав твоей сестры пока тихо, Дим.")
+  "fan":announce("На схеме карандашом отмечен вентилятор из пятнадцатого.")
+  "radio":announce("Из динамика доносится далёкий шум моря. Или помехи?")
+  "motor":announce("Металл дрожит. Под ногами пахнет машинным маслом.")
+  "seat":
+   if car==15:seat()
+   else:announce("Протёртая красная обивка. Под лавкой чья-то сумка.")
+  "crate":announce("На накладной старая печать депо Читы.")
+  "rest":announce("Матрас ещё тёплый. Человек недавно встал.")
+  "table":announce("Между страницами засохшая хвоя.")
+  "door":
+   if tunnel>0:return
+   var body=aim.get_collider()
+   if body:door_open[body.get_meta("n")]=1.7
+   effect(.72)
+
+func _physics_process(dt):
+ if not running:return
+ player.rotation.y=yaw
+ cam.rotation.x=pitch
+ var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
+ crouch=Input.is_key_pressed(KEY_CTRL)
+ if car==15:
+  breach.advance(dt)
+ if seated and v.length()>0:seat()
+ sitmix=move_toward(sitmix,1. if seated else 0.,dt*2.7)
+ if check:v=Vector3(0,0,-1) if frames<11000 else Vector3.ZERO
+ var speed=4.8 if check else 1.55 if crouch else 4.85 if Input.is_key_pressed(KEY_SHIFT) else 2.85
+ var motion=player.basis*v*speed
+ player.velocity=Vector3(motion.x,-1.5,motion.z)
+ player.move_and_slide()
+ var next=clampi(roundi(15-player.position.z/18.),0,30)
+ if car!=next:
+  if cup:put_back()
+  if tunnel>0:breach.finish(false)
+  car=next
+  stream_rooms()
+  if car==23 and not checked:
+   checked=true
+   announce("Сверху по обшивке что-то скребёт. Потом стихает.")
+   effect(.65)
+ for i in doors:
+  var b=doors[i]
+  var distance=abs(player.position.z-b.global_position.z)
+  var was=b.position.x
+  var left=maxf(0,door_open.get(i,0.)-dt)
+  door_open[i]=left
+  var target=1.205 if distance<1.85 or left>0 else 0.
+  if i==15 and tunnel>0:target=0.
+  b.position.x=move_toward(was,target,dt*4.3)
+  if was==0 and target>0:effect(.59)
+ bob+=dt*speed*3.1
+ tick=maxf(tick-dt,0.)
+ cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
+ var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
+ cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
+ if cam.fov!=49 and cam.fov!=20:cam.fov=lerpf(68.,46.,sitmix)
+ var h=cam.get_node("Held")
+ h.position=Vector3(.215,-.17,-.41)+Vector3(-.14,.122,.18)*sin(tick*PI/.68)
+ h.rotation.x=.65*sin(tick*PI/.68)
+ pines.position.z=player.position.z
+ for t in pines.get_children():
+  if t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
+ top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Чита — Карымская")
+ selected=""
+ if aim.is_colliding():selected=aim.get_collider().get_meta("act","")
+ if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
+  selected="sanka"
+ if selected=="lamp" and not power:selected=""
+ if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
+ var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","crate":"Прочесть бирку","captain":"Вызвать капитана","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
+ if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
+ tip.text="[E]   "+prompts[selected] if selected in prompts else ""
+ if tunnel>0:breach.prompt()
+ timer-=dt
+ if timer<=0:info.text=""
+ if check:test_step()
+ if "--interactions" in OS.get_cmdline_user_args():interaction_test()
+ if "--breach" in OS.get_cmdline_user_args():breach_test()
+
+func test_step():
+ frames+=1
+ if frames==1:
+  print("BOOT_OK ",loaded.keys())
+  var license_file=FileAccess.open("res://LICENSES.txt",FileAccess.WRITE)
+  license_file.store_string(Engine.get_license_text()+"\n"+JSON.stringify(Engine.get_copyright_info(),"  ")+"\n")
+  for key in Engine.get_license_info():license_file.store_string(key+"\n"+Engine.get_license_info()[key]+"\n")
+  license_file.close()
+  yaw=0
+  player.position.x=0
+ if frames==3650:
+  print("TAIL ",car," ",player.position)
+  yaw=PI
+ if frames==11000:
+  print("WALK ",car," ",player.position)
+  print("VISITED ",loaded.keys())
+  print("ALL_CARS_OK")
+  shutdown()
+func _notification(what):
+ if what==NOTIFICATION_WM_CLOSE_REQUEST:
+  shutdown()
+func shutdown():
+ running=false
+ amb.stop()
+ knock.stop()
+ amb.stream=null
+ knock.stream=null
+ await get_tree().create_timer(.44).timeout
+ get_tree().quit()
+
+func _exit_tree():
+ amb.stop()
+ knock.stop()
+ amb.stream=null
+ knock.stream=null
+
+var mood=0.
+func _process(_delta):
+ if loaded.has(15):
+  var npc=loaded[15].get_node_or_null("Sanka")
+  if npc and running:
+   npc.animate(_delta)
+   loaded[15].get_node("Burned").animate(_delta)
+ if "--reel" in OS.get_cmdline_user_args():
+  hud.hide()
+  frames+=1
+  if frames==2:seat()
+  if frames==24:talk()
+  if frames==122:enter_tunnel()
+  var follow=smoothstep(134.,171.,frames)*(1.-smoothstep(229.,261.,frames))
+  yaw=.083+.753*follow
+  pitch=-.119+.101*follow
+  if frames>=24 and frames<264:
+   var shot=get_viewport().get_texture().get_image()
+   shot.save_jpg(ProjectSettings.globalize_path("res://../preview07/%04d.jpg"%(frames-24)),.96)
+  if frames==264:shutdown()
+ if "--portraits" in OS.get_cmdline_user_args():
+  hud.hide()
+  frames+=1
+  if frames==2:
+   seat()
+   tea=true
+   update_all()
+  if frames==40:
+   capture_frame("wide")
+   yaw=.211
+   pitch=-.023
+   cam.fov=49
+  if frames>=41 and frames<=62:cam.fov=20
+  if frames==62:
+   capture_frame("sanka")
+   enter_tunnel()
+   cam.fov=46
+   yaw=.788
+   pitch=-.023
+  if frames==175:capture_frame("outside")
+  if frames>=176:
+   yaw=.891
+   cam.fov=20
+  if frames==205:
+   capture_frame("burned")
+   print("OUTSIDE ",loaded[15].get_node("Burned").global_position)
+   shutdown()
+ if "--bench" in OS.get_cmdline_user_args():
+  frames+=1
+  if frames==5:
+   tea=true
+   update_all()
+  if frames==50:bench_start=Time.get_ticks_msec()
+  if frames==200:
+   print("FPS AVG ",150000./(Time.get_ticks_msec()-bench_start))
+   shutdown()
+ if "--capture" in OS.get_cmdline_user_args():
+  hud.visible=false
+  frames+=1
+  if frames==22:
+   capture_frame("day")
+  if frames==23:
+   print("FOCUS ",selected)
+   tea=true
+   update_all()
+  if frames==45:
+   capture_frame("tea")
+   seat()
+   sitmix=1.
+  if frames==60:
+   print("SEATED ",selected)
+   capture_frame("close")
+   seat()
+   sitmix=0.
+   yaw=0
+   pitch=-.11
+   player.position=Vector3(0,.05,5.25)
+  if frames==75:
+   capture_frame("aisle")
+   power=false
+   torch.visible=true
+   update_all()
+  if frames==89:
+   capture_frame("dark")
+   player.position=Vector3(-.02,.05,3.54)
+   yaw=.22
+   pitch=-.11
+   torch.visible=false
+   power=true
+   tea=true
+   update_all()
+  if frames==104:
+   capture_frame("wide")
+   print("FPS ",Engine.get_frames_per_second())
+   shutdown()
+func capture_frame(tag):
+ var im=get_viewport().get_texture().get_image()
+ im.save_png(ProjectSettings.globalize_path("res://../"+tag+".png"))
+ im.resize(832,468)
+ im.save_png(ProjectSettings.globalize_path("res://../"+tag+"-sm.png"))
+
+func interaction_test():
+ frames+=1
+ if frames==2:seat()
+ if frames==65:
+  print("SEAT ",selected)
+  interact()
+  yaw=.33
+  pitch=-.42
+ if frames==79:
+  print("CUP ",selected)
+  interact()
+ if frames==84:
+  print("PICKED ",cup)
+  put_back()
+  enter_tunnel()
+ if frames==279:
+  print("TUNNEL ",not power)
+  torch.visible=true
+ if frames==350:breach.advance(35.)
+ if frames==717:
+  print("BLACKOUT ",not power," TALK ",talk_index," SITTING ",seated)
+  seat()
+  shutdown()
+
+func simulate_key(key,down):
+ var e=InputEventKey.new()
+ e.physical_keycode=key
+ e.pressed=down
+ Input.parse_input_event(e)
+
+func breach_test():
+ frames+=1
+ if frames==2:seat()
+ if frames==45:
+  for i in 5:talk()
+  breach.advance(5.1)
+ if frames==65:
+  breach.advance(3.)
+  simulate_key(KEY_W,true)
+ if frames==69:
+  yaw=0
+  pitch=-.05
+ if frames==159 and DisplayServer.get_name()!="headless":capture_frame("alarm")
+ if frames==300:
+  simulate_key(KEY_W,false)
+  pitch=-.24
+ if frames==316:
+  print("FROM TABLE ",player.position," TARGET ",selected," DARK ",not power)
+  if DisplayServer.get_name()!="headless":capture_frame("attack")
+  simulate_key(KEY_E,true)
+ if frames==398:
+  print("TURN ",breach.turn," SLATS ",breach.slats.filter(func(o):return o.visible).size()," ROOF ",breach.roof.global_position)
+  if DisplayServer.get_name()!="headless":capture_frame("lock")
+ if frames==480:
+  print("SUCCESS ",power," ",result)
+  simulate_key(KEY_E,false)
+  player.position.z=2.
+  enter_tunnel()
+  breach.advance(35.)
+  print("FAILURE ",not power," ",result)
+  selected="panel"
+  interact()
+  print("REPAIR ",power and repaired)
+  shutdown()
