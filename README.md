@@ -12,6 +12,8 @@
 
 Модели [Саньки](outputs/Baikal3D/Sanka.gd) и [Горелого](outputs/Baikal3D/Burned.gd) используют исходные арты `17-tea.png` и `06-stages.png` как текстуры. При распаковке оставьте папки `concepts` и `Baikal3D` рядом.
 
+Геометрия голов и кистей в [anatomy.json](outputs/Baikal3D/anatomy.json) адаптирована из [MakeHuman HM08](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) по [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md).
+
 ## На крыше
 
 Завершите разговор с Санькой за столом или нажмите G в вагоне № 15. Шаги пройдут по крыше к стыку вагонов. Когда погаснет свет, идите к красной лампе и удерживайте E на двери № 16, чтобы опустить бронештору. Если не успеете, ищите щит в № 25. Клавиша F включает фонарь.

@@ -44,28 +44,22 @@ func build(builder):
   s.coat_segment(shoulder,elbow,.176,"514b43")
   for j in 4:s.egg(elbow-Y*j*.027,Vector3(.151,.073,.158),"473f37",5,X*.25)
   s.bake(chest)
-  var palm=Vector3(k*.271,.268 if k<0 else -.061,.223)
+  var palm=Vector3(k*.235,.268 if k<0 else -.047,.223)
   if k>0:elbow=Vector3(.357,-.019,-.041)
   s.line(elbow,palm-Y*.036,.079,"211f1e",3)
-  s.egg(palm,Vector3(.092,.127,.046),"292625",3)
-  for j in 5:
-   var start=palm+Vector3((j-2)*.018*k,.029,.009)
-   var bend=start+Vector3((j-2)*.011*k,.055,.008)
-   var end=bend+Vector3((j-2)*.009*k,.048-.007*abs(j-2),-.004)
-   if j==0:
-    bend=start+Vector3(-k*.036,.003,.009)
-    end=bend+Vector3(-k*.028,.022,0)
-   s.arc([start,bend,end],.016,"242326",3)
-   s.egg(end,Vector3(.015,.021,.015),"413831",3)
-   if j%2:vein(arm,start+Z*.01,bend+Z*.009)
+  var fist=Node3D.new()
+  arm.add_child(fist)
+  fist.position=palm-Y*.065
+  fist.rotation=Vector3(-PI/2,0,k*.16)
+  fingers(fist,k,true)
   s.bake(arm)
-  var q=Vector3(k*.068,-.017,.084)
+  var q=Vector3(k*.057,-.017,.112)
   for j in range(10 if k<0 else 5):
-   var next=q+Vector3(k*(.009*sin(j*4.8+k)-.003),-.009,.002*cos(j))
+   var next=q+Vector3(k*(.009*sin(j*4.8+k)-.003),-.008,.001*cos(j))
    vein(head,q,next)
    if j%3==0:vein(head,q,q+Vector3(.012*k,-.009,-.007))
    q=next
-  var a=palm+Y*.036+Z*.024
+  var a=palm+Y*.036+Z*.026
   for j in 10:
    var b=a+Vector3(.011*sin(j*3.4),-.009,-.0006)
    vein(arm,a,b)

@@ -580,7 +580,7 @@ func _ready():
  sound_start()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
- if "--capture" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ if "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func sound_start():
  add_child(amb)
@@ -666,6 +666,7 @@ func _input(e):
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventMouseMotion:
+  if "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
   yaw-=e.relative.x*.0022
   pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
  if e is InputEventMouseButton and e.pressed:
