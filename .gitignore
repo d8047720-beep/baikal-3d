@@ -24,3 +24,9 @@
 !/outputs/concepts/*.svg
 !/outputs/concepts/*.html
 !/outputs/Baikal3D/anatomy.json
+!/outputs/Baikal3D/*.glb
+!/outputs/characters/
+/outputs/characters/*
+!/outputs/characters/*.blend
+!/outputs/characters/build.py
+!/outputs/Car15-characters.mp4

@@ -580,7 +580,7 @@ func _ready():
  sound_start()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
- if "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ if "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func sound_start():
  add_child(amb)
@@ -666,7 +666,7 @@ func _input(e):
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventMouseMotion:
-  if "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
+  if "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
   yaw-=e.relative.x*.0022
   pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
  if e is InputEventMouseButton and e.pressed:
@@ -891,6 +891,19 @@ func _process(_delta):
   if npc and running:
    npc.animate(_delta)
    loaded[15].get_node("Burned").animate(_delta)
+ if "--reel" in OS.get_cmdline_user_args():
+  hud.hide()
+  frames+=1
+  if frames==2:seat()
+  if frames==24:talk()
+  if frames==122:enter_tunnel()
+  var follow=smoothstep(134.,171.,frames)*(1.-smoothstep(229.,261.,frames))
+  yaw=.083+.753*follow
+  pitch=-.119+.101*follow
+  if frames>=24 and frames<264:
+   var shot=get_viewport().get_texture().get_image()
+   shot.save_jpg(ProjectSettings.globalize_path("res://../../work/preview07/%04d.jpg"%(frames-24)),.96)
+  if frames==264:shutdown()
  if "--portraits" in OS.get_cmdline_user_args():
   hud.hide()
   frames+=1

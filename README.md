@@ -10,7 +10,11 @@
 
 ![Горелый снаружи](outputs/Car15-burned.png)
 
-Модели [Саньки](outputs/Baikal3D/Sanka.gd) и [Горелого](outputs/Baikal3D/Burned.gd) используют исходные арты `17-tea.png` и `06-stages.png` как текстуры. При распаковке оставьте папки `concepts` и `Baikal3D` рядом.
+[Посмотреть сцену в движении](outputs/Car15-characters.mp4) · 10 секунд, без звука.
+
+[Санька](outputs/characters/Sanka.blend) и [Горелый](outputs/characters/Burned.blend) сделаны в Blender 5.1. У каждого 21 кость, четырёхсекундный цикл дыхания и встроенная текстура лица. В Godot к анимации добавляются повороты головы, моргание, движения челюсти и реакции на стук. Пальцы пока без индивидуальных костей.
+
+Для правок вручную откройте нужный файл Blender, затем экспортируйте модель в формате GLB вместе с арматурой и анимацией в папку Baikal3D под исходным именем. Сохраните имена костей. [Скрипт генерации](outputs/characters/build.py) запускается через Python 3.13 с bpy 5.1.2 и zstandard. Он заново создаёт обе модели из anatomy.json и артов, перезаписывая файлы Blender и GLB. Перед запуском сохраните ручные правки отдельно.
 
 Геометрия голов и кистей в [anatomy.json](outputs/Baikal3D/anatomy.json) адаптирована из [MakeHuman HM08](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) по [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md).
 
