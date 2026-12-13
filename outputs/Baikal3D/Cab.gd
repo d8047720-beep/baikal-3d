@@ -104,6 +104,7 @@ func build(game):
  block(Vector3(.841,1.326,7.696),Vector3(.424,.1,.022),DARK)
  g.sign3("АС–001",Vector3(.841,1.326,7.676),.065,PI)
  g.solid(Vector3(.841,1.326,7.665),Vector3(.45,.12,.072),"plate")
+ service_bay()
  drawing()
  seat()
  exterior()
@@ -273,3 +274,54 @@ func glass():
   window.material_override=pane
   window.position=Vector3(s*.78,1.767,8.739)
   add_child(window)
+func service_bay():
+ # Side panels face the driving position. Keep the centre glass and the drawing clear.
+ for s in [-1,1]:
+  var hx=s*PI*.5
+  for i in 4:
+   var p=Vector3(s*(1.145+.088*i),2.339+.028*i,8.168)
+   var end=p-Z*(3.25+.135*i)
+   var c="945d33" if i%2 else "594938"
+   rod(p,end,.062,c)
+   for dist in [.19,.76,1.48,2.38,3.04]:
+    block(p-Z*dist,Vector3(.09,.065,.09),EDGE,1,X*PI*.5)
+   var joint=p
+   for j in range(1,7):
+    var a=j*PI/12.
+    var corner=p+Vector3(0,.154*(cos(a)-1),.154*sin(a))
+    rod(joint,corner,.064,c)
+    joint=corner
+   rod(joint,Vector3(joint.x,1.402,joint.z),.067,c)
+   for y in [1.459,1.988,2.103]:
+    block(Vector3(joint.x,y,joint.z),Vector3(.091,.041,.091),EDGE,1)
+  var panel=Vector3(s*1.418,1.876,7.36)
+  block(panel,Vector3(.176,.606,1.092),DARK)
+  block(panel-X*s*.095,Vector3(.024,.55,1.046),"594633")
+  block(panel-X*s*.11,Vector3(.021,.507,1.009),FRAME)
+  for j in 3:
+   var p=panel-X*s*.153+Z*(j-1)*.31+Y*.037
+   var r=.121 if j==1 else .095
+   block(p,Vector3(2.32*r,.094,2.32*r),EDGE,1,Z*hx)
+   block(p-X*s*.042,Vector3(2.1*r,.029,2.1*r),DARK,1,Z*hx)
+   var dial=g.mesh(self,p-X*s*.058,Vector3(1.86*r,.01,1.86*r),light_color("be945d",.37),1)
+   dial.rotation.z=hx
+   var center=p-X*s*.068
+   for mark in 19:
+    var angle=mark*.246-2.214
+    var u=Y*cos(angle)+Z*sin(angle)
+    rod(center+u*r*.71,center+u*r*.9,.006,DARK)
+   rod(center,center+(Y*cos(j*1.2-.84)+Z*sin(j*1.2-.84))*r*.72,.009,RUST)
+   block(center,Vector3.ONE*.025,DARK,2)
+   var tail=panel+Z*(j-1)*.31-X*s*.154
+   rod(tail-Y*.136,tail-Y*.312,.029,EDGE)
+   block(tail-Y*.183,Vector3(.067,.041,.067),RUST if j==0 else EDGE,1)
+  for d in [-.502,.502]:
+   for yy in [-.232,.232]:
+    block(panel+Vector3(-s*.141,yy,d),Vector3.ONE*.031,EDGE,2)
+  g.solid(panel,Vector3(.463,.61,1.086),"instruments")
+  g.lamp(panel-X*s*.52+Y*.17,"ffa955",.39,1.59,"grid")
+  for i in 3:
+   var p=panel+Vector3(0,-.17+i*.133,-.57)
+   rod(p,p-Z*1.95,.053,EDGE if i==0 else DARK)
+   for d in [.13,.44,1.012,1.619]:
+    block(p-Z*d,Vector3(.082,.043,.082),g.STEEL,1,X*PI*.5)

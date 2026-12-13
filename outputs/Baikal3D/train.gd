@@ -275,6 +275,7 @@ func room(n):
     box(Vector3(side*1.547,y,z),Vector3(.06,.033,.033),BRASS,2)
   box(Vector3(side*1.557,2.27,0),Vector3(.055,.058,18),DARK,1,Vector3(PI*.5,0,0))
  for z in [-6,0,6]:
+  if n in [6,7,11,12,19,20,23,24]:continue
   fixture(Vector3(0,2.5,z),"grid")
  for k in [-1,1]:
   var z=8.91*k
@@ -420,6 +421,9 @@ func make_cup(par):
  mesh(par,Vector3(.101,0,0),Vector3(.012,.087,.014),tin)
 
 func crates(z,k,i,n):
+ if n in [7,11,12,19,23] and i%3==0 and k==-1:
+  lining.drums(z,k)
+  return
  if n==23 and i%2==1:return
  var x=k*1.14
  var count=1+(i+n)%3
@@ -786,6 +790,7 @@ func interact():
   "seat":
    if car==15:seat()
    else:announce("Протёртая красная обивка. Под лавкой чья-то сумка.")
+  "drum":announce("Крышка в инее. На боку мелом написано «Не кантовать».")
   "crate":announce("На накладной старая печать депо Читы.")
   "rest":announce("Матрас ещё тёплый. Человек недавно встал.")
   "table":announce("Между страницами засохшая хвоя.")
@@ -851,7 +856,7 @@ func _physics_process(dt):
   selected="sanka"
  if selected=="lamp" and not power:selected=""
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
- var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","crate":"Прочесть бирку","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
+ var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
@@ -860,6 +865,37 @@ func _physics_process(dt):
  if timer<=0:info.text=""
  if check:test_step()
  if "--crew" in OS.get_cmdline_user_args():crew_test()
+ if "--fittings" in OS.get_cmdline_user_args():
+  frames+=1
+  if frames in [1,32]:
+   var cargo=frames==1
+   player.position=Vector3(0,.05,18*4+1.5 if cargo else 18*15+7.36)
+   yaw=PI*.5 if cargo else -PI*.5
+   pitch=-.8 if cargo else .19
+  if frames in [26,58]:
+   var wanted="drum" if frames==26 else "instruments"
+   print("CHECK ",wanted," -> ",selected)
+   if selected!=wanted:
+    get_tree().quit(1)
+    return
+   interact()
+   if frames==58:shutdown()
+ if "--inside" in OS.get_cmdline_user_args():
+  hud.hide()
+  frames+=1
+  if frames==1:
+   Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+   player.position=Vector3(0,.05,18*4+3.99)
+   yaw=0.
+   pitch=-.137
+  if frames==44:
+   capture_frame("cargo")
+   player.position=Vector3(-.21,.05,18*15+6.05)
+   yaw=-2.56
+   pitch=.018
+  if frames==94:
+   capture_frame("side")
+   shutdown()
  if "--interactions" in OS.get_cmdline_user_args():interaction_test()
  if "--breach" in OS.get_cmdline_user_args():breach_test()
 
