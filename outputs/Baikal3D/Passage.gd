@@ -76,4 +76,12 @@ func interact(id):
    text="Дима    /    Паровоз красным карандашом. В углу подписано «Деду»."
   "instruments":text="Стрелки чуть дрожат в такт колёсам." if g.power else "Подсветка приборов погасла. Щит в №25."
   "route":text="Чита — Карымская. Дальше на восток. Рядом с каждой станцией Орлов записал число пассажиров."
+ var clip=""
+ match id:
+  "kolya":clip=id+str(0 if met_captain else 1+k%2)
+  "semen":clip=id+str(0 if met_driver else 1+k%2)
+  "driver":clip=id+str(3 if "С завода" in text else 4 if "Внук" in text else k%3)
+  "orlov":clip=id+str(2+k%3 if k%3!=0 else 2 if not g.power else 0 if station_seconds<=0 else 1)
+  "plate","drawing":clip=id+"0"
+ if clip!="":g.voice.say(clip)
  g.announce(text,6.)

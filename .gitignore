@@ -59,3 +59,8 @@
 !/outputs/Tea16.mp4
 !/outputs/Ride17.mp4
 !/outputs/Ride17.png
+!/outputs/Baikal3D/audio/
+/outputs/Baikal3D/audio/*
+!/outputs/Baikal3D/audio/*.ogg
+!/outputs/Chita18-*.png
+!/outputs/Chita18.mp4

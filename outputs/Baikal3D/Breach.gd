@@ -129,8 +129,10 @@ func advance(dt):
   if prev>STEPS[i] and g.tunnel<=STEPS[i]:
    strike(3.2-i*1.48,.29 if i%2 else -.29,false)
  if prev>33.45 and g.tunnel<=33.45:
+  g.voice.say("roof")
   g.announce("Санька    /    «Слышишь? По крыше бегут. К хвосту!»",4.)
  if prev>29.2 and g.tunnel<=29.2:
+  g.voice.say("shutter")
   g.announce("Санька    /    «Снаружи, на стыке! Дим, опускай бронештору!»",5.)
  if g.tunnel<=32.5:
   lamp.show()
@@ -156,6 +158,7 @@ func finish(ok):
  g.update_all()
  g.effect(.55 if ok else .31)
  g.result="Закрыл бронештору. Заражённые сорвались с крыши." if ok else "Удар снаружи повредил питание стыка. Резервная заслонка выдержала."
+ if ok:g.voice.say("saved")
  g.announce("Санька    /    «С крыши сорвались… Дим, руки-то у тебя трясутся»." if ok else "Резервная заслонка выдержала. Включи фонарь [F] и восстанови питание в №25.",8.)
 
 func prompt():

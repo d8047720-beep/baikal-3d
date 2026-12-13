@@ -7,6 +7,8 @@ var lining
 var sleeper
 var player=CharacterBody3D.new()
 var cam=Camera3D.new()
+var intro
+var voice=preload("res://Voice.gd").new()
 var ride=preload("res://Ride.gd").new()
 var torch=SpotLight3D.new()
 var aim=RayCast3D.new()
@@ -74,6 +76,7 @@ func talk():
  tea=power
  update_all()
  var lines=["Санька    /    «Тебе как всегда? Покрепче и без сахара?»","Дима    /    «Кристинка кладёт две ложки. Даже когда сахара на дне одна».","Санька    /    «Маяк на письме тоже она нарисовала?»","Дима    /    «Угу. Велела искать её на вокзале. В столовой, у батареи».","Санька    /    «Найдём, Дим. Давай пока чай не остыл»."]
+ voice.say("tea"+str(talk_index%lines.size()))
  announce(lines[talk_index%lines.size()],6)
  talk_index+=1
  if talk_index==5 and power and result=="":breach.pending=5.
@@ -578,12 +581,19 @@ func _ready():
  bg.set_border_width_all(2)
  modal.add_theme_stylebox_override("normal",bg)
  modal.hide()
+ add_child(voice)
+ voice.volume_db=-2
  sound_start()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
  if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
+
+ var args=OS.get_cmdline_user_args()
+ if args.is_empty() or "--menu" in args or "--chita-test" in args:
+  intro=preload("res://Chita.gd").new()
+  intro.build(self)
 
 func toggle_yard():
  if not yard:
@@ -664,16 +674,21 @@ func enter_tunnel():
 func pause_page(title):
  hud.show()
  running=false
+ voice.stream_paused=true
  modal.show()
  modal.text=title
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func resume_play():
+ voice.stream_paused=false
  hud.visible=ui_on
  running=true
  modal.hide()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func _input(e):
+ if intro:
+  intro.input_event(e)
+  return
  if not running:
   if e is InputEventKey and e.pressed and not e.echo:
    if e.keycode==KEY_Q:shutdown()
@@ -720,6 +735,7 @@ func _input(e):
    KEY_V:
     vol=-80 if vol>-50 else -12
     amb.volume_db=vol
+    voice.volume_db=-80 if vol<-50 else -2
     knock.volume_db=vol
     announce("Звук выключен" if vol< -50 else "Звук включён")
    KEY_T:
@@ -819,6 +835,8 @@ func interact():
    effect(.72)
 
 func _physics_process(dt):
+ if intro:
+  return
  if not running:return
  if yard and yard.active:return
  if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
@@ -939,6 +957,11 @@ func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST:
   shutdown()
 func shutdown():
+ if intro:
+  intro.pause=true
+  intro.silence()
+ voice.stop()
+ voice.stream=null
  running=false
  amb.stop()
  knock.stop()
@@ -948,6 +971,8 @@ func shutdown():
  get_tree().quit()
 
 func _exit_tree():
+ voice.stop()
+ voice.stream=null
  amb.stop()
  knock.stop()
  amb.stream=null
@@ -955,6 +980,9 @@ func _exit_tree():
 
 var mood=0.
 func _process(_delta):
+ if intro:
+  intro.advance(_delta)
+  return
  if yard and yard.active:
   if running:yard.walk(_delta)
   return

@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-start "" "%~dp0Godot.exe" --path "%~dp0." -- --yard
+start "" "%~dp0Godot.exe" --path "%~dp0." -- --menu
