@@ -7,6 +7,7 @@ var lining
 var sleeper
 var player=CharacterBody3D.new()
 var cam=Camera3D.new()
+var ride=preload("res://Ride.gd").new()
 var torch=SpotLight3D.new()
 var aim=RayCast3D.new()
 var hud=CanvasLayer.new()
@@ -562,6 +563,7 @@ func _ready():
  torch.light_energy=2.2
  torch.visible=false
  hands.build(self)
+ hands.build_torch()
  sky()
  stream_rooms()
  add_child(hud)
@@ -606,12 +608,17 @@ func sound_start():
   var t=float(i)/rate
   var w=r.randf_range(-1,1)
   low=low*.977+w*.023
-  var u=fmod(t,.8)
+  var u=fmod(t,ride.PERIOD)
   var v=low*.77+w*.012+sin(t*TAU*47.5)*.043+sin(t*TAU*95)*.018
-  for d in [0.,.154,.401,.53]:
+  for d in ride.BEATS:
    var q=u-d
    if q>=0 and q<.24:
     v+=(.31*sin(q*501)*exp(-q*29)+.16*sin(q*1048)*exp(-q*34)+.18*w*exp(-q*60))*(.48 if d>.3 else 1.)
+  # Short double ring from the spoon against the rim.
+  for onset in [.171,.204]:
+   var age=u-onset
+   if age>0. and age<.12:
+    v+=.025*sin(TAU*2160.*age)*exp(-age*39.)*(1. if onset<.2 else .5)
   data.encode_s16(i*2,int(clamp(v,-1.,1.)*29500))
  wav.data=data
  wav.format=AudioStreamWAV.FORMAT_16_BITS
@@ -694,13 +701,16 @@ func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
  if e is InputEventKey and e.pressed and not e.echo:
   match e.physical_keycode:
-   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
+   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
    KEY_E:interact()
    KEY_SPACE:seat()
    KEY_H:
     ui_on=not ui_on
     hud.visible=ui_on
    KEY_G:enter_tunnel()
+   KEY_K:
+    ride.enabled=not ride.enabled
+    announce("Покачивание камеры включено" if ride.enabled else "Покачивание камеры выключено")
 
    KEY_F:
     torch.visible=not torch.visible
@@ -850,7 +860,9 @@ func _physics_process(dt):
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
  cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
  if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
+ ride.step(self,dt)
  if cup:hands.advance(dt,v.length())
+ hands.hold_light(dt,v.length())
  pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():

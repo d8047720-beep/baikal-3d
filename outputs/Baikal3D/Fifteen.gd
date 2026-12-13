@@ -341,8 +341,15 @@ func tea_table():
   for j in 6:egg(b+Vector3(-.34+.134*j,.489,d*.204),Vector3(.024,.024,.013),WOOD_DARK,8)
   game.solid(b,Vector3(.905,.97,.56),"seat" if d>0 else "sanka")
  var l=Vector3(-1.235,1.865,1.56)
- line(l+Y*.218,l+Y*.49,.026,K)
  line(l+Y*.49,l+Y*.49-X*.36,.033,K)
+ bake(car)
+ var pivot=Node3D.new()
+ pivot.name="Pendant"
+ car.add_child(pivot)
+ pivot.position=l+Y*.49
+ var mount=l
+ l=-Y*.49
+ line(l+Y*.218,l+Y*.49,.026,K)
  for i in 4:pipe(l+Y*(.174+i*.021),Vector3(.083,.017,.083),B)
  if not geo.has("lamp"):
   geo.lamp=grid(40,12,func(u,v):
@@ -352,9 +359,12 @@ func tea_table():
  ring(l,.183,.012,B)
  egg(l+Y*.013,Vector3(.074,.118,.074),"ffb66d",6)
  pipe(l+Y*.015,Vector3(.31,.006,.31),"ffcc90",6)
+ bake(pivot)
+ l=mount
  game.lamp(Vector3(-1.39,1.42,.85),"ffa95c",.15,.82,"tea")
  var fill=game.lamp(Vector3(-.745,1.436,1.203),"a5c1df",.36,1.64,"sky")
  var light=game.lamp(l-Y*.092,"ffbc76",.45,1.83,"tea")
+ light.name="TeaLight"
  light.shadow_enabled=true
  light.shadow_bias=.046
  light.shadow_normal_bias=.37
@@ -425,9 +435,14 @@ func make_mug(parent):
   egg(q-Y*.03,Vector3(.029,.033,.004),"be975a",4,Y*a)
   egg(q*1.04-Y*.03,Vector3(.017,.02,.004),"533b2a",4,Y*a)
  arc([Vector3(.052,.026,0),Vector3(.089,.035,0),Vector3(.102,.026,0),Vector3(.1,-.027,0),Vector3(.084,-.046,0),Vector3(.053,-.046,0)],.008,B)
- line(Vector3(-.031,.057,-.019),Vector3(-.079,.145,-.013),.004,S)
- egg(Vector3(-.079,.145,-.013),Vector3(.009,.029,.012),S,4,Z*.47)
  bake(parent)
+ var spoon=Node3D.new()
+ spoon.name="Spoon"
+ parent.add_child(spoon)
+ spoon.position=Vector3(-.036,.058,-.014)
+ line(Vector3(.026,-.058,0),Vector3(-.043,.087,0),.004,S)
+ egg(Vector3(-.043,.087,0),Vector3(.009,.029,.012),S,4,Z*.47)
+ bake(spoon)
  var steam=Node3D.new()
  steam.name="Steam"
  parent.add_child(steam)
