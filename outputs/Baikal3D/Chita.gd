@@ -11,6 +11,14 @@ var yard
 var eye=Camera3D.new()
 var mode="menu"
 var crowd=[]
+var background_trees=[]
+var stop_index=0
+const VIEWS=[
+ [Vector3(4.,2.77,13.),Vector3(11.62,5.1,-3.3),"Перрон"],
+ [Vector3(3.2,4.8,-8.2),Vector3(14.,7.3,-19.),"Западный корпус"],
+ [Vector3(29.46,6.52,5.17),Vector3(19.4,5.02,-3.45),"Привокзальная площадь"],
+ [Vector3(5.,12.45,25.9),Vector3(12.3,4.4,-5.7),"Пути и город"]]
+
 var pos=START
 var yaw=0.
 var pitch=0.
@@ -76,7 +84,7 @@ func bake():
    base*=.43+.75*path;
    snow*=.14+.69*path;
   }
-  ALBEDO=mix(base,vec3(.29,.34,.43)*(.65+.45*b),snow);
+  ALBEDO=mix(base*(1.-.52*smoothstep(9.,11.,abs(p.x))),vec3(.29,.34,.43)*(.65+.45*b),snow);
   ROUGHNESS=.72+.18*b;
   NORMAL=normalize(NORMAL+.19*vec3(c-.5,b-.5,a-.5));
  }
@@ -89,7 +97,7 @@ func bake():
   for i in mm.instance_count:mm.set_instance_transform(i,batches[c][i])
   var obj=MultiMeshInstance3D.new()
   obj.multimesh=mm
-  obj.material_override=yard.glow(c.substr(1),1.8) if c.begins_with("+") else surface(c)
+  obj.material_override=yard.glow(c.substr(1),1.15) if c.begins_with("+") else surface(c)
   add_child(obj)
 
 func signboard(text,p,angle,sz,color="ffe5b9"):
@@ -115,13 +123,13 @@ func lamp(p,c,e,r):
 func plume(p,smoke):
  var dust=CPUParticles3D.new()
  dust.position=p
- dust.amount=43 if smoke else 125
- dust.lifetime=4.8 if smoke else 1.65
+ dust.amount=55 if smoke else 186
+ dust.lifetime=4.8 if smoke else 1.12
  dust.preprocess=dust.lifetime
  dust.direction=Vector3(.1,1,0)
  dust.gravity=Vector3(.55,1.,.04)
  dust.spread=24.
- dust.initial_velocity_min=1.6
+ dust.initial_velocity_min=.56 if not smoke else 1.6
  dust.initial_velocity_max=3.
  dust.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
  dust.emission_box_extents=Vector3(1,.32,1)
@@ -139,8 +147,13 @@ func plume(p,smoke):
  tex.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)])
  mat.albedo_texture=tex
  dust.mesh.material=mat
- dust.scale_amount_min=2.1 if smoke else .32
- dust.scale_amount_max=4.1 if smoke else 1.65
+ dust.scale_amount_min=2.1 if smoke else .16
+ dust.scale_amount_max=4.1 if smoke else 1.16
+ if not smoke:
+  dust.scale_amount_curve=Curve.new()
+  dust.scale_amount_curve.add_point(Vector2(0.,1.))
+  dust.scale_amount_curve.add_point(Vector2(1.,.04))
+  dust.mesh.size=Vector2(.94,2.9)
  dust.color_ramp=Gradient.new()
  dust.color_ramp.colors=PackedColorArray([Color("422e2ae1"),Color("19192300")]) if smoke else PackedColorArray([Color("fff09e"),Color("ff5215"),Color("96251100")])
  dust.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -155,48 +168,12 @@ func station():
   box(Vector3(9.8,.93,z),Vector3(1.34,.14,1.99),"aab6c6")
   for i in 4:
    box(Vector3(9.3+rng.randf(),1.,z+rng.randf()),Vector3(rng.randf_range(.2,1.3),.12,.33),"aab5bf",Vector3(0,rng.randf(),.09))
- # Island station, ticket hall and platform canopy.
- for j in 10:
-  var z=19.-5.*j
-  var h=8. if j!=4 else 11.
-  if j not in [2,3,6]:
-   box(Vector3(15,h*.5,z),Vector3(7,h,4.99),BRICK)
-   for y in [1.32,4.78,h-.18]:
-    box(Vector3(11.45,y,z),Vector3(.42,.27,5.02),"a28c78")
-   for k in [-1,1]:
-    for y in [3.1,6.27]:
-     box(Vector3(11.47,y,z+1.12*k),Vector3(.14,2.38,1.69),"bd9678")
-     box(Vector3(11.36,y,z+1.12*k),Vector3(.09,2.19,1.47),"+b46129" if (j+k+int(y))%4==0 else "1c252b")
-     for side in [-1,0,1]:
-      box(Vector3(11.25,y,z+1.12*k+side*.716),Vector3(.13,2.27,.065),IRON)
-     box(Vector3(11.23,y+.31,z+1.12*k),Vector3(.1,.08,1.57),IRON)
-  box(Vector3(9.7,3.35,z),Vector3(.2,4.85,.21),IRON)
-  box(Vector3(9.7,1.33,z),Vector3(.43,.87,.49),"575756")
-  for k in [-1,1]:
-   box(Vector3(9.7,4.96,z+k*.84),Vector3(.14,.14,2.32),IRON,Vector3(k*-.71,0,0))
-  box(Vector3(9.51,5.81,z),Vector3(4.5,.19,5.),IRON)
-  box(Vector3(9.51,5.95,z),Vector3(4.6,.11,5.),"bac9cf")
-  box(Vector3(8.43,5.61,z),Vector3(.24,.09,1.48),"+ffba65" if j%3 else IRON)
-  if j%3:lamp(Vector3(8.43,5.36,z),"ffbe79",1.24,6.8)
- for z in [8.,-10.,-26.]:
-  box(Vector3(8.21,4.62,z),Vector3(3.21,1.04,.15),"192634")
-  for x in [7.05,9.37]:box(Vector3(x,5.36,z),Vector3(.05,.73,.06),IRON)
-  signboard("Ч И Т А   II",Vector3(8.21,4.62,z+.085),0,.46)
- for i in 32:
-  var h=rng.randf_range(8.,29.)
-  var p=Vector3(rng.randf_range(22.,44.),0,rng.randf_range(-48.,42.))
-  if i%2:p=Vector3(rng.randf_range(-34.,18.),0,-47.-rng.randf()*23.)
-  box(p+Vector3.UP*h*.5,Vector3(7,h,7),"33323a")
-  for j in int(h/2.5):
-   for k in [-1,0,1]:
-    var c="+ed6122" if rng.randf()<.17 else "131c26"
-    box(p+Vector3(-3.52,2.5*j+1.4,k*2),Vector3(.1,1.,.92),c)
-    box(p+Vector3(k*2,2.5*j+1.4,3.52),Vector3(.92,1.,.1),c)
- for p in [Vector3(13,1,7),Vector3(13,1,-11),Vector3(8,1,-29),Vector3(-6,1,-9),Vector3(17,9,-2),Vector3(0,9,-44)]:
+ preload("res://Station.gd").new().construct(self)
+ for p in [Vector3(14,1,8.4),Vector3(13,1,-11),Vector3(8,1,-29),Vector3(-6,1,-9),Vector3(16,7.7,-1),Vector3(-7,1,-35)]:
   plume(p,false)
   plume(p+Vector3.UP*2,true)
   fires.append(lamp(p+Vector3.UP*2,"ff5d21",6.,12.))
- for j in 38:
+ for j in 16:
   var p=Vector3(rng.randf_range(10,14),1.13,rng.randf_range(-24,17))
   box(p,Vector3(.68,.4,.96),IRON,Vector3(.11,j,.25))
  for k in [-1,1]:
@@ -248,11 +225,11 @@ func ui():
  font.font_weight=800
  title.add_theme_font_override("font",font)
  text_at(menu,"ЧИТА   —   КАРЫМСКАЯ",94,316,560,39,20,"b6c1cb")
- for i in 4:
+ for i in 5:
   var btn=Button.new()
-  btn.position=Vector2(86,419+57*i)
+  btn.position=Vector2(86,392+55*i)
   btn.size=Vector2(414,51)
-  btn.text=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Выйти"][i]
+  btn.text=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти"][i]
   btn.flat=true
   btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
   btn.focus_mode=Control.FOCUS_NONE
@@ -263,7 +240,7 @@ func ui():
   choices.append(btn)
   menu.add_child(btn)
  text_at(menu,"↑ ↓   ВЫБОР         ENTER   ПОДТВЕРДИТЬ",94,735,620,36,16,"9aa6b2")
- text_at(menu,"ПРОБНАЯ СБОРКА    /    18",1123,735,325,36,16,"c7ccd1")
+ text_at(menu,"ПРОБНАЯ СБОРКА    /    19",1123,735,325,36,16,"c7ccd1")
  select(0)
  status=text_at(layer,"",48,33,1250,50,24)
  goal=text_at(layer,"",48,79,1280,40,20,GOLD)
@@ -277,10 +254,10 @@ func ui():
  layer.move_child(fade,1)
 
 func select(i):
- choice=wrapi(i,0,4)
- for j in 4:
+ choice=wrapi(i,0,5)
+ for j in 5:
   choices[j].add_theme_color_override("font_color",Color(GOLD if j==choice else "d3d9df"))
-  choices[j].text=("  ▸   " if j==choice else "       ")+["Начать эвакуацию","Вагон №15","Осмотреть поезд","Выйти"][j]
+  choices[j].text=("  ▸   " if j==choice else "       ")+["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти"][j]
 
 func choose(i):
  if mode!="menu":return
@@ -288,12 +265,21 @@ func choose(i):
   0:start()
   1:finish(false)
   2:finish(true)
-  3:game.shutdown()
+  3:
+   mode="visit"
+   stop_index=0
+   menu.hide()
+   age=0.
+  4:game.shutdown()
 
 func build(g):
  game=g
  game.toggle_yard()
  yard=game.yard
+ for prop in yard.get_children():
+  if prop is MultiMeshInstance3D and prop.visibility_range_end in [156.,161.]:
+   background_trees.append(prop)
+   prop.hide()
  car=self
  yard.add_child(self)
  position.z=-558.
@@ -386,6 +372,7 @@ func finish(outside,story=false):
  game.voice.stop()
  game.voice.stream_paused=false
  silence()
+ for prop in background_trees:prop.show()
  yard.show_yard(false)
  yard.home()
  game.intro=null
@@ -419,6 +406,11 @@ func input_event(e):
   if k in [KEY_UP,KEY_W]:select(choice-1)
   if k in [KEY_DOWN,KEY_S]:select(choice+1)
   if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:choose(choice)
+ elif mode=="visit":
+  if k in [KEY_ESCAPE,KEY_ENTER]:front()
+  elif k in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_SPACE]:
+   stop_index=wrapi(stop_index+(-1 if k in [KEY_LEFT,KEY_A] else 1),0,VIEWS.size())
+   age=0.
  elif mode=="lost":
   if k==KEY_ESCAPE:front()
   elif k in [KEY_R,KEY_ENTER]:start()
@@ -442,15 +434,22 @@ func input_event(e):
 func walkers(dt):
  for i in crowd.size():
   var actor=crowd[i]
-  var rate=3.64+.16*(i%4)
-  var z=18.7-(i%4)*2.11-4.1*floori(i/4.)-rate*age
+  var z=18.7-(i%4)*2.11-4.1*floori(i/4.)
   var x=3.47+fmod(i*2.137,5.32)
   var dir=Vector3.FORWARD
   if i<8:
-   var bend=smoothstep(0.,6.,EXIT.z+6.-z)
-   x=lerpf(x,2.,bend)
-   dir.x=-bend*2.
-   actor.visible=z>EXIT.z-.05
+   # Straight approach, quarter circle, then one step up at the threshold.
+   var radius=x-2.09
+   var straight=z-EXIT.z-radius
+   var total=straight+radius*PI*.5
+   var slot=[6,5,4,2,7,3,1,0][i]
+   var travelled=age*total/(6.67+slot*.51)
+   if travelled<straight:z-=travelled
+   else:
+    var angle=minf(PI*.5,(travelled-straight)/radius)
+    x=2.09+radius*cos(angle)
+    z=EXIT.z+radius*(1.-sin(angle))
+   actor.visible=travelled<total
   else:
    var start_at=[Vector3(14,.95,-10),Vector3(13,.95,6),Vector3(6,.95,23)][i-8]
    var chase=smoothstep(0.,1.,maxf(age-1.,0.)/4.)
@@ -474,11 +473,7 @@ func walkers(dt):
    z=p.z
    dir=(pos-p).normalized() if age<8.8 or i==10 else Vector3.FORWARD
   if not actor.visible:continue
-  actor.position=Vector3(x,0,z)
-  if i<8 and actor.position.distance_to(Vector3(pos.x,0,pos.z))<.64:
-   actor.position.x+=.56 if x>=pos.x else -.56
-  actor.rotation.y=atan2(dir.x,dir.z)
-  actor.stride(dt if i<8 or i==10 or age<17. else dt*.2,rate)
+  actor.move_runner(dt,Vector3(x,0,z),dir,pos)
 
 func lose(reason):
  mode="lost"
@@ -539,12 +534,19 @@ func advance(dt):
  age+=dt
  caption_time-=dt
  if caption_time<=0.:subtitle.text=""
- for j in fires.size():fires[j].light_energy=5.3+1.6*sin(time*13.+j)+.66*cos(time*26.)
+ for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
  if mode=="menu":
-  eye.position=Vector3(8.7,2.38+.084*sin(time*.45),8.7)
-  eye.look_at(to_global(Vector3(-3.2,2.9,-1.7)),Vector3.UP)
+  eye.position=Vector3(6.32,2.59+.084*sin(time*.45),11.68)
+  eye.look_at(to_global(Vector3(.25,3.9,-4.41)),Vector3.UP)
   fade.color.a=1.-smoothstep(0.,.65,age)
   if auto and age>2.5:start()
+ elif mode=="visit":
+  var view=VIEWS[stop_index]
+  eye.position=view[0]+Vector3(0,.12*sin(age*.41),.61*sin(age*.28))
+  eye.look_at(to_global(view[1]),Vector3.UP)
+  fade.color.a=1.-smoothstep(0.,.29,age)
+  status.text="ЧИТА II    /    "+view[2]
+  goal.text="←  →   сменить вид      Esc   меню"
  elif mode=="run":
   fade.color.a=1.-smoothstep(0.,.26,age)
   walkers(dt)
