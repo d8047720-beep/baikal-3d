@@ -8,6 +8,7 @@ uniform bool wool;
 uniform bool jacket;
 uniform vec3 uniform_color=vec3(0.);
 uniform float age=0.;
+uniform float reaction=0.;
 uniform bool infected;
 uniform sampler2D folds:hint_normal,filter_linear_mipmap;
 varying vec3 pos;
@@ -65,5 +66,15 @@ void fragment(){
   EMISSION=dye*.023;
   float tilt=(thread-.5)*.24+weave*.055;
   NORMAL=normalize(NORMAL+vec3(tilt,tilt*.62,0.));
+ }
+ if(reaction>0.){
+  // Fissures are anchored to the model as it moves.
+  vec2 q=vec2(pos.x+.26*pos.z,pos.y-.24*pos.z);
+  float line=abs(sin(q.x*97.+sin(q.y*48.)*1.74+thread*.75+stain));
+  float branch=abs(sin(q.y*103.+q.x*82.+thread*.78));
+  float splits=1.-smoothstep(.042,.195,min(line,branch+.083));
+  float heat=reaction*smoothstep(.36,.64,stain* .6+thread*.4);
+  ALBEDO=mix(ALBEDO,vec3(.014,.012,.017),heat);
+  EMISSION=mix(EMISSION,vec3(1.,.165,.013)*splits*(1.12+.32*sin(4.5*TIME)),heat);
  }
 }

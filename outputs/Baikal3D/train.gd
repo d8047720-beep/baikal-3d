@@ -1,6 +1,7 @@
 extends Node3D
 
 const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
+var chapter=preload("res://Chapter.gd").new()
 var passage=preload("res://Passage.gd").new()
 var yard
 var lining
@@ -79,7 +80,8 @@ func talk():
  voice.say("tea"+str(talk_index%lines.size()))
  announce(lines[talk_index%lines.size()],6)
  talk_index+=1
- if talk_index==5 and power and result=="":breach.pending=5.
+ if talk_index<=5:chapter.save()
+ if talk_index==5 and power and result=="":breach.pending=maxf(5.,voice.stream.get_length()+.46)
 
 var checked=false
 var got_letter=false
@@ -301,11 +303,13 @@ func room(n):
   if n==0 and i>=2:continue
   var z=-7.5+i*3
   for side in [-1,1]:
+   if i==1 and (n==30 or n==14 and side==1):continue
    if n==15 and i==3 and side==-1:table(z,side,true)
    elif n in [3,8,9,10,15,16,17,21,22,26,27,28]:bunk(z,side,n,i)
    elif n in [6,7,11,12,19,20,23,24]:crates(z,side,i,n)
    elif n in [4,5,18,25] and (i%2==0 or side==1):machine(z,side,n,i)
    else:table(z,side,false)
+ if n in [14,30]:preload("res://Counter.gd").new().make(self,n)
  if n in [0,1,14]:passage.furnish(self,n)
  flush()
  lining.fit(n)
@@ -348,13 +352,24 @@ func bunk(z,k,n,i):
   box(Vector3(x,h+.2,z-.83),Vector3(.72,.19,.56),"cec4a5",2)
   var col=["63433c","515c55","505665","624e44"][(i+n)%4]
   if med:col="8b9b92"
-  if id=="blanket":col="436da1"
+  # The blue blanket travels with Dima from this bunk to the infirmary.
+  var movable=h<1 and (id=="blanket" or (n==27 and i==4 and k==-1))
+  if movable:
+   flush()
+   col="436da1"
   box(Vector3(x,h+.19,z+.27),Vector3(.87,.094,1.7),col)
   for off in [-.48,-.4,.91,.98]:
    box(Vector3(x,h+.206,z+off),Vector3(.88,.081,.034),CREAM)
-  box(Vector3(k*.703,h+.07,z),Vector3(.028,.12,2.32),WOOD)
   for j in 7:
    box(Vector3(k*.72,h+.172,z-.488+j*.202),Vector3(.056,.118,.123),col,2)
+  if movable:
+   var parent=root
+   root=Node3D.new()
+   root.name="Blanket"
+   parent.add_child(root)
+   flush()
+   root=parent
+  box(Vector3(k*.703,h+.07,z),Vector3(.028,.12,2.32),WOOD)
   if h>1:
    box(Vector3(k*.702,h+.37,z+.4),Vector3(.035,.035,1.25),STEEL,1,Vector3(PI*.5,0,0))
    for dz in [-.22,1.02]:box(Vector3(k*.702,h+.21,z+dz),Vector3(.034,.32,.034),STEEL,1)
@@ -373,7 +388,6 @@ func table(z,k,main):
  if main:id="tea"
  elif root.name=="Car1":id="route" if k<0 and z==1.5 else "table"
  elif root.name=="Car5":id="fan"
- elif root.name=="Car14":id="radio"
  solid(Vector3(x,.414,z),Vector3(.94,.828,1.08),id)
  box(Vector3(x,.78,z),Vector3(.94,.087,1.08),"8f6c4a")
  for dz in [-.53,.53]:box(Vector3(x,.773,z+dz),Vector3(.96,.055,.025),BRASS)
@@ -461,6 +475,8 @@ func machine(z,k,n,i):
  sign3("СВЕТ   /   25" if panel else "АС–001",p+Vector3(-k*.431,.75,0),.096,-k*PI/2)
 
 func update_room(n):
+ if n==29:chapter.seat_passengers(loaded[n])
+ if loaded[n].has_node("Blanket"):loaded[n].get_node("Blanket").visible=n==blanket
  for o in loaded[n].get_children():
   if o.has_meta("mode"):
    var mode=o.get_meta("mode")
@@ -584,6 +600,8 @@ func _ready():
  add_child(voice)
  voice.volume_db=-2
  sound_start()
+ add_child(chapter)
+ chapter.setup(self)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -685,18 +703,39 @@ func resume_play():
  modal.hide()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+func switch_audio():
+ vol=-80 if vol>-50 else -12
+ amb.volume_db=-80 if chapter.stopped else vol
+ voice.volume_db=-80 if vol<-50 else -2
+ knock.volume_db=vol
+ chapter.ambience.volume_db=vol+3.
+ chapter.click.volume_db=vol+3.
+ announce("Звук выключен" if vol< -50 else "Звук включён")
+
+func main_menu():
+ running=false
+ chapter.halt()
+ amb.stop()
+ knock.stop()
+ voice.stop()
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ get_tree().call_deferred("reload_current_scene")
+
 func _input(e):
  if intro:
   intro.input_event(e)
   return
+ if chapter.command(e):return
  if not running:
   if e is InputEventKey and e.pressed and not e.echo:
-   if e.keycode==KEY_Q:shutdown()
+   if e.physical_keycode==KEY_TAB:main_menu()
+   elif e.keycode==KEY_Q:shutdown()
    elif e.keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
   toggle_yard()
+  if chapter.stopped:amb.volume_db=-80
   return
  if yard and yard.active:
   yard.input_event(e)
@@ -716,7 +755,8 @@ func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
  if e is InputEventKey and e.pressed and not e.echo:
   match e.physical_keycode:
-   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
+   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
+   KEY_TAB:main_menu()
    KEY_E:interact()
    KEY_SPACE:seat()
    KEY_H:
@@ -732,12 +772,7 @@ func _input(e):
     effect(2.8)
    KEY_R:
     if cup:hands.release()
-   KEY_V:
-    vol=-80 if vol>-50 else -12
-    amb.volume_db=vol
-    voice.volume_db=-80 if vol<-50 else -2
-    knock.volume_db=vol
-    announce("Звук выключен" if vol< -50 else "Звук включён")
+   KEY_V:switch_audio()
    KEY_T:
     if power and tunnel<=0:
      power=false
@@ -748,13 +783,20 @@ func _input(e):
      announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
    KEY_I:letter()
    KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
-   KEY_J:pause_page("ДИМА    /    ЗАПИСИ\n\n"+passage.journal()+"\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+   KEY_J:
+    if chapter.enabled:chapter.journal()
+    else:pause_page("ДИМА    /    ЗАПИСИ\n\n"+passage.journal()+"\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
 
 func letter():
+ if chapter.got_mail():
+  chapter.open_report()
+  return
  got_letter=true
+ chapter.save()
  pause_page("КРИСТИНА    /    ПИСЬМО\n\n«Дим, как приедешь, иди в столовую на вокзале.\nЯ тебе место займу. У батареи, как всегда».\n\nНа обороте — маяк, нарисованный красным карандашом.\n\nEsc   закрыть")
 func swallow():
  sips+=1
+ chapter.save()
  announce("На дне осталась заварка." if sips>=3 else "Сладко. Как любит Кристина." if sweet else "Горячий чай. Наконец-то можно согреть руки.")
  sleeper.level(hands)
  sleeper.level(loaded[15].get_node("Mug"))
@@ -776,6 +818,13 @@ func update_all():
 
 func interact():
  if selected=="":return
+ if selected.begins_with("arrival"):
+  chapter.talk_on_board(int(selected.right(1)))
+  return
+ if selected in ["receiver","intake"]:
+  if chapter.enabled:chapter.use(selected)
+  else:announce("Для этого нужен рейс из Читы.")
+  return
  effect(1.7)
  if passage.PROMPTS.has(selected):
   passage.interact(selected)
@@ -786,6 +835,7 @@ func interact():
   "sugar":
    if not sweet:
     sweet=true
+    chapter.save()
     announce("Один кусочек в чай. Второй оставлю Саньке.")
    else:announce("Последний кусочек для Саньки.")
   "frost":announce("Горелый! Он держится снаружи за поручень." if car==15 and loaded[15].get_node("Burned").visible else "В окне темно. Только отражение фонаря." if not power else "За окном бегут сосны. На внутренней стороне стекла тонкая корка льда.")
@@ -806,20 +856,29 @@ func interact():
   "blanket":
    if blanket==17:
     blanket=-1
+    update_room(17)
+    chapter.save()
     announce("Синий плед в сумке. Анна ждёт в лазарете №27.")
    else:announce("Плед уже забрали.")
   "doctor":
-   if blanket==-1:blanket=27
-   announce("Анна по рации    /    Спасибо, Дим. Ему уже теплее." if blanket==27 else "Анна по рации    /    Принеси плед из вагона №17.")
+   if chapter.letter_car()==27:
+    chapter.deliver()
+    return
+   if blanket==-1:
+    blanket=27
+    update_room(27)
+    chapter.save()
+   voice.say("warm" if blanket==27 else "berth")
+   announce("Анна   /   Спасибо, Дима. Место готово. Одного возьмём отдельно." if blanket==27 else "Анна   /   Синий плед из №17 нужен для изолятора.")
   "panel":
    if power:announce("Освещение в норме.")
    else:
     repaired=true
     power=true
     update_all()
-    announce("Вагоны снова освещены. До Карымской осталось немного.")
+    chapter.save()
+    announce("Вагоны снова освещены. Питание восстановлено.")
   "fan":announce("На схеме карандашом отмечен вентилятор из пятнадцатого.")
-  "radio":announce("Из динамика доносится далёкий шум моря. Или помехи?")
   "motor":announce("Металл дрожит. Под ногами пахнет машинным маслом.")
   "seat":
    if car==15:seat()
@@ -839,6 +898,7 @@ func _physics_process(dt):
   return
  if not running:return
  if yard and yard.active:return
+ if chapter.mode!="":return
  if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
  player.rotation.y=yaw
  cam.rotation.x=pitch
@@ -878,23 +938,28 @@ func _physics_process(dt):
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
  cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
  if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
- ride.step(self,dt)
+ if not chapter.stopped:ride.step(self,dt)
+ else:cam.rotation.z=0.
  if cup:hands.advance(dt,v.length())
  hands.hold_light(dt,v.length())
  pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():
-  if t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
- top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Чита — Карымская")
+  if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
+ top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
  selected=""
  if aim.is_colliding():selected=aim.get_collider().get_meta("act","")
  if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
   selected="sanka"
  if selected=="lamp" and not power:selected=""
+ if selected=="blanket" and blanket!=17:selected="rest"
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
- var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","radio":"Послушать радио","motor":"Прислушаться","table":"Осмотреть листок"}
+ var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
+ if selected in ["receiver","intake"]:prompts[selected]=chapter.hint()
+ if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
+ if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
  timer-=dt
@@ -957,6 +1022,7 @@ func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST:
   shutdown()
 func shutdown():
+ chapter.halt()
  if intro:
   intro.pause=true
   intro.silence()
@@ -971,6 +1037,7 @@ func shutdown():
  get_tree().quit()
 
 func _exit_tree():
+ if is_instance_valid(chapter):chapter.halt()
  voice.stop()
  voice.stream=null
  amb.stop()
@@ -983,6 +1050,8 @@ func _process(_delta):
  if intro:
   intro.advance(_delta)
   return
+ chapter.advance(_delta)
+ if chapter.mode!="":return
  if yard and yard.active:
   if running:yard.walk(_delta)
   return

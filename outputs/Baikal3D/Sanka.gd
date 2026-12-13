@@ -247,12 +247,12 @@ func build(builder):
  mug.get_child(0).material_override.albedo_color=Color("476668")
 
 func animate(dt):
- var speaking=g.info.text.begins_with("Санька") and g.timer>1.3
+ var speaking=g.voice.playing and g.voice.cue in ["safe","tea0","tea2","tea4","roof","shutter","saved"]
  var tunnel=g.tunnel>0.
  var elapsed=34.-g.tunnel
  var alarm=tunnel and elapsed>.55
  var flinch=smoothstep(.55,.65,elapsed)*(1.-smoothstep(.68,1.36,elapsed))
- var speech=absf(sin(clock*12.)*cos(clock*5.)) if speaking else 0.
+ var speech=g.voice.mouth() if speaking else 0.
  var busy=tunnel or speaking or (g.info.text.begins_with("Дима") and g.timer>0.)
  if busy:
   routine=0.

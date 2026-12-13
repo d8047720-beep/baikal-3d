@@ -1,5 +1,15 @@
 extends AudioStreamPlayer
 var bank={}
+var cue=""
+var curves={}
+var amplitude=[]
+const LIP_FPS=30.
+
+func _ready():
+ var path="res://voice_motion.json"
+ if FileAccess.file_exists(path):
+  var source=JSON.parse_string(FileAccess.get_file_as_string(path))
+  if typeof(source)==TYPE_DICTIONARY:curves=source
 
 func clip(id):
  if not bank.has(id):
@@ -8,13 +18,17 @@ func clip(id):
 
 func say(id):
  stop()
+ cue=id
+ amplitude=curves.get(id,[])
  stream=clip(id)
- pitch_scale=1.07
- if id.begins_with("driver"):pitch_scale=.84
- elif id.begins_with("orlov") or id=="go":pitch_scale=.93
- elif id.begins_with("semen"):pitch_scale=.89
- elif id.begins_with("kolya"):pitch_scale=1.13
- elif id in ["tea1","tea3","plate0","drawing0"]:pitch_scale=.99
- elif id=="alert":pitch_scale=1.
- elif id in ["hurry","run","last","shutter"]:pitch_scale=1.16
+ pitch_scale=1.
  if DisplayServer.get_name()!="headless":play()
+
+# Interpolate the measured energy of this exact line, including silences.
+func mouth():
+ if not playing or stream_paused or amplitude.is_empty():return 0.
+ var elapsed=get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
+ var sample=maxf(0.,elapsed*LIP_FPS)
+ var i=floori(sample)
+ if i>=amplitude.size()-1:return 0.
+ return lerpf(amplitude[i],amplitude[i+1],sample-i)*.01

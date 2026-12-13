@@ -44,7 +44,7 @@ func _process(dt):
  speaking=maxf(0.,speaking-dt)
  var d=to_local(g.cam.global_position)-Vector3(0,1.28,.32)
  var engaged=d.length()<2.65 and (speaking>0 or g.selected==role)
- var speech=absf(sin(clock*12.)*cos(clock*4.)) if speaking>0 and engaged else 0.
+ var speech=g.voice.mouth() if g.voice.cue.begins_with(role) else 0.
  var yaw=.11*sin(clock*.81)
  var nod=.19+.053*sin(clock)
  if role=="driver":

@@ -32,6 +32,9 @@ var choice=0
 var menu=Control.new()
 var layer=CanvasLayer.new()
 var choices=[]
+var checkpoint={}
+var confirm_new=false
+const OPTIONS=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти","Продолжить рейс"]
 var status
 var goal
 var subtitle
@@ -225,11 +228,12 @@ func ui():
  font.font_weight=800
  title.add_theme_font_override("font",font)
  text_at(menu,"ЧИТА   —   КАРЫМСКАЯ",94,316,560,39,20,"b6c1cb")
- for i in 5:
+ checkpoint=game.chapter.read()
+ for i in (5 if checkpoint.is_empty() else 6):
   var btn=Button.new()
-  btn.position=Vector2(86,392+55*i)
+  btn.position=Vector2(86,376+53*((i+1)%6 if not checkpoint.is_empty() else i))
   btn.size=Vector2(414,51)
-  btn.text=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти"][i]
+  btn.text=OPTIONS[i]
   btn.flat=true
   btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
   btn.focus_mode=Control.FOCUS_NONE
@@ -240,8 +244,8 @@ func ui():
   choices.append(btn)
   menu.add_child(btn)
  text_at(menu,"↑ ↓   ВЫБОР         ENTER   ПОДТВЕРДИТЬ",94,735,620,36,16,"9aa6b2")
- text_at(menu,"ПРОБНАЯ СБОРКА    /    19",1123,735,325,36,16,"c7ccd1")
- select(0)
+ text_at(menu,"ГЛАВА  01    /    ДВЕ ЛОЖКИ",1123,735,325,36,16,"c7ccd1")
+ select(0 if checkpoint.is_empty() else 5)
  status=text_at(layer,"",48,33,1250,50,24)
  goal=text_at(layer,"",48,79,1280,40,20,GOLD)
  subtitle=text_at(layer,"",0,680,1440,96,26,"ffffff",true)
@@ -254,15 +258,23 @@ func ui():
  layer.move_child(fade,1)
 
 func select(i):
- choice=wrapi(i,0,5)
- for j in 5:
+ if choice!=i and confirm_new:
+  confirm_new=false
+  goal.text=""
+ choice=wrapi(i,0,choices.size())
+ for j in choices.size():
   choices[j].add_theme_color_override("font_color",Color(GOLD if j==choice else "d3d9df"))
-  choices[j].text=("  ▸   " if j==choice else "       ")+["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти"][j]
+  choices[j].text=("  ▸   " if j==choice else "       ")+OPTIONS[j]
 
 func choose(i):
  if mode!="menu":return
  match i:
-  0:start()
+  0:
+   if not checkpoint.is_empty() and not confirm_new:
+    confirm_new=true
+    goal.text="Новый рейс заменит сохранение после посадки. Нажми ещё раз, чтобы начать."
+    return
+   start()
   1:finish(false)
   2:finish(true)
   3:
@@ -271,6 +283,9 @@ func choose(i):
    menu.hide()
    age=0.
   4:game.shutdown()
+  5:
+   finish(false)
+   game.chapter.restore(checkpoint)
 
 func build(g):
  game=g
@@ -315,6 +330,7 @@ func silence():
   audio.stream=null
 
 func front():
+ confirm_new=false
  mode="menu"
  age=0.
  pause=false
@@ -330,6 +346,7 @@ func front():
  for actor in crowd:actor.hide()
 
 func start():
+ goal.text=""
  mode="run"
  menu.hide()
  age=0.
@@ -385,6 +402,9 @@ func finish(outside,story=false):
   game.sitmix=1.
   game.voice.say("safe")
   game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?     [E]   ответить",6.)
+ if not outside and (story or choice==1):
+  game.chapter.begin(story or checkpoint.is_empty())
+  if not story and not checkpoint.is_empty():game.announce("Свободный рейс без сохранения. Твой прогресс в меню «Продолжить рейс».",6.)
  hide()
  layer.hide()
  queue_free()
@@ -403,6 +423,9 @@ func input_event(e):
   fx.volume_db=game.vol+5.
   steps.volume_db=game.vol
  if mode=="menu":
+  if k==KEY_ESCAPE:
+   confirm_new=false
+   goal.text=""
   if k in [KEY_UP,KEY_W]:select(choice-1)
   if k in [KEY_DOWN,KEY_S]:select(choice+1)
   if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:choose(choice)

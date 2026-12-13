@@ -66,3 +66,11 @@
 !/outputs/Chita18.mp4
 !/outputs/Station19-*.png
 !/outputs/Station19.mp4
+!/outputs/Baikal3D/voice_motion.json
+!/outputs/Chapter20-*.png
+!/outputs/Chapter20-voices.mp3
+!/outputs/Chapter20.mp4
+!/outputs/voiceover/
+/outputs/voiceover/*
+!/outputs/voiceover/lines.txt
+!/outputs/voiceover/render.py

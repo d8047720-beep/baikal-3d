@@ -83,5 +83,19 @@ func interact(id):
   "driver":clip=id+str(3 if "С завода" in text else 4 if "Внук" in text else k%3)
   "orlov":clip=id+str(2+k%3 if k%3!=0 else 2 if not g.power else 0 if station_seconds<=0 else 1)
   "plate","drawing":clip=id+"0"
- if clip!="":g.voice.say(clip)
- g.announce(text,6.)
+ if id=="orlov" and (g.chapter.stopped or g.chapter.completed()):
+  clip="orlov5"
+  text="Орлов    /    Ждём у поста в тридцатом. После проверки отправляемся."
+  if g.chapter.completed():
+   clip="orlov6"
+   text="Орлов    /    Карымская позади. Держим курс на восток."
+   if not g.power:
+    clip="orlov7"
+    text="Орлов    /    Дим, нужен свет. Щит в двадцать пятом."
+   elif g.chapter.got_mail():
+    clip="orlov8"
+    text="Орлов    /    Дом связи, говоришь? Попробую вызвать их из рубки."
+ if clip!="":
+  g.voice.say(clip)
+  g.announce(text,maxf(6.,g.voice.stream.get_length()+.34))
+ else:g.announce(text,6.)
