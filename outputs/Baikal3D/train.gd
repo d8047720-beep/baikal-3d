@@ -2,6 +2,7 @@ extends Node3D
 
 const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
 var passage=preload("res://Passage.gd").new()
+var yard
 var lining
 var sleeper
 var player=CharacterBody3D.new()
@@ -595,6 +596,15 @@ func _ready():
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+ if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
+
+func toggle_yard():
+ if not yard:
+  yard=preload("res://Exterior.gd").new()
+  yard.position.z=1500.
+  yard.make(self)
+ yard.show_yard(not yard.active)
+
 func sound_start():
  add_child(amb)
  add_child(knock)
@@ -678,6 +688,12 @@ func _input(e):
    elif e.keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
+ if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
+  toggle_yard()
+  return
+ if yard and yard.active:
+  yard.input_event(e)
+  return
  if e is InputEventMouseMotion:
   if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
   yaw-=e.relative.x*.0022
@@ -696,7 +712,7 @@ func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
  if e is InputEventKey and e.pressed and not e.echo:
   match e.physical_keycode:
-   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук\n\nПробел   сесть / встать     •     G   тоннель в №15     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
+   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться                                        Q   выйти")
    KEY_E:interact()
    KEY_SPACE:seat()
    KEY_H:
@@ -802,6 +818,7 @@ func interact():
 
 func _physics_process(dt):
  if not running:return
+ if yard and yard.active:return
  if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
  player.rotation.y=yaw
  cam.rotation.x=pitch
@@ -937,6 +954,9 @@ func _exit_tree():
 
 var mood=0.
 func _process(_delta):
+ if yard and yard.active:
+  if running:yard.walk(_delta)
+  return
  if "--crew-film" in OS.get_cmdline_user_args() and frames>0 and frames%104>=16 and frames%104<96:
   var image=get_viewport().get_texture().get_image()
   image.save_jpg(ProjectSettings.globalize_path("res://../../work/crew11/%04d.jpg"%(floori(frames/104.)*80+frames%104-16)),.96)
