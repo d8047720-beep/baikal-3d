@@ -386,8 +386,30 @@ func tea_table():
 const WOOD_DARK="432a1f"
 
 func make_mug(parent):
- pipe(Y*-.009,Vector3(.108,.138,.108),"9b682d",11)
- pipe(Y*.06,Vector3(.103,.002,.103),"4b1703",11)
+ var wall=CylinderMesh.new()
+ wall.top_radius=.053
+ wall.bottom_radius=.053
+ wall.height=.138
+ wall.cap_top=false
+ wall.radial_segments=48
+ var shell=MeshInstance3D.new()
+ shell.mesh=wall
+ shell.position.y=-.009
+ var enamel=StandardMaterial3D.new()
+ enamel.cull_mode=BaseMaterial3D.CULL_DISABLED
+ enamel.albedo_color=Color("998463")
+ enamel.roughness=.35
+ shell.material_override=enamel
+ parent.add_child(shell)
+ var liquid=MeshInstance3D.new()
+ liquid.name="Tea"
+ liquid.mesh=geo["c"]
+ liquid.scale=Vector3(.106,.002,.106)
+ var amber=StandardMaterial3D.new()
+ amber.albedo_color=Color("491b08")
+ amber.roughness=.24
+ liquid.material_override=amber
+ parent.add_child(liquid)
  for y in [-.073,-.063,-.048,-.008,.007,.063]:
   ring(Y*y,.056 if y<.03 else .054,.004,"c19c60" if y<.03 else "d3d9d4")
  pipe(-Y*.034,Vector3(.111,.077,.111),"654328")
@@ -406,7 +428,16 @@ func make_mug(parent):
  line(Vector3(-.031,.057,-.019),Vector3(-.079,.145,-.013),.004,S)
  egg(Vector3(-.079,.145,-.013),Vector3(.009,.029,.012),S,4,Z*.47)
  bake(parent)
- vapour(parent)
+ var steam=Node3D.new()
+ steam.name="Steam"
+ parent.add_child(steam)
+ vapour(steam)
+ level(parent)
+
+func level(parent):
+ parent.get_node("Tea").position.y=.052-.016*game.sips
+ parent.get_node("Tea").visible=game.sips<3
+ parent.get_node("Steam").visible=game.sips<3
 
 func build(g):
  car=g.root

@@ -29,7 +29,7 @@ var sweet=false
 var blanket=17
 var repaired=false
 var timer=0.0
-var tick=0.0
+var hands=preload("res://Hands.gd").new()
 var bob=0.0
 var yaw=.22
 var pitch=-.122
@@ -463,6 +463,7 @@ func update_room(n):
    o.visible=(power and (mode!="tea" or tea)) or (mode=="sky" and (power or n!=15))
  var m=loaded[n].get_node_or_null("Mug")
  if m:
+  if m.has_node("Tea"):sleeper.level(m)
   m.visible=not cup
   m.collision_layer=0 if cup else 1
 
@@ -560,23 +561,7 @@ func _ready():
  torch.shadow_normal_bias=1.1
  torch.light_energy=2.2
  torch.visible=false
- var hand=Node3D.new()
- hand.name="Held"
- cam.add_child(hand)
- sleeper.make_mug(hand)
- var glove=StandardMaterial3D.new()
- glove.albedo_color=Color("503c31")
- var coat=StandardMaterial3D.new()
- coat.albedo_color=Color("2d403d")
- mesh(hand,Vector3(.133,-.032,.03),Vector3(.102,.132,.146),glove,2)
- for j in 4:
-  mesh(hand,Vector3(.088,.006-j*.022,.028),Vector3(.068,.028,.083),glove,2)
- var thumb=mesh(hand,Vector3(.097,.039,.043),Vector3(.092,.04,.05),glove,2)
- thumb.rotation.z=-.42
- var arm=mesh(hand,Vector3(.207,-.15,.174),Vector3(.143,.402,.14),coat,1)
- arm.rotation=Vector3(-.92,0,.51)
- hand.position=Vector3(.215,-.17,-.41)
- hand.visible=false
+ hands.build(self)
  sky()
  stream_rooms()
  add_child(hud)
@@ -703,10 +688,7 @@ func _input(e):
    if sips>=3:
     announce("Кружка пуста.")
     return
-   sips+=1
-   announce("На дне осталась заварка." if sips>=3 else "Сладко. Как любит Кристина." if sweet else "Горячий чай. Наконец-то можно согреть руки.")
-   tick=.68
-   effect(2.7)
+   hands.sip()
   elif e.button_index==MOUSE_BUTTON_LEFT:interact()
   elif e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=49
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
@@ -724,7 +706,7 @@ func _input(e):
     torch.visible=not torch.visible
     effect(2.8)
    KEY_R:
-    if cup:put_back()
+    if cup:hands.release()
    KEY_V:
     vol=-80 if vol>-50 else -12
     amb.volume_db=vol
@@ -745,9 +727,16 @@ func _input(e):
 func letter():
  got_letter=true
  pause_page("КРИСТИНА    /    ПИСЬМО\n\n«Дим, как приедешь, иди в столовую на вокзале.\nЯ тебе место займу. У батареи, как всегда».\n\nНа обороте — маяк, нарисованный красным карандашом.\n\nEsc   закрыть")
+func swallow():
+ sips+=1
+ announce("На дне осталась заварка." if sips>=3 else "Сладко. Как любит Кристина." if sweet else "Горячий чай. Наконец-то можно согреть руки.")
+ sleeper.level(hands)
+ sleeper.level(loaded[15].get_node("Mug"))
+ effect(2.7)
+
 func put_back():
  cup=false
- cam.get_node("Held").hide()
+ hands.reset()
  if loaded.has(15):update_room(15)
  announce("Кружка на столе.")
 func update_all():
@@ -775,9 +764,12 @@ func interact():
    else:announce("Последний кусочек для Саньки.")
   "frost":announce("Горелый! Он держится снаружи за поручень." if car==15 and loaded[15].get_node("Burned").visible else "В окне темно. Только отражение фонаря." if not power else "За окном бегут сосны. На внутренней стороне стекла тонкая корка льда.")
   "cup","tea":
-   cup=not cup
+   if cup:
+    hands.release()
+    return
+   cup=true
    tea=power
-   cam.get_node("Held").visible=cup
+   hands.take()
    update_all()
    announce("ЛКМ   отпить чай     •     R   поставить кружку" if cup else "Кружка на столе.")
   "letter":letter()
@@ -854,14 +846,11 @@ func _physics_process(dt):
   b.position.x=move_toward(was,target,dt*4.3)
   if was==0 and target>0:effect(.59)
  bob+=dt*speed*3.1
- tick=maxf(tick-dt,0.)
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
  cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
  if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
- var h=cam.get_node("Held")
- h.position=Vector3(.215,-.17,-.41)+Vector3(-.14,.122,.18)*sin(tick*PI/.68)
- h.rotation.x=.65*sin(tick*PI/.68)
+ if cup:hands.advance(dt,v.length())
  pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():
