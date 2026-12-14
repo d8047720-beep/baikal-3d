@@ -3,11 +3,23 @@ extends SceneTree
 func _initialize():
  run.call_deferred()
 
+func press(g,key):
+ var e=InputEventKey.new()
+ e.physical_keycode=key
+ e.pressed=true
+ g._input(e)
+
 func run():
  var g=load("res://train.tscn").instantiate()
  root.add_child(g)
  await process_frame
- g.intro.choose(12)
+ assert(g.intro.menu_order==[0,8,6])
+ if DisplayServer.get_name()!="headless":
+  for i in 12:await process_frame
+  root.get_texture().get_image().save_jpg("res://../../../ride-menu.jpg")
+ press(g,KEY_ENTER)
+ assert(g.intro.mode=="run")
+ press(g,KEY_ENTER)
  var w=g.watch
  await process_frame
  assert(w.active and w.tail==30)
@@ -15,9 +27,23 @@ func run():
  if DisplayServer.get_name()!="headless":
   for i in 6:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../watch.jpg")
+ assert(w.interval>=180 and w.interval<=300)
+ press(g,KEY_J)
+ assert(not g.running)
+ press(g,KEY_J)
+ for id in ["sanka","receiver","sanka","driver","orlov"]:
+  g.selected=id
+  press(g,KEY_E)
+ assert(w.requests.radio==3 and w.requests.ledger==0 and w.requests.repair==0)
+ w.requests.quiet=0.
  w.station()
+ press(g,KEY_R)
+ press(g,KEY_R)
+ assert(w.requests.ledger==1)
  w.queue[0][1]=true
  w.admit(true)
+ press(g,KEY_R)
+ assert(w.requests.ledger==2)
  while w.queue.size():w.admit(false)
  w.carriers[0][1]=0.
  w.tick(.1)
@@ -36,12 +62,16 @@ func run():
  w.attack()
  assert(w.stock[2]==ammo-1 and w.threats.size()==1)
  w.remove_enemy(w.threats.front())
- for i in 100:
-  w.jobs.clear()
-  w.dispatch()
-  if w.jobs[0].kind>=3:break
- w.jobs[0].n=g.car
- w.enter_yard()
+ w.dispatch(3,18)
+ g.seat()
+ assert(g.seated)
+ press(g,KEY_B)
+ assert(w.outside() and not g.seated and g.car!=18)
+ w.tick(.1)
+ press(g,KEY_B)
+ assert(not w.outside())
+ press(g,KEY_F2)
+ assert(w.outside())
  w.tick(.1)
  if DisplayServer.get_name()!="headless":
   for i in 4:await process_frame
@@ -50,6 +80,23 @@ func run():
  w.jobs[0].work=3.
  w.tick(.1)
  assert(not w.outside() and w.cleared==1)
+ assert(w.requests.repair==1)
+ for id in ["driver","orlov"]:
+  g.selected=id
+  press(g,KEY_E)
+ assert(w.requests.repair==2 and w.requests.ledger==3)
+ g.car=27
+ g.player.position.z=w.center(27)
+ g.stream_rooms()
+ g.blanket=-1
+ g.selected="doctor"
+ press(g,KEY_E)
+ assert(w.requests.clinic)
+ w.station()
+ w.queue[0][1]=true
+ press(g,KEY_Q)
+ assert(w.carriers.is_empty() and not w.requests.isolation)
+ while w.queue.size():w.admit(false)
  g.car=12
  g.player.position.z=w.center(12)
  g.stream_rooms()
@@ -63,7 +110,14 @@ func run():
  assert(w.tail==30)
  w.cut()
  assert(w.tail==12 and w.threats.is_empty() and not g.loaded.has(13) and w.jobs.is_empty())
- w.dispatch()
+ w.interval=.01
+ w.calm=0.
+ w.requests.quiet=0.
+ w.tick(.1)
+ assert(w.jobs.size()==1 and w.interval>=180.)
+ var delay=w.interval
+ for i in 100:w.tick(.1)
+ assert(w.interval==delay and w.jobs.size()==1)
  w.jobs[0].left=0
  w.tick(.1)
  assert(w.lost!="" and not g.running)

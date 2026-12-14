@@ -1,8 +1,9 @@
 extends Node
-# A watch starts after the story checkpoint, or directly from Chita.
+var requests=preload("res://Requests.gd").new()
+var calm=0.
 const TASKS=["Привод шлюза","Фильтр вентиляции","Реле освещения","Заряд генератора","Наружный уплотнитель"]
 const ARMS=["Бита","Пистолет","Дробовик"]
-const STOPS=["Дарасун","Могойтуй","Агинская","Оловянная","Борзя"]
+const STOPS=["Карымская","Дарасун","Могойтуй","Агинская","Оловянная","Борзя"]
 const NAMES=["Лида","Артём","Вера","Максим","Глеб","Майя","Полина","Юрий"]
 var game
 var car
@@ -14,8 +15,8 @@ var threats=[]
 var carriers=[]
 var caches={}
 var stage=0
-var arrival=135.
-var interval=23.
+var arrival=370.
+var interval=randf_range(180.,300.)
 var exposure=0.
 var cut_from=0
 var health=100
@@ -33,7 +34,8 @@ var audio=AudioStreamPlayer.new()
 var murmur=4.
 var cries=[]
 var voices=AudioStreamPlayer.new()
-var next_intrusion=95.
+var warning=false
+var next_intrusion=randf_range(105.,145.)
 var marker
 var walkers=[]
 var cleared=0
@@ -71,8 +73,8 @@ func start(g):
  sheet.hide()
  cries=[lament(132.,false),lament(265.,true)]
  equip()
- if g.chapter.infected_inside():carriers.append([29,14.])
- tell("Дежурство   /   F1   памятка     •     1–3   снаряжение",9.)
+ requests.setup(self)
+ tell("J   просьбы экипажа     •     F1   управление",9.)
  for n in g.loaded:populate(n)
 
 func panel(parent,x,y,w,h,fs):
@@ -158,7 +160,7 @@ func pose():
  viewmodel.visible=not game.cup and not outside() and queue.is_empty() and lost=="" and not game.seated
 
 func outside():
- return game.yard and game.yard.active
+ return active and game.yard and game.yard.active
 
 func person(parent,i,enemy):
  car=parent
@@ -202,9 +204,11 @@ func breach(n):
  sound("growl")
  tell("Прорыв в №%02d    /    Доберись до вагона или отцепи хвост"%n)
 
-func dispatch():
- var n=clampi(game.car+randi_range(-3,3),1,tail)
- var kind=randi_range(0,4)
+func next_stop():
+ return STOPS[stage%STOPS.size()]
+
+func dispatch(kind=randi_range(0,4),n=0):
+ if n==0:n=clampi(game.car+randi_range(-3,3),1,tail)
  if jobs.size()>=2:return
  if jobs.size():
   if jobs[0].kind>=3 or jobs[0].left<32.:return
@@ -212,15 +216,15 @@ func dispatch():
   if n==jobs[0].n:return
   kind=randi_range(0,2)
   jobs[0].left+=12.
- jobs.append({"n":n,"kind":kind,"left":maxf(42.,65.-stage*3.)+absf(game.player.position.z-center(n))/3.5,"work":0.})
+ jobs.append({"n":n,"kind":kind,"left":maxf(75.,100.-stage*3.)+(20. if requests.repair==2 else 0.)+absf(game.player.position.z-center(n))/3.5,"work":0.})
  sound("alert")
  if kind>=3:
-  exposure=18.
+  exposure=24.
   marker=Node3D.new()
   game.yard.add_child(marker)
   marker.position=Vector3(2.22,1.4,-18*n-9)
   game.mesh(marker,Vector3.ZERO,Vector3(.4,.96,.8),surface("343c38"))
-  game.mesh(marker,Vector3(.22,.15,0),Vector3(.05,.12,.58),surface("ffb446"))
+  game.mesh(marker,Vector3(.22,.15,0),Vector3(.05,.12,.58),surface("ffbb65"))
   var lamp=OmniLight3D.new()
   marker.add_child(lamp)
   lamp.position.x=.6
@@ -232,8 +236,23 @@ func exit_yard():
  for a in walkers:a.queue_free()
  walkers.clear()
 
+func try_exit():
+ if outside():
+  exit_yard()
+  return
+ for j in jobs:
+  if j.kind>=3:
+   if game.seated:
+    game.seat()
+    game.sitmix=0.
+   if game.cup:game.put_back()
+   enter_yard()
+   return
+ if jobs.size():tell("Ремонт внутри №%02d   /   Ищи красную лампу"%jobs[0].n,5.)
+ else:tell("Поезд на ходу. Выход откроется при наружной аварии.")
+
 func enter_yard():
- game.toggle_yard()
+ game.yard.show_yard(true)
  var v=game.yard.view
  v.position=marker.position+Vector3(1.1,.28,10.)
  v.rotation=Vector3(0,.08,0)
@@ -252,7 +271,8 @@ func fail(reason):
 
 func station():
  stage+=1
- arrival=maxf(105.,160.-stage*6)
+ arrival=maxf(285.,390.-stage*12.)
+ requests.isolation=requests.clinic and tail>=27
  var names=NAMES.duplicate()
  names.shuffle()
  for i in mini(5,2+stage):
@@ -268,21 +288,25 @@ func station():
 func manifest():
  var who=queue.front()
  sheet.show()
- sheet.text="СТОЯНКА  %02d    /    %s\n\n%s    •    В очереди  %d\n%s\n\nR   сканировать     •     Точность ≈ 87 %%\nE   впустить в №%02d       X   отказать\n\nПеревязка  •  +4 патрона, ещё +1 за посадку"%[stage,STOPS[(stage-1)%5],who[0],queue.size(),("Высокий риск" if who[2] else "Признаков нет") if scanned else "Проба не взята",maxi(1,game.car)]
+ sheet.text="СТОЯНКА  %02d    /    %s\n\n%s    •    В очереди  %d\n%s\n\nR   сканировать     •     Точность ≈ 87 %%\nE   впустить в №%02d       X   отказать\n\nПеревязка  •  +4 патрона, ещё +1 за посадку"%[stage,STOPS[(stage-1)%STOPS.size()],who[0],queue.size(),("Высокий риск" if who[2] else "Признаков нет") if scanned else "Проба не взята",maxi(1,game.car)]
 
-func admit(yes):
+ if requests.isolation:sheet.text+="\nQ    отправить в изолятор Анны"
+
+func admit(yes,isolated=false):
  var who=queue.pop_front()
  if yes:
-  var n=maxi(1,game.car)
+  var n=27 if isolated else maxi(1,game.car)
   people[n]+=1
   health=mini(100,health+4)
   stock[1]+=1
-  if who[1]:carriers.append([n,randf_range(14.,42.)])
+  if isolated:requests.isolation=false
+  elif who[1]:carriers.append([n,randf_range(14.,42.)])
   refresh(n)
  scanned=false
  if queue.is_empty():
   sheet.hide()
   game.running=true
+  calm=60.
   tell("Отправление   /   Пассажиров  %d"%population())
  else:manifest()
 
@@ -306,6 +330,7 @@ func cut():
   return
  confirm=0.
  tail=n
+ if tail<27:requests.isolation=false
  if tail<25 and not game.power:
   game.power=true
   game.update_all()
@@ -396,20 +421,20 @@ func command(e):
   return true
  if queue.size():
   if key==KEY_R:
+   if not scanned and requests.ledger in [0,1]:requests.ledger+=1
    scanned=true
    manifest()
-  if key in [KEY_E,KEY_X]:admit(key==KEY_E)
+  if key==KEY_Q and requests.isolation:admit(true,true)
+  elif key in [KEY_E,KEY_X]:admit(key==KEY_E)
   return true
  if not game.running or game.chapter.mode!="":return false
+ if key in [KEY_B,KEY_F2]:
+  try_exit()
+  return true
  if outside():
-  if key==KEY_B:exit_yard()
   return key!=0 and key not in [KEY_ESCAPE,KEY_F]
- if key==KEY_B:
-  for j in jobs:
-   if j.kind>=3 and j.n==game.car and not game.seated:
-    enter_yard()
-    return true
-  tell("Наружный выход доступен в вагоне с аварией")
+ if key==KEY_J:
+  requests.journal()
   return true
  if key==KEY_T and tail<25:
   tell("Щит отцеплен. Работает резервная сеть.")
@@ -420,8 +445,8 @@ func command(e):
    if caches.has(i):places.append("%02d"%i)
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
- if key==KEY_F1:
-  game.pause_page("ДЕЖУРСТВО    /    "+str(population())+" пассажиров\n\nShift   бег     •     E удерживать у метки ремонта\nB   выход на аварийной стоянке и возврат\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nR   тайник в каждом третьем вагоне, M   список тайников и мастерская\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    оставить смену")
+ if key in [KEY_ESCAPE,KEY_F1]:
+  game.pause_page("БАЙКАЛ    /    "+str(population())+" пассажиров\n\nShift   бег     •     E удерживать у метки ремонта\nB или F2   наружная авария / возврат     •     J   просьбы\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nR   тайник в каждом третьем вагоне, M   список тайников и мастерская\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
   return true
  if key==KEY_X:cut()
  elif key in [KEY_1,KEY_2,KEY_3]:
@@ -454,10 +479,9 @@ func near_cache():
 
 func near_job():
  for j in jobs:
-  if j.n!=game.car:continue
   if j.kind>=3:
    if outside() and game.yard.view.position.distance_to(marker.position)<2.4:return j
-  elif not outside() and absf(game.player.position.z-center(j.n))<1.9:return j
+  elif j.n==game.car and not outside() and absf(game.player.position.z-center(j.n))<1.9:return j
  return null
 
 func advance_enemies(dt):
@@ -510,8 +534,15 @@ func tick(dt):
   viewmodel.hide()
   return
  dt=minf(dt,.15)
- interval-=dt
- arrival-=dt
+ requests.quiet=maxf(0.,requests.quiet-dt)
+ var free=jobs.is_empty() and threats.is_empty() and not outside() and requests.quiet<=0. and not game.seated
+ if free:
+  arrival-=dt
+  calm=maxf(0.,calm-dt)
+  if calm<=0.:
+   interval-=dt
+   next_intrusion-=dt
+ else:calm=maxf(calm,40.)
  ttl-=dt
  confirm-=dt
  delay=maxf(0.,delay-dt)
@@ -533,11 +564,16 @@ func tick(dt):
      var phase=actor.clock+actor.runner_id*1.7
      actor.pose("Spine",Vector3(.17+.07*sin(2.*phase),0,.05*sin(phase)))
      actor.face(dt,Vector3(.24+.08*sin(phase*3.),.14*cos(phase),.06),.25,0.)
- next_intrusion-=dt
- if next_intrusion<=0 and jobs.is_empty() and threats.is_empty() and arrival>20. and not outside():
+ if free and calm<=0. and next_intrusion<15. and not warning and arrival>35.:
+  warning=true
+  sound("roof",.82)
+  tell("Над головой скребёт металл. Шаги останавливаются.",5.)
+ if free and calm<=0. and next_intrusion<=0 and arrival>35.:
+  warning=false
   breach(clampi(game.car+randi_range(-1,1),1,tail))
-  next_intrusion=maxf(95.,180.-stage*10.)+randf_range(0.,20.)
+  next_intrusion=maxf(130.,210.-stage*10.)+randf_range(0.,45.)
  for c in carriers.duplicate():
+  if jobs.size() or outside() or requests.quiet>0.:continue
   c[1]-=dt
   if c[1]<=0:
    carriers.erase(c)
@@ -546,12 +582,13 @@ func tick(dt):
    breach(c[0])
  advance_enemies(dt)
  if lost:return
- if arrival<=0 and jobs.is_empty() and threats.is_empty() and not outside():
+ if arrival<=0 and free and threats.is_empty():
   station()
   return
- if interval<=0 and arrival>0 and threats.is_empty() and jobs.size()<2 and not outside():
+ if free and calm<=0. and interval<=0 and arrival>35. and threats.is_empty():
   dispatch()
-  interval=randf_range(maxf(20.,36.-stage*3),maxf(33.,59.-stage*4))
+  if stage>=3 and randf()<.12:dispatch()
+  interval=randf_range(maxf(180.,240.-stage*6.),maxf(270.,360.-stage*9.))
  var msg=note if ttl>0 else ""
  var lines=["♥ %d    /    %s  %d    /    №01–%02d    /    F1"%[health,ARMS[weapon],stock[weapon],tail]]
  if outside():
@@ -576,8 +613,10 @@ func tick(dt):
    return
   var distance=center(j.n)-game.player.position.z
   var direction="к хвосту" if distance<0 else "к носу"
-  if j.n==game.car and j.kind>=3:direction="B наружу" if not outside() else "%d с снаружи"%ceili(exposure)
-  elif j.n==game.car and j.kind<3:direction+=" %d м"%ceili(absf(distance))
+  if j.kind>=3:direction="B / F2 наружу" if not outside() else "%d с снаружи"%ceili(exposure)
+  elif j.n==game.car:direction+=" %d м"%ceili(absf(distance))
+  if not outside() and ttl<=0:
+   msg="Снаружи   •   B или F2   выйти к №%02d"%j.n if j.kind>=3 else "Внутри №%02d   •   Красная лампа в центре   /   E"%j.n
   lines.append("№%02d   %s   %d с   %s"%[j.n,TASKS[j.kind],ceili(j.left),direction])
   if j.kind<3 and game.loaded.has(j.n):
    var room=game.loaded[j.n]
@@ -601,6 +640,7 @@ func tick(dt):
     if j.kind<3:game.loaded[j.n].get_node("Fault").queue_free()
     jobs.erase(j)
     cleared+=1
+    if requests.repair==0:requests.repair=1
     if outside():
      exit_yard()
      marker.queue_free()
@@ -613,7 +653,7 @@ func tick(dt):
   for t in threats:
    if not sectors.has(str(t.n)):sectors.append(str(t.n))
   lines.append("ЗАРАЖЕНИЕ   № "+", ".join(sectors)+"   /   %d из 8"%threats.size())
- elif jobs.is_empty():lines.append("Стоянка  %02d   •   %d с    /    Людей  %d"%[stage+1,maxi(0,ceili(arrival)),population()])
+ elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы"%[next_stop(),population()])
  status.text="\n".join(lines)
  hint.text=msg
  hint.visible=hint.visible and msg!=""

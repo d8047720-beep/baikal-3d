@@ -8,7 +8,7 @@ var heavy=SystemFont.new()
 var chalk=Color("f6ead4")
 var rust=Color("dc4b23")
 var rng=RandomNumberGenerator.new()
-var names=["Начать рейс","Вагон №15","Осмотреть поезд","Вокзал Читы","Карымская","Продолжить","Выйти","Прогулка","Настройки","Назад","Звук","Покачивание","Дежурство"]
+var names={0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание"}
 var logo=Label.new()
 
 func setup(h):
@@ -51,14 +51,11 @@ func setup(h):
 
 func open(which,selected=-1):
  page=which
- host.menu_order=([0,12,7,8,6] if host.checkpoint.is_empty() else [5,0,12,7,8,6]) if page==0 else [1,2,3,4,9] if page==7 else [10,11,9]
+ host.menu_order=[0,8,6] if page==0 else [10,11,9]
  host.select(host.menu_order[0] if selected<0 else selected)
 
 func back():
- if host.confirm_new:
-  host.confirm_new=false
-  queue_redraw()
- elif page:open(0,page)
+ if page:open(0,page)
 
 func pointer(e):
  cursor=(e.position/size*2.-Vector2.ONE).clamp(-Vector2.ONE,Vector2.ONE)
@@ -101,9 +98,7 @@ func _draw():
   var active=host.choice==id
   if active:stroke(91,y+6,339,46,Color("ba381c"))
   var t=names[id]
-  if id==0 and host.confirm_new:t="Начать заново?"
   var c=Color.WHITE if active else Color("cdcac1")
   line(t,109,y+38,27,c)
   if id in [10,11]:line("Вкл" if (host.game.vol>-50 if id==10 else host.game.ride.enabled) else "Выкл",351,y+36,21,c)
- if host.confirm_new:line("После посадки старое сохранение будет заменено.",100,712,18,chalk)
- line("Esc    Назад" if page or host.confirm_new else "ЧИТА     —     КАРЫМСКАЯ",100,749,16,Color("b1aca1"))
+ line("Esc    Назад" if page else "ЧИТА     —     КАРЫМСКАЯ",100,749,16,Color("b1aca1"))

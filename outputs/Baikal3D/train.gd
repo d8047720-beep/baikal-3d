@@ -98,7 +98,7 @@ func seat():
   saved_pitch=pitch
   yaw=.098
   pitch=-.139
-  announce("E   взаимодействовать     •     Пробел   встать     •     G   тоннель")
+  announce("E   поговорить с Санькой     •     Пробел   встать")
  else:
   yaw=saved_yaw
   pitch=saved_pitch
@@ -880,8 +880,8 @@ func _input(e):
  if not running:
   if e is InputEventKey and e.pressed and not e.echo:
    if e.physical_keycode==KEY_TAB:main_menu()
-   elif e.keycode==KEY_Q:shutdown()
-   elif e.keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER]:resume_play()
+   elif e.physical_keycode==KEY_Q:shutdown()
+   elif e.physical_keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER,KEY_F1]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
@@ -971,6 +971,7 @@ func update_all():
  amb.pitch_scale=1.0 if power else .91
 
 func interact():
+ if watch.active and watch.requests.use(selected):return
  if selected=="":return
  var walker=roster.find_actor(selected)
  if walker:
@@ -1111,7 +1112,7 @@ func _physics_process(dt):
  pines.position.z=player.position.z
  for t in pines.get_children():
   if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
- top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
+ top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "До станции "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
  top.text+="       •       "+weather.label()
  selected=""
  if aim.is_colliding():selected=aim.get_collider().get_meta("act","")
@@ -1126,7 +1127,7 @@ func _physics_process(dt):
  prompts.merge(passage.PROMPTS)
  var worker=roster.find_actor(selected)
  if worker:prompts[selected]="Поговорить   •   "+worker.title
- if selected in ["receiver","intake","platform"]:prompts[selected]=chapter.hint()
+ if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
@@ -1224,9 +1225,6 @@ func _process(_delta):
  if intro:
   intro.advance(_delta)
   return
- if chapter.completed() and chapter.mode=="" and not watch.active and running:
-  chapter.writing=false
-  watch.start(self)
  watch.tick(_delta)
  chapter.advance(_delta)
  if chapter.mode!="":return

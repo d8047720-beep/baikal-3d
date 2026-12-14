@@ -33,8 +33,6 @@ var menu=preload("res://Title.gd").new()
 var compartment=preload("res://Compartment.gd").new()
 var layer=CanvasLayer.new()
 var menu_order=[]
-var checkpoint={}
-var confirm_new=false
 var status
 var goal
 var subtitle
@@ -211,7 +209,6 @@ func ui():
  layer.layer=7
  layer.add_child(menu)
  menu.size=Vector2(1440,810)
- checkpoint=game.chapter.read()
  add_child(compartment)
  compartment.make_scene(game)
  menu.setup(self)
@@ -227,9 +224,6 @@ func ui():
  layer.move_child(fade,2)
 
 func select(i):
- if choice!=i and confirm_new:
-  confirm_new=false
-  goal.text=""
  choice=i
  menu.queue_redraw()
 
@@ -242,25 +236,11 @@ func leave_front():
 
 func choose(i):
  if mode!="menu":return
+ if i not in menu_order:return
  if i!=choice:select(i)
  match i:
-  0:
-   if not checkpoint.is_empty() and not confirm_new:
-    confirm_new=true
-    menu.queue_redraw()
-    return
-   start()
-  1:finish(false)
-  2:finish(true)
-  3:
-   mode="visit"
-   stop_index=0
-   leave_front()
-   age=0.
-  4:
-   finish(false)
-   game.chapter.preview_stop()
-  7,8:menu.open(i)
+  0:start()
+  8:menu.open(i)
   9:menu.back()
   10:
    var toggle=InputEventKey.new()
@@ -271,13 +251,7 @@ func choose(i):
    game.ride.enabled=not game.ride.enabled
    game.save_options()
    menu.queue_redraw()
-  12:
-   finish(false)
-   game.watch.start(game)
   6:game.shutdown()
-  5:
-   finish(false)
-   game.chapter.restore(checkpoint)
 
 func build(g):
  game=g
@@ -322,7 +296,6 @@ func silence():
   audio.stream=null
 
 func front():
- confirm_new=false
  mode="menu"
  age=0.
  pause=false
@@ -396,13 +369,9 @@ func finish(outside,story=false):
  elif story:
   game.tea=true
   game.update_all()
-  game.seat()
-  game.sitmix=1.
+  game.watch.start(game)
   game.voice.say("safe")
-  game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?     [E]   ответить",6.)
- if not outside and (story or choice==1):
-  game.chapter.begin(story or checkpoint.is_empty())
-  if not story and not checkpoint.is_empty():game.announce("Свободный рейс без сохранения. Твой прогресс в меню «Продолжить».",6.)
+  game.announce("Санька    /    Димка, ты живой! Сядь на минутку. Есть разговор.    [Пробел]   сесть",8.)
  hide()
  layer.hide()
  queue_free()
@@ -455,6 +424,7 @@ func input_event(e):
     game.voice.stream_paused=false
     fx.stream_paused=false
     front()
+  elif k in [KEY_ENTER,KEY_KP_ENTER]:finish(false,true)
   elif k==KEY_E:board()
 
 func walkers(dt):
@@ -542,7 +512,7 @@ func run(dt):
  var d=pos.distance_to(EXIT)
  near=d<2.32
  remaining=26.-age
- status.text="До отправления    00:%02d"%maxi(0,ceili(remaining))
+ status.text="До отправления    00:%02d     •     Enter   пропустить посадку"%maxi(0,ceili(remaining))
  goal.text="E    Сесть в вагон №30" if near else "К жёлтой двери    ·    %d м"%ceili(d) if age<5. or d<9. or Input.is_key_pressed(KEY_ALT) else ""
  var gap=100.
  for i in [8,9,10]:
