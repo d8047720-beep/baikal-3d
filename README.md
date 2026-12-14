@@ -1,6 +1,6 @@
 # DEATH TRAIN
 
-[Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео меню](outputs/DeathTrain.mp4)
+[Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео меню](outputs/DeathTrain.mp4) · [Вступление](outputs/BlackVein.mp4) · [История мира](outputs/BlackVein.md)
 
 ![Death Train](outputs/DeathTrain.png)
 

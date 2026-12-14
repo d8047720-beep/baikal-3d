@@ -10,6 +10,7 @@ var car
 var yard
 var eye=Camera3D.new()
 var mode="menu"
+var bulletin
 var crowd=[]
 var background_trees=[]
 var stop_index=0
@@ -242,7 +243,7 @@ func choose(i):
  if i not in menu_order:return
  if i!=choice:select(i)
  match i:
-  0:start()
+  0:prologue()
   8:menu.open(i)
   9:menu.back()
   12:menu.preview()
@@ -321,7 +322,20 @@ func front():
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  for actor in crowd:actor.hide()
 
+func prologue():
+ mode="news"
+ menu.hide()
+ fade.color.a=0.
+ age=0.
+ bed.volume_db=-80
+ game.amb.volume_db=-80
+ bulletin=preload("res://Bulletin.gd").new()
+ bulletin.begin(self)
+
 func start():
+ if bulletin:
+  bulletin.stop()
+  bulletin=null
  goal.text=""
  mode="run"
  leave_front()
@@ -383,6 +397,18 @@ func finish(outside,story=false):
  queue_free()
 
 func input_event(e):
+ if mode=="news":
+  if e is InputEventKey and e.pressed and not e.echo:
+   if e.physical_keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:start()
+   elif e.physical_keycode==KEY_ESCAPE:
+    bulletin.stop()
+    bulletin=null
+    front()
+   elif e.physical_keycode==KEY_V:
+    game.switch_audio()
+    game.amb.volume_db=-80
+    bulletin.audio.volume_db=0 if game.vol>-50 else -80
+  return
  if mode=="menu" and menu.browsing:
   menu.browse_input(e)
   return
@@ -545,6 +571,9 @@ func advance(dt):
  caption_time-=dt
  if caption_time<=0.:subtitle.text=""
  for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
+ if mode=="news":
+  bulletin.advance(dt)
+  return
  if mode=="menu":
   menu.reel.animate(dt,menu.cursor)
   fade.color.a=1.-smoothstep(0.,.65,age)

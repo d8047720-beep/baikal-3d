@@ -38,6 +38,8 @@ func run():
   for i in 12:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../ride-menu.jpg")
  press(g,KEY_ENTER)
+ assert(g.intro.mode=="news")
+ press(g,KEY_SPACE)
  assert(g.intro.mode=="run")
  press(g,KEY_ENTER)
  var w=g.watch

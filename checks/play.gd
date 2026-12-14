@@ -27,6 +27,8 @@ func run():
  root.add_child(g)
  await process_frame
  press(KEY_ENTER)
+ assert(g.intro.mode=="news")
+ press(KEY_SPACE)
  press(KEY_ENTER)
  w=g.watch
  visit(15,3.54)

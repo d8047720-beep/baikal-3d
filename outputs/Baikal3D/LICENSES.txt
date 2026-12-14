@@ -3154,3 +3154,5 @@ Giant.glb — adapted from Horror Monster by Grab3D (light variant).
 https://grab3d.com/models/creatures/horror-monster/
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
 Changes: mesh reduction, skeleton, skin weights and four animation clips for Death Train.
+
+Audio bulletin.ogg — original script and sound design, synthesized speech via Vosk TTS (vosk-model-tts-ru-0.9-multi).
