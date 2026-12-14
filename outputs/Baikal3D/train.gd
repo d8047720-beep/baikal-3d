@@ -1,6 +1,8 @@
 extends Node3D
 
 const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
+var weather=preload("res://Weather.gd").new()
+var roster=preload("res://Roster.gd").new()
 var chapter=preload("res://Chapter.gd").new()
 var passage=preload("res://Passage.gd").new()
 var yard
@@ -622,6 +624,8 @@ func _ready():
  voice.volume_db=-2
  sound_start()
  add_child(chapter)
+ weather.start(self)
+ roster.start(self)
  chapter.setup(self)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
@@ -734,6 +738,7 @@ func switch_audio():
  announce("Звук выключен" if vol< -50 else "Звук включён")
 
 func main_menu():
+ for actor in roster.workers:actor.footfall.stop()
  running=false
  chapter.halt()
  amb.stop()
@@ -746,6 +751,7 @@ func _input(e):
  if intro:
   intro.input_event(e)
   return
+ if weather.shortcut(e):return
  if chapter.command(e):return
  if not running:
   if e is InputEventKey and e.pressed and not e.echo:
@@ -841,6 +847,10 @@ func update_all():
 
 func interact():
  if selected=="":return
+ var walker=roster.find_actor(selected)
+ if walker:
+  walker.talk()
+  return
  if selected.begins_with("arrival"):
   chapter.talk_on_board(int(selected.right(1)))
   return
@@ -949,6 +959,7 @@ func _physics_process(dt):
    checked=true
    announce("Сверху по обшивке что-то скребёт. Потом стихает.")
    effect(.65)
+ roster.step(dt)
  for i in doors:
   var b=doors[i]
   var distance=abs(player.position.z-b.global_position.z)
@@ -958,7 +969,7 @@ func _physics_process(dt):
   var target=1.205 if distance<1.85 or left>0 else 0.
   if i==15 and tunnel>0:target=0.
   b.position.x=move_toward(was,target,dt*4.3)
-  if was==0 and target>0:effect(.59)
+  if was==0 and target>0 and distance<5.:effect(.59)
  bob+=dt*speed*3.1
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
@@ -973,6 +984,7 @@ func _physics_process(dt):
  for t in pines.get_children():
   if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
  top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
+ top.text+="       •       "+weather.label()
  selected=""
  if aim.is_colliding():selected=aim.get_collider().get_meta("act","")
  if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
@@ -983,6 +995,8 @@ func _physics_process(dt):
  var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
+ var worker=roster.find_actor(selected)
+ if worker:prompts[selected]="Поговорить   •   "+worker.title
  if selected in ["receiver","intake","platform"]:prompts[selected]=chapter.hint()
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
@@ -1048,6 +1062,9 @@ func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST:
   shutdown()
 func shutdown():
+ for actor in roster.workers:
+  actor.footfall.stop()
+  actor.footfall.stream=null
  chapter.halt()
  if intro:
   intro.pause=true
@@ -1073,6 +1090,7 @@ func _exit_tree():
 
 var mood=0.
 func _process(_delta):
+ weather.tick(_delta)
  if intro:
   intro.advance(_delta)
   return

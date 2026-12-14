@@ -1,0 +1,156 @@
+extends "res://Runner.gd"
+# Positions are in train space, independent of streamed room nodes.
+var title
+var low
+var high
+var direction
+var speed=0.
+var wait=0.
+var chat=0.
+var lane=0.
+var stride=1.38
+var footfall=AudioStreamPlayer3D.new()
+var turn_side=1.
+var tempo
+var item
+var activity=0.
+var job
+
+func join_shift(manager,i,row):
+ title=row[0]
+ job=row[1]
+ low=(15-row[3])*18.-3.2
+ high=(15-row[2])*18.+3.2
+ var work_at=row[4]
+ direction=row[5]
+ tempo=row[6]
+ lane=.048*direction
+ setup(manager,"Driver" if i%2 else "Sanka")
+ runner_id=i
+ name="Duty"+str(i)
+ playback.stop()
+ skeleton.reset_bone_poses()
+ prepare_legs()
+ position=Vector3(lane,.39,work_at)
+ rotation.y=0. if direction>0 else PI
+ scale=Vector3(1.+.035*sin(i*3.),.958+.018*(i%4),1.)
+ stride=scale.y*(1.25+.055*(i%3))
+ clock=i*1.117
+ var coat=Color(row[7]).srgb_to_linear()
+ dress(9+i,Vector3(coat.r,coat.g,coat.b))
+ var target=g.solid(Vector3(0,.84,.105),Vector3(.51,.91,.39),str(name),self)
+ target.collision_layer=2
+ target.collision_mask=0
+ add_child(footfall)
+ if DisplayServer.get_name()!="headless":footfall.stream=g.voice.clip("step")
+ footfall.max_distance=7.
+ footfall.unit_size=1.6
+ footfall.position.y=-.32
+ # Rolled blanket on the porter's shoulders, satchel for the rest.
+ item=Node3D.new()
+ add_child(item)
+ var leather=trim_material("503728" if i%2 else "323b35")
+ var band=trim_material("241e18")
+ var brass=trim_material("bc9052")
+ if i in [1,4]:
+  g.mesh(item,Vector3.ZERO,Vector3(.197,.448,.197),leather,1).rotation.z=PI*.5
+  for s in [-1,1]:
+   g.mesh(item,Vector3(.147*s,0,0),Vector3(.207,.031,.207),band,1).rotation.z=PI*.5
+   g.mesh(item,Vector3(.147*s,.016,-.103),Vector3(.036,.024,.009),brass)
+ else:
+  g.mesh(item,Vector3.ZERO,Vector3(.326,.319,.14),leather,2)
+  g.mesh(item,Vector3(0,.046,-.057),Vector3(.309,.145,.068),leather,2)
+  for s in [-1,1]:
+   g.mesh(item,Vector3(.091*s,.011,-.081),Vector3(.026,.246,.016),band)
+   g.mesh(item,Vector3(.091*s,-.026,-.096),Vector3(.038,.03,.013),brass)
+   g.mesh(item,Vector3(.13*s,.214,.09),Vector3(.038,.026,.26),band).rotation.x=-.6
+ if i==5:
+  for a in [0.,PI*.5]:
+   g.mesh(item,Vector3(0,.04,-.096),Vector3(.086,.024,.007),trim_material("e2d9bf")).rotation.z=a
+ visible=false
+
+func talk():
+ chat=3.4
+ var end=roundi(15.-(high if direction>0 else low)/18.)
+ var line=job+"  •  Иду в №%02d."%end
+ if g.tunnel>0.:line="Тише… Слышишь, по крыше бегут?"
+ elif not g.power:line="Темно во всём составе. Щит в двадцать пятом."
+ elif wait>0.:line="Дай минутку, закончу здесь."
+ g.announce(title+"    /    "+line,chat)
+
+func tick(dt):
+ var dz=g.player.position.z-position.z
+ var gap=absf(dz)
+ var close_by=gap<4.2
+ var ahead=dz*direction
+ var side=1. if g.player.position.x<0. else -1.
+ if gap>1.3:turn_side=side
+ var squeeze=smoothstep(.0,1.05,1.91-gap)*(1.-smoothstep(7.46,8.35,absf(wrapf(position.z,-9.,9.))))
+ var target_lane=turn_side*(.302+.19*squeeze) if gap<2.2 else .036*direction
+ var doorway=absf(wrapf(position.z,-9.,9.))
+ target_lane*=1.-.29*smoothstep(7.7,8.52,doorway)
+ lane=move_toward(lane,target_lane,dt*.63)
+ chat=maxf(0.,chat-dt)
+ wait=maxf(0.,wait-dt)
+ var halt=chat>0. or wait>0. or g.tunnel>0.
+ var to_end=absf((high if direction>0 else low)-position.z)
+ var target_speed=minf(tempo,sqrt(3.*to_end)) if not halt else 0.
+ if ahead>0. and ahead<1.38 and absf(g.player.position.x-lane)<.44:
+  target_speed*=smoothstep(.72,1.38,ahead)
+ if not g.power:target_speed*=.71
+ speed=move_toward(speed,target_speed,dt*2.7)
+ var travel=minf(speed*dt,to_end)
+ position.z+=direction*travel
+ position.x=lane
+ if to_end-travel<.001:
+  direction=-direction
+  speed=0.
+  wait=5.+runner_id*.72
+ var active=absf(position.z-(15-g.car)*18.)<26.85
+ if visible!=active:
+  visible=active
+  if not active:footfall.stop()
+ var old=pace
+ pace=fposmod(pace+travel/stride,1.)
+ if not active:
+  clock+=dt
+  return
+ if footfall.stream and speed>.25 and floori(old*2.)!=floori(pace*2.) and g.vol> -50 and gap<7.:
+  footfall.pitch_scale=.88+.046*runner_id+.026*sin(clock*13.)
+  footfall.volume_db=g.vol-12.
+  footfall.play()
+ var facing=(0. if direction>0 else PI)-direction*turn_side*1.22*squeeze
+ if wait>1.05:facing=PI*.5*turn_side
+ elif chat>.5:facing=atan2(g.player.position.x-lane,dz)
+ rotation.y=rotate_toward(rotation.y,facing,dt*3.35)
+ var effort=smoothstep(.02,tempo*.94,speed)
+ var sway=sin(TAU*pace)
+ var bob=-cos(2.*TAU*pace)*.018*effort
+ var hip=.923+bob
+ position.y=scale.y*(hip-.54)
+ var swing=sway*effort
+ var glance=to_local(g.cam.global_position)-Vector3(0,1.2,.15)
+ var focused=close_by and (glance.z>.18 or chat>0.)
+ var look=clampf(atan2(glance.x,glance.z),-.94,.94) if focused else .18*sin(clock*.93)
+ var talk_move=(.5+.45*sin(clock*14.)) if chat>0. else 0.
+ var lean=-.248+.048*effort+.014*sin(clock*2.)
+ activity=move_toward(activity,1. if wait>1.5 or chat>.5 else 0.,dt*2.1)
+ pose("Spine",Vector3(lean,.097*swing,.032*swing))
+ face(dt,Vector3(-lean+.043*sin(clock*1.71)+.14*activity,look,-.034*swing),talk_move)
+ item.position=Vector3(.023*swing,.831+.008*sin(clock*2.3),-.217)
+ item.rotation=Vector3(-.14,.095*swing,.055*swing)
+ for side_id in [".L",".R"]:
+  var sign_x=1 if side_id==".L" else -1
+  var phase=fposmod(pace+(.5 if sign_x<0 else 0.),1.)
+  var u=maxf(0.,(phase-.58)/.42)
+  var reach=stride*.29/scale.y
+  var z=reach-phase*stride/scale.y if phase<.58 else lerpf(-reach,reach,smoothstep(0.,1.,u))
+  var lift=.148*sin(PI*u)
+  var ankle=Vector3(0,.103+lift*effort-hip,z*effort)
+  solve_leg(side_id,ankle,effort*(.45*sin(PI*u)-.14*cos(TAU*phase)))
+  var gesture=activity if sign_x<0 else 0.
+  var arc=cos(TAU*phase)*effort
+  var hand=Vector3(sign_x*(.276+.049*gesture-.065*squeeze),.521+.047*arc+.43*gesture,.096-.242*arc+.29*gesture)
+  hand.y+=gesture*.037*sin(clock*5.)
+  reach_arm(side_id,hand,Vector3(sign_x*.405,.702,-.27),Quaternion.from_euler(Vector3(1.09-.76*gesture,.12*sign_x,-.46*sign_x-.14*arc)))
+ exhale(dt,not g.power,3.35)

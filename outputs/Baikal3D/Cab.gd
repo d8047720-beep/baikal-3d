@@ -205,6 +205,10 @@ func exterior():
 
 func _process(dt):
  if not g.running or g.car!=0:return
+ snow.visible=g.weather.storm>.07 and g.tunnel<=0.
+ snow.scale_amount_max=.059*g.weather.storm
+ snow.scale_amount_min=.013*g.weather.storm
+ snow.gravity=Vector3(g.weather.wind*2.7,-3,0)
  clock+=dt
  for i in needles.size():needles[i].rotation.z=.66*sin(i*7.+.4*clock)+.024*sin(clock*21.+i)
  for pair in lamps:pair[0].emission_energy_multiplier=pair[1] if g.power else .06

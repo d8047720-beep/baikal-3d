@@ -28,6 +28,7 @@ var shapes=[]
 var shell
 var rng=RandomNumberGenerator.new()
 var blockers
+var hands=[]
 var heater
 
 func build(platform):
@@ -476,9 +477,15 @@ func clock_face(p,r,sgn):
   var a=i*TAU/60.
   var q=p+Vector3(.854*r*sin(a),.854*r*cos(a),.237*sgn)
   piece(q,Vector3(.032 if i%5==0 else .015,r*(.157 if i%5==0 else .079),.031),DARK,Z*-a)
- for a in [-.924,1.83]:
-  var end=p+Vector3(sin(a)*sgn,cos(a),0)*r*(.552 if a<0 else .794)
-  beam(p+Z*.255*sgn,end+Z*.255*sgn,.057,.024,DARK)
+ var material=StandardMaterial3D.new()
+ material.albedo_color=Color(DARK)
+ for i in 2:
+  var arm=Node3D.new()
+  root.add_child(arm)
+  arm.position=p+Z*(.248+.024*i)*sgn
+  var length=r*(.552 if i==0 else .794)
+  g.mesh(arm,Y*length*.44,Vector3(.069-.023*i,length*1.12,.021),material)
+  hands.append([arm,sgn*(1./12. if i==0 else 1.)])
  roundel(p+Z*.29*sgn,.091,.022,RED,0,X*angle)
 func hall():
  # Aged parquet with stone runners in the public hall.

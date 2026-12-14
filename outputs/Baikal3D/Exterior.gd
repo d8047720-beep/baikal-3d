@@ -548,7 +548,7 @@ func walk(dt):
  view.position=next
  flakes.position=next+Y*3.1
  var n=clampi(floori(-next.z/18.),0,30)
- g.top.text="АС-001    /    БАЙКАЛ        •        СТОЯНКА        /        "+("ТЕПЛОВОЗ" if n==0 else "№ %02d    %s"%[n,g.TYPES[n]])
+ g.top.text="АС-001    /    БАЙКАЛ        •        СТОЯНКА        /        "+("ТЕПЛОВОЗ" if n==0 else "№ %02d    %s"%[n,g.TYPES[n]])+"      •      "+g.weather.label()
  g.tip.text=""
  g.info.text="WASD   идти     •     Shift   бег     •     1   нос     2   №15     3   хвост     4   облёт     •     B   в вагон     •     H   скрыть"
  if next.z>-.7 or absf(next.x)<3.68:g.tip.text="[E]    Вернуться в поезд"
@@ -785,16 +785,35 @@ func clouds():
  var shader=Shader.new()
  shader.code="""shader_type sky;
  uniform sampler2D pat:repeat_enable,filter_linear_mipmap;
+ uniform float daylight=0.65;
+ uniform float dusk=0.15;
+ uniform float storm=0.5;
+ uniform float drift=0.;
+ uniform float orbit=2.3;
  void sky(){
   vec3 ray=EYEDIR;
   vec2 p=ray.xz/(max(ray.y,0.)+.28);
+  p.x+=drift;
   float veil=texture(pat,p*.08).r;
-  float small=texture(pat,p*.34).r;
+  float small=texture(pat,p*.34+vec2(.17*drift,.0)).r;
   float bank=texture(pat,p*.039).r;
   float grad=smoothstep(.02,.53,ray.y);
   float cloud=smoothstep(.24,.76,.41*veil+.22*small+.37*bank);
   vec3 horizon=mix(vec3(.44,.49,.59),vec3(.18,.22,.32),cloud);
-  COLOR=mix(vec3(.33,.4,.51),mix(horizon,vec3(.041,.065,.132)+vec3(.12,.14,.19)*(1.-cloud),grad),smoothstep(.0,.175,ray.y));
+  vec3 day=mix(horizon,vec3(.041,.094,.21)+vec3(.18,.19,.23)*(1.-cloud),grad);
+  vec3 night=mix(vec3(.046,.065,.111),vec3(.004,.009,.027),grad)*(.64+.63*cloud);
+  vec3 base=mix(night,day,daylight);
+  float veil2=clamp(cloud*.67+storm*.67,0.,1.);
+  vec3 sun=normalize(vec3(cos(orbit),sin(orbit)*.78,-.31));
+  float facing=max(0.,dot(ray,sun));
+  float moon=max(0.,dot(ray,-sun));
+  vec2 stars_uv=(p-vec2(drift,0.))*125.;
+  float seed=fract(sin(dot(floor(stars_uv),vec2(13.44,43.53)))*43259.71);
+  float stars=step(.987,seed)*(1.-smoothstep(.0,.195,length(fract(stars_uv)-.5)))*grad*(1.-daylight);
+  base+=vec3(1.,.34,.105)*dusk*(.36+.7*facing)*(1.-grad);
+  base+=vec3(1.,.69,.36)*(5.*smoothstep(.99935,.99963,facing)+.91*pow(facing,22.))*(1.-veil2);
+  base+=vec3(.56,.73,1.)*(.92*smoothstep(.99929,.99955,moon)+.12*pow(moon,27.)+stars)*(1.-veil2);
+  COLOR=mix(base,vec3(.255,.293,.36)*(.18+.82*daylight),storm*storm*.79);
  }"""
  m.shader=shader
  m.set_shader_parameter("pat",pat)

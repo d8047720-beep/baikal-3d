@@ -288,12 +288,7 @@ func beds(z,k,i):
     put(key2,a+Z*rev*.48,Vector3.ONE,"ddd3b7",2)
   if special:
    var q=p+Vector3(-.116,.366,.788)
-   egg(q,Vector3(.218,.194,.275),"ad7a5a",9,Vector3(-.2,.3,.2))
-   egg(q+Vector3(.025,.051,.041),Vector3(.252,.183,.263),"312620",5)
-   for strand in 13:
-    egg(q+Vector3(-.09+strand*.015,.015+.045*cos(strand*.39),.104),Vector3(.063,.091,.091),"3b2b21",5)
-   egg(q+Vector3(-.074,-.005,-.002),Vector3(.062,.029,.012),"36291d",5,X*.2)
-   egg(q+Vector3(-.104,-.027,-.03),Vector3(.038,.042,.032),"bd866d",9)
+   preload("res://Sleeping.gd").new().lie_down(self,q)
    egg(q+Vector3(-.008,-.064,-.196),Vector3(.34,.176,.279),"4c433b",5)
    egg(q+Vector3(-.163,-.071,-.201),Vector3(.132,.12,.143),"524139",5)
    soft(q+Vector3(-.147,-.058,-.12),Vector3(.109,.07,.159),.034,"aa795b",9)
@@ -493,6 +488,10 @@ shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform sampler2D pat:repeat_enable,filter_linear_mipmap;
 uniform float night=1.;
+uniform vec3 tint=vec3(1.);
+uniform float snowfall=.45;
+uniform float travel=0.;
+uniform float weather_time=0.;
 varying vec3 p;
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 float h(float f){return fract(sin(f*771.23)*451.74);}
@@ -509,7 +508,7 @@ void fragment(){
  vec3 c=mix(vec3(.29,.44,.55),vec3(.069,.14,.23),uv.y);
  for(int i=1;i<=4;i++){
   float f=float(i);
-  vec2 q=vec2(uv.x*(6.-f)+TIME*(.19+f*f*.094),uv.y*(1.9-.23*f));
+  vec2 q=vec2(uv.x*(6.-f)+travel*(.19+f*f*.094),uv.y*(1.9-.23*f));
   float d=trees(q,f*156.);
   c=mix(c,vec3(.13,.25,.36)*(1.08-f*.23),d*.9);
  }
@@ -518,8 +517,8 @@ void fragment(){
  float grain=texture(pat,UV*vec2(9.,2.)).r;
  float ice=smoothstep(.86,1.32,rim+frost*.84+grain*.56);
  c=mix(c,vec3(.19,.35,.55)*(.12+grain),ice);
- float flakes=smoothstep(.81,.93,texture(pat,vec2(UV.x*2.+TIME*.9,UV.y*1.6-TIME*.2)).r);
- ALBEDO=(c*.53+flakes*.13)*night;
+ float flakes=smoothstep(.81,.93,texture(pat,vec2(UV.x*2.+weather_time*.9,UV.y*1.6-weather_time*.2)).r);
+ ALBEDO=(c*.63+flakes*.38*snowfall+snowfall*snowfall*.078)*night*tint;
 }
 """
  var m=ShaderMaterial.new()

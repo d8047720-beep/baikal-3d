@@ -7,6 +7,8 @@ uniform bool face;
 uniform bool wool;
 uniform bool jacket;
 uniform vec3 uniform_color=vec3(0.);
+uniform float complexion=0.;
+uniform float stubble=0.;
 uniform float age=0.;
 uniform float reaction=0.;
 uniform bool infected;
@@ -39,6 +41,11 @@ void fragment(){
  }else if(face){
   vec3 c=texture(portrait,UV).rgb;
   vec3 skin=c*vec3(.432,.304,.251);
+  float cheeks=smoothstep(.021,.066,abs(pos.x+.028))*(1.-smoothstep(.028,.071,abs(pos.y-1.255)));
+  float beard=(1.-smoothstep(1.195,1.235+abs(pos.x+.028)*.35,pos.y))*stubble;
+  skin*=vec3(1.+.041*complexion,.96+.04*complexion,.91+.074*complexion);
+  skin*=mix(vec3(1.),vec3(1.19,.87,.85),cheeks*(.48+.21*complexion));
+  skin=mix(skin,skin*vec3(.39,.46,.54),beard*(.62+thread*.63));
   if(age>0.){
    float creases=smoothstep(.82,.99,sin(pos.y*675.+2.4*sin(pos.x*39.)+thread*2.));
    float forehead=smoothstep(1.285,1.31,pos.y);
@@ -53,7 +60,7 @@ void fragment(){
   NORMAL_MAP_DEPTH=.32;
   EMISSION=skin*.134;
   ROUGHNESS=.62;
-  SPECULAR=.075;
+  SPECULAR=.135;
  }else{
   float wear=smoothstep(.57,.84,thread*.48+stain*.52);
   ALBEDO=dye*(.28+thread*.47+stain*.59+dirt*.34+weave*.089)+vec3(.04,.023,.013)*wear;

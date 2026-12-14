@@ -154,7 +154,7 @@ func read():
 
 func save():
  if not enabled or not writing or g.tunnel>0:return
- var data={"schema":1,"car":g.car,"sips":g.sips,"talk":g.talk_index,"blanket":g.blanket,
+ var data={"elapsed":g.weather.elapsed,"shift":g.roster.snapshot(),"schema":1,"car":g.car,"sips":g.sips,"talk":g.talk_index,"blanket":g.blanket,
   "letter":g.got_letter,"tea":g.tea,"power":g.power,"repaired":g.repaired,"sweet":g.sweet,
   "minutes":g.passage.station_seconds,"order":order,"sick":sick,"incident":incident,
   "peaks":peaks,"heard":heard,"verdicts":verdicts,"frequency":frequency,"stopped":stopped,
@@ -199,6 +199,11 @@ func restore(data):
  g.repaired=data.repaired
  g.power=data.power
  g.tea=data.tea
+ var epoch=data.get("elapsed",0.)
+ if (epoch is int or epoch is float) and is_finite(epoch):
+  g.weather.elapsed=clampf(epoch,0.,10000000.)
+  g.weather.sample_light()
+ g.roster.restore(data.get("shift",[]))
  g.passage.station_seconds=data.minutes
  g.car=int(data.car)
  g.stream_rooms()
@@ -232,7 +237,7 @@ func preview_stop():
  g.yaw=-PI*.5
  g.pitch=-.078
  arrive()
- g.announce("Прогулка без сохранения    •    E   выйти на перрон    •    Tab   меню",6.)
+ g.announce("Прогулка без сохранения    •    E   выйти    •    F6   время    •    F7   погода",6.)
 
 func arrive():
  if stopped or escaped:return

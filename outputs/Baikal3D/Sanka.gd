@@ -16,6 +16,7 @@ var arms={}
 var attention=0.
 var gaiter=Node3D.new()
 const TABLE=Vector3(.022,.911,.667)
+var offset=0.
 var gaze=Vector3(.09,.23,.17)
 var expressions=[]
 var joints={}
@@ -112,8 +113,8 @@ func setup(builder,actor):
  collar.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))
  collar.set_shader_parameter("dye",Vector3(.088,.064,.05) if actor!="Burned" else Vector3(.29,.173,.066))
  var neck=skeleton.get_bone_global_rest(joints.Head).origin
- add_child(gaiter)
- gaiter.position=neck
+ socket("Neck").add_child(gaiter)
+ gaiter.position=neck-skeleton.get_bone_global_rest(joints.Neck).origin
  g.mesh(gaiter,Vector3(0,-.022,-.019),Vector3(.163,.116,.169),collar,2)
  for j in 3:
   var fold=MeshInstance3D.new()
@@ -124,11 +125,7 @@ func setup(builder,actor):
   fold.rotation=Vector3(.22,.0,-.076+.059*j)
   fold.scale.z=1.12
   fold.material_override=collar
-  if j==0:
-   gaiter.add_child(fold)
-  else:
-   fold.position+=neck
-   add_child(fold)
+  gaiter.add_child(fold)
  setup_breath()
  for side in [".L",".R"]:
   var links=[]
@@ -143,12 +140,12 @@ func pose(bone,rot):
 
 func face(dt,look,mouth,squint=0.):
  clock+=dt
- playback.advance(dt)
+ if playback.is_playing():playback.advance(dt)
  gaze=gaze.lerp(look,1.-exp(-dt*5.8))
  pose("Head",gaze)
- gaiter.rotation=gaze*.78
+ gaiter.rotation=gaze*.55
  pose("Jaw",Vector3(.118*mouth,0,0))
- var blink=1.-smoothstep(.013,.109,absf(fmod(clock,3.83)-2.51))
+ var blink=1.-smoothstep(.018,.113,absf(fmod(clock+offset,3.43+offset*.31)-2.51))
  var horizontal=clampf((look.y-gaze.y)*1.75+.09*sin(floor(clock*1.6)*7.1),-.56,.56)
  var vertical=clampf(gaze.x-.03+.042*cos(clock*2.),-.4,.4)
  for e in expressions:
@@ -230,6 +227,7 @@ func exhale(dt,cold,period):
 
 func build(builder):
  setup(builder,"Sanka")
+ dress(0)
  position=Vector3(-.974,0,.62)
  mug=Node3D.new()
  add_child(mug)
@@ -287,3 +285,92 @@ func animate(dt):
  var hand=mug.quaternion.slerp(Quaternion.from_euler(Vector3(.0,-.56,-.63)),cap)
  reach_arm(".L",wrist,Vector3(.287+.14*cap,.911+.092*cap,.418),hand)
  exhale(dt,not g.power or tunnel,3.8)
+
+# Express fittings in the original portrait axes while following the posed bone.
+func socket(bone):
+ var bone_link=BoneAttachment3D.new()
+ skeleton.add_child(bone_link)
+ bone_link.bone_idx=joints[bone]
+ var pivot=Node3D.new()
+ bone_link.add_child(pivot)
+ pivot.basis=skeleton.get_bone_global_rest(joints[bone]).basis.inverse()
+ return pivot
+
+func trim_material(hex):
+ var m=StandardMaterial3D.new()
+ m.albedo_color=Color(hex)
+ m.roughness=.72
+ if hex=="9b8054" or hex=="bc9052":
+  m.metallic=.64
+  m.roughness=.41
+ return m
+
+func dress(id,coat=Vector3.ZERO):
+ offset=fposmod(id*.813+.53,2.13)
+ var variants=["884132","4c6069","796249","966540","486048","554239","347071","4c6385"]
+ var color=Color(variants[posmod(id,8)]).srgb_to_linear()
+ var fabric=gaiter.get_child(0).material_override
+ fabric.set_shader_parameter("dye",Vector3(color.r,color.g,color.b))
+ for obj in find_children("*","MeshInstance3D",true,false):
+  if not obj.mesh:continue
+  for i in obj.mesh.get_surface_count():
+   var mat=obj.get_surface_override_material(i)
+   if not mat is ShaderMaterial:continue
+   var key=obj.mesh.surface_get_material(i).resource_name
+   if key=="Portrait Skin":
+    mat.set_shader_parameter("complexion",offset)
+    mat.set_shader_parameter("stubble",.53 if id in [1,2,4,6,9,12,14,23,26] else .06)
+   if key=="Depot jacket" and coat!=Vector3.ZERO:mat.set_shader_parameter("uniform_color",coat)
+   if key in ["Wool","Oxide red wool","Weathered canvas","Tweed"] and coat!=Vector3.ZERO:mat.set_shader_parameter("dye",coat*.71)
+   if id<0 and key in ["Portrait Skin","Hands"]:mat.set_shader_parameter("reaction",.79)
+ var head=socket("Head")
+ var metal=trim_material("9b8054")
+ var dark=trim_material("251f1c")
+ if id<0:
+  for s in [-1,1]:
+   var shard=Vector3(.073*s,.043,.082)
+   for i in 4:
+    var end=shard+Vector3(.007*s,-.013,-.012+.006*sin(i*2.))
+    var ridge=g.mesh(head,(shard+end)*.5,Vector3(.009,.027,.014),dark,2)
+    ridge.rotation=Vector3(.52,0,.37*s)
+    shard=end
+  return
+ # A ribbed scarf with a tucked, asymmetric end.
+ for j in 3:
+  var hem=g.mesh(gaiter,Vector3(-.011,-.081-.017*j,.018),Vector3(.267-.006*j,.062,.197),fabric,2)
+  hem.rotation.z=-.13+.061*j
+ if id in [1,6,9,12,22,25]:
+  # Leather ear defenders, hinged arms and brass rivets.
+  for s in [-1,1]:
+   g.mesh(head,Vector3(.108*s,.077,-.012),Vector3(.018,.163,.029),dark,2).rotation.x=.12
+   g.mesh(head,Vector3(.103*s,.032,-.014),Vector3(.058,.115,.098),fabric,2)
+   g.mesh(head,Vector3(.13*s,.038,-.014),Vector3(.013,.072,.062),dark,2)
+   g.mesh(head,Vector3(.137*s,.038,-.014),Vector3(.01,.015,.015),metal,2)
+ elif id in [3,7,10,13,20,24]:
+  # Dust goggles kept on the forehead.
+  for s in [-1,1]:
+   var loc=Vector3(.046*s,.153,.102)
+   var trim=g.mesh(head,loc,Vector3(.091,.071,.047),dark,2)
+   trim.rotation.y=s*.27
+   g.mesh(head,loc+Vector3(.004*s,0,.014),Vector3(.077,.059,.038),metal,2).rotation.y=s*.27
+   g.mesh(head,loc+Vector3(.006*s,0,.022),Vector3(.068,.05,.028),trim_material("27383e"),2).rotation.y=s*.27
+   g.mesh(head,Vector3(.105*s,.146,.018),Vector3(.018,.029,.15),dark,2).rotation.y=-s*.18
+  g.mesh(head,Vector3(0,.15,.116),Vector3(.031,.017,.012),dark)
+ elif id in [4,5,14,21]:
+  g.mesh(head,Vector3(.005,.193,-.014),Vector3(.235,.17,.262),fabric,2)
+  for j in 3:
+   g.mesh(head,Vector3(0,.136+j*.012,-.008),Vector3(.247,.058,.274),fabric,2)
+ # Double stitched shoulder patches and tailored cuffs.
+ for s in [-1,1]:
+  var side=".L" if s==1 else ".R"
+  var sleeve=socket("UpperArm"+side)
+  var axis=(arms[side][1]-arms[side][0]).normalized()
+  var band=g.mesh(sleeve,axis*.153,Vector3(.178,.069,.178),fabric,1)
+  band.quaternion=Quaternion(Vector3.UP,axis)
+  for d in [-1.,1.]:
+   var seam=g.mesh(sleeve,axis*(.153+.026*d),Vector3(.18,.005,.18),metal,1)
+   seam.quaternion=band.quaternion
+  var cuff=socket("Forearm"+side)
+  var lower=arms[side][2]-arms[side][1]
+  var trim=g.mesh(cuff,lower*.864,Vector3(.119,.059,.115),fabric,1)
+  trim.quaternion=Quaternion(Vector3.UP,lower.normalized())

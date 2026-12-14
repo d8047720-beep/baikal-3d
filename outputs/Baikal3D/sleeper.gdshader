@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D pat : repeat_enable,filter_linear_mipmap;
 uniform sampler2D atlas : source_color,filter_linear_mipmap_anisotropic;
+uniform float breathing=0.;
 uniform float tea=0.;
 uniform float on=1.;
 varying vec3 p;
@@ -13,6 +14,10 @@ void vertex(){
  world_n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  tint=COLOR.rgb;
  id=floor(COLOR.a*32.+.5);
+ if(abs(id-2.)<.1){
+  vec3 d=(p-vec3(1.145,.84,1.84))*vec3(3.9,3.8,2.1);
+  VERTEX.y+=breathing*exp(-dot(d,d));
+ }
 }
 vec3 sheet(vec2 q,vec2 offset){
  vec2 cell=abs(fract(q*.5)*2.-1.);

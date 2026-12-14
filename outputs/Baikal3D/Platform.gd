@@ -28,6 +28,7 @@ var fade
 var arrival=0.
 var noise=RandomNumberGenerator.new()
 var weather
+var spindrift
 var hazard
 var hazard_lamp
 
@@ -103,7 +104,7 @@ func build_camera():
  camera.near=.038
  camera.far=245.
  var env=yard.view.environment.duplicate()
- env.background_mode=Environment.BG_COLOR
+ env.background_mode=Environment.BG_SKY
  env.background_color=Color("28374b")
  env.ambient_light_color=Color("afc4db")
  env.ambient_light_energy=.39
@@ -144,6 +145,23 @@ func snowfall():
  weather.mesh.size=Vector3(.019,.024,.016)
  weather.material_override=yard.glow("d4e5f7",.57)
  weather.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+ spindrift=CPUParticles3D.new()
+ add_child(spindrift)
+ spindrift.amount=1500
+ spindrift.position=Vector3(-7.,.84,8.)
+ spindrift.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+ spindrift.emission_box_extents=Vector3(32.,.8,6.45)
+ spindrift.direction=Vector3.RIGHT
+ spindrift.gravity=Vector3(1.,-.24,0.)
+ spindrift.spread=3.5
+ spindrift.lifetime=2.2
+ spindrift.initial_velocity_min=4.5
+ spindrift.initial_velocity_max=9.
+ spindrift.mesh=BoxMesh.new()
+ spindrift.mesh.size=Vector3(.115,.009,.009)
+ spindrift.material_override=yard.glow("aec3db",.42)
+ spindrift.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func people():
  for i in range(story.verdicts.size(),3):
@@ -299,16 +317,18 @@ func refresh():
 func advance(dt):
  if paused or not game.running:return
  age+=dt
+ for hand in building.hands:hand[0].rotation.z=-TAU*game.weather.hour*hand[1]
  arrival=maxf(0.,arrival-dt)
  fade.visible=arrival>0.
  fade.color.a=arrival/.38
  refresh()
  game.timer=maxf(0.,game.timer-dt)
  if game.timer==0.:game.info.text=""
- camera.environment.ambient_light_color=camera.environment.ambient_light_color.lerp(Color("ecceb3") if inside else Color("afc4db"),1.-exp(-dt*5.))
- camera.environment.ambient_light_energy=lerpf(camera.environment.ambient_light_energy,(.72 if lit else .26) if inside else .39,1.-exp(-dt*3.))
- var target=-80. if game.vol< -50 else game.vol-19. if inside else game.vol-2.
+ camera.environment.ambient_light_color=camera.environment.ambient_light_color.lerp(Color("ecceb3") if inside else game.weather.tint,1.-exp(-dt*5.))
+ camera.environment.ambient_light_energy=lerpf(camera.environment.ambient_light_energy,(.72 if lit else .26) if inside else .32+.39*game.weather.light,1.-exp(-dt*3.))
+ var target=-80. if game.vol< -50 else game.vol-19. if inside else game.vol-9.+game.weather.wind*10.
  wind.volume_db=lerpf(wind.volume_db,target,1.-exp(-dt*5.))
+ game.top.text+="      •      "+game.weather.label()
  hazard_lamp.light_energy=.23+1.85*pow(maxf(0.,cos(age*3.6)),4.)
  hazard.visible=cos(age*3.6)>.3
  for actor in guests:

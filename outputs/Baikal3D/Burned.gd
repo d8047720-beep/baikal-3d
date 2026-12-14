@@ -6,6 +6,7 @@ var frozen
 
 func build(builder):
  setup(builder,"Burned")
+ dress(-1)
  hide()
  rotation.y=PI/2
  add_child(glow)
@@ -36,5 +37,6 @@ func animate(dt):
  var cling=smoothstep(.63,1.36,t)*(1.-smoothstep(4.6,4.97,t))
  var grip=Vector3(.238,1.184-position.y,.249)
  reach_arm(".L",arms[".L"][2].lerp(grip,cling),Vector3(.405,-.29,.013),Quaternion.from_euler(Vector3(-.18+.26*cling,0.,.06*sin(4*t))))
- pose("Hand.R",Vector3(-.31*cling,0.,.22*cling))
+ var scrape=Vector3(-.212,1.43-position.y+.059*sin(t*8.),.24)
+ reach_arm(".R",arms[".R"][2].lerp(scrape,cling),Vector3(-.4,-.23,-.07),Quaternion.from_euler(Vector3(-.31*cling,.13*cos(t*9.),.22*cling)))
  exhale(dt,t>1.25,2.7)

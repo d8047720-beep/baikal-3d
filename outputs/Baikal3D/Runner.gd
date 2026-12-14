@@ -10,11 +10,8 @@ func spawn(stage,i,enemy):
  setup(stage,"Burned" if enemy else "Driver" if i%3==0 else "Sanka")
  playback.stop()
  skeleton.reset_bone_poses()
- for side in [".L",".R"]:
-  var a=skeleton.get_bone_global_rest(joints["Thigh"+side]).origin
-  var b=skeleton.get_bone_global_rest(joints["Shin"+side]).origin
-  var c=skeleton.get_bone_global_rest(joints["Boot"+side]).origin
-  legs[side]=[(b-a).normalized(),(c-b).normalized(),a.distance_to(b),b.distance_to(c)]
+ prepare_legs()
+ dress(20+i if not enemy else -1)
  if not enemy:
   var dyes=[Vector3(.11,.14,.12),Vector3(.25,.095,.044),Vector3(.062,.098,.14),Vector3(.14,.11,.08)]
   for o in find_children("*","MeshInstance3D",true,false):
@@ -79,10 +76,11 @@ func move_runner(dt,point,heading,player):
  var step=(1.-smoothstep(2.65,3.36,p.x))*(1.-smoothstep(-16.71,-15.53,p.z)) if not infected else 0.
  position.y=.95+scale.y*(hip-pelvis)+step*.257
  var lean=clampf(turn,-.25,.25)
- var forward=(.28 if infected else .061)+.137*power
+ var forward=(.26 if infected else -.149)+.137*power
  pose("Spine",Vector3(forward,-.162*wave*power,-lean+.044*wave*power))
  var glance=sin(PI*smoothstep(.4,1.8,p.z-3.)) if runner_id in [0,2,6] else 0.
- pose("Head",Vector3(-forward*.7+.029*sin(TAU*pace*2.),.124*wave-.68*glance,lean*.41))
+ var jerk=.14*sin(16.*clock)*sin(3.12*clock) if infected else 0.
+ face(dt,Vector3(-forward*.7+.029*sin(TAU*pace*2.)+jerk,.124*wave-.68*glance,.41*lean+jerk),.42+.26*wave if infected else .13+.07*wave,.09*power)
  if not infected:
   pack.position=Vector3(.028*wave,.967+.39*bounce,-.161+forward*.42)
   pack.rotation=Vector3(forward*.87,-.136*wave,-lean+.038*wave)
@@ -98,17 +96,27 @@ func move_runner(dt,point,heading,player):
    z=lerpf(-reach,reach,smoothstep(.21,.91,u))-.153*sin(PI*minf(u/.491,1.))+.062*sin(PI*smoothstep(.62,1.,u))
   var lift=power*(.35*sin(PI*pow(u,.76))+.055*sin(TAU*u))
   var ankle=Vector3(0,.1+lift-hip,z*power)
-  var length1=legs[side][2]
-  var length2=legs[side][3]
-  var dist=clampf(ankle.length(),.08,length1+length2-.002)
-  var axis=ankle.normalized()
-  var along=(length1*length1+dist*dist-length2*length2)/(2.*dist)
-  var knee=axis*along+Vector3(0,axis.z,-axis.y)*sqrt(maxf(0.,length1*length1-along*along))
-  orient("Thigh"+side,Quaternion(legs[side][0],knee.normalized()))
-  orient("Shin"+side,Quaternion(legs[side][1],(axis*dist-knee).normalized()))
-  orient("Boot"+side,Quaternion(Vector3.RIGHT,1.01*lift+.5*power*sin(PI*minf(u*1.65,1.))))
+  solve_leg(side,ankle,1.01*lift+.5*power*sin(PI*minf(u*1.65,1.)))
   var swing=sin((phase-.415)*TAU)*power
   var wrist=Vector3(sign_x*(.244+.039*cos(TAU*phase)),pelvis+.285+.17*swing,.232+.323*swing)
   wrist.y-=.151*(1.-power)
-  if infected:wrist+=Vector3(.047*sign_x,.141,-.041)
+  if infected:wrist+=Vector3(.047*sign_x,.141+.098*sign_x*sin(clock*7.),.06+.075*sign_x)
   reach_arm(side,wrist,Vector3(.394*sign_x,pelvis+.262,-.41),Quaternion.from_euler(Vector3(-.6,.1*sign_x,0)))
+
+func prepare_legs():
+ for side in [".L",".R"]:
+  var a=skeleton.get_bone_global_rest(joints["Thigh"+side]).origin
+  var b=skeleton.get_bone_global_rest(joints["Shin"+side]).origin
+  var c=skeleton.get_bone_global_rest(joints["Boot"+side]).origin
+  legs[side]=[(b-a).normalized(),(c-b).normalized(),a.distance_to(b),b.distance_to(c)]
+
+func solve_leg(side,ankle,roll):
+ var length1=legs[side][2]
+ var length2=legs[side][3]
+ var dist=clampf(ankle.length(),.08,length1+length2-.002)
+ var axis=ankle.normalized()
+ var along=(length1*length1+dist*dist-length2*length2)/(2.*dist)
+ var knee=axis*along+Vector3(0,axis.z,-axis.y)*sqrt(maxf(0.,length1*length1-along*along))
+ orient("Thigh"+side,Quaternion(legs[side][0],knee.normalized()))
+ orient("Shin"+side,Quaternion(legs[side][1],(axis*dist-knee).normalized()))
+ orient("Boot"+side,Quaternion(Vector3.RIGHT,roll))
