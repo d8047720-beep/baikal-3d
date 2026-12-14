@@ -58,5 +58,5 @@ void fragment(){
  sky*=.84+.13*ice+.12*drop;
  vec2 d=(uv-vec2(.899,.85))*vec2(1.9,1.);
  sky+=vec3(1.,.352,.07)*pulse*exp(-length(d)*9.);
- ALBEDO=sky;
+ ALBEDO=vec3(.11,.29,.45)*dot(sky,vec3(.28,.55,.17))*pulse;
 }

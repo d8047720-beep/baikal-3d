@@ -950,7 +950,7 @@ func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
  if e is InputEventKey and e.pressed and not e.echo:
   match e.physical_keycode:
-   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nAlt   цель    •    J   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
+   KEY_ESCAPE:pause_page("DEATH TRAIN    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nAlt   цель    •    J   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
    KEY_TAB:main_menu()
    KEY_E:interact()
    KEY_SPACE:seat()

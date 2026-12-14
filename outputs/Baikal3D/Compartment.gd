@@ -1,21 +1,22 @@
 extends "res://Counter.gd"
 # A separate compartment for the title camera. No player inventory or save state.
 var glass=ShaderMaterial.new()
-var lamp
-var cup
-var portable
+var intruder
 var offset=Vector2.ZERO
-var card
-var warm
+var red
+var rim
+var ice
 var grain
 var palette={}
+var last_beat=-1
+var noise=AudioStreamPlayer.new()
 
 func make_scene(train):
  game=train
  position=Vector3(0,70.,0)
  camera=Camera3D.new()
  add_child(camera)
- camera.fov=47.
+ camera.fov=36.
  camera.near=.02
  camera.far=9.
  var env=Environment.new()
@@ -23,7 +24,7 @@ func make_scene(train):
  env.background_color=Color("080e13")
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("9fbacf")
- env.ambient_light_energy=.39
+ env.ambient_light_energy=.08
  env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
  camera.environment=env
  grain=Shader.new()
@@ -44,12 +45,22 @@ func make_scene(train):
  METALLIC=.41*(1.-wood);
  }"""
  wall()
- desk()
- lantern()
- for spot in [[.647,.532,.39,.39],[.01,.12,1.26,.53],[1.107,.124,.63,.54],[1.18,.61,.8,.58],[.135,.65,.95,.66],[.475,.565,.165,.099]]:
-  shadow(spot)
- light(Vector3(.5,1.66,.08),"a6d9ff",1.24,2.3)
- light(Vector3(.05,1.34,.9),"698795",.37,2.1)
+ car=self
+ intruder=preload("res://Sanka.gd").new()
+ intruder.setup(self,"Burned")
+ intruder.dress(-1)
+ intruder.scale=Vector3.ONE*1.14
+ intruder.gaiter.hide()
+ for obj in intruder.find_children("*","MeshInstance3D",true,false):
+  if not obj.mesh:continue
+  for i in obj.mesh.get_surface_count():
+   var mat=obj.get_surface_override_material(i)
+   if mat is ShaderMaterial and mat.get_shader_parameter("wool")==true:
+    mat.set_shader_parameter("dye",Vector3(.018,.014,.012))
+ red=light(Vector3(.72,1.68,-.52),"ff280d",1.3,1.24)
+ rim=light(Vector3(.052,1.68,-.703),"8acbff",2.,1.02)
+ light(Vector3(-.33,1.31,.11),"88b9c9",.31,1.3)
+ add_child(noise)
  animate(0.,0.,Vector2.ZERO)
 
 func plate(p,d,col,wood=false,parent=null,rot=Vector3.ZERO):
@@ -73,7 +84,8 @@ func wall():
  add_child(window)
  window.mesh=QuadMesh.new()
  window.mesh.size=Vector2(1.93,1.183)
- window.position=Vector3(.556,1.603,-.35)
+ window.position=Vector3(.556,1.603,-1.34)
+ window.mesh.size=Vector2(4.,2.44)
  glass.shader=Shader.new()
  glass.shader.code=FileAccess.get_file_as_string("res://pass.gdshader")
  glass.set_shader_parameter("pat",game.metal.get_shader_parameter("pat"))
@@ -101,138 +113,59 @@ func wall():
  for i in 3:
   piece(Vector3(1.437+.051*i,1.445,-.069),Vector3(.043,1.93,.043),BRASS if i==0 else BLACK,1)
 
-func desk():
- for i in 9:
-  var z=-.098+.143*i
-  plate(Vector3(.14,.751,z),Vector3(3.43,.067,.141),["704428","704831","68412b"][i%3],true)
-  for x in [-.71,1.27]:
-   piece(Vector3(x,.785,z),Vector3(.013,.003,.013),BLACK,1)
- portable=preload("res://Counter.gd").new()
- add_child(portable)
- portable.game=game
- portable.camera=Camera3D.new()
- portable.add_child(portable.camera)
- portable.radio()
- for child in portable.get_children():
-  if child is StaticBody3D or child is Label3D and child.position.y>.36:child.hide()
-  if child is StaticBody3D:child.collision_layer=0
- portable.position=Vector3(-.046,.996,.092)
- portable.rotation.y=.264
- portable.scale=Vector3.ONE*.642
- portable.radio_pose(648.,.46,1)
- cup=Node3D.new()
- add_child(cup)
- cup.position=Vector3(.647,.926,.532)
- cup.scale=Vector3.ONE*1.8
- cup.rotation.y=-.31
- game.sleeper.make_mug(cup)
- cup.get_node("Steam").scale=Vector3.ONE*1.59
- for i in 3:
-  var book=Node3D.new()
-  add_child(book)
-  book.position=Vector3(1.19,.816+.058*i,.626)
-  book.rotation.y=-.205+.171*i
-  var cover=["623024","443323","2c3b37"][i]
-  plate(Vector3.ZERO,Vector3(.427,.047,.31),"b79a6f",false,book)
-  for s in [-1,1]:plate(Y*.026*s,Vector3(.445,.008,.328),cover,false,book)
-  plate(X*-.217,Vector3(.019,.059,.325),cover,false,book)
-  for j in 4:plate(Vector3(-.14+j*.019,0,.156),Vector3(.008,.047,.004),"8c6034",false,book)
- card=Node3D.new()
- add_child(card)
- card.position=Vector3(.134,.795,.645)
- card.rotation.y=-.258
- plate(Vector3.ZERO,Vector3(.573,.016,.393),"423327",false,card)
- piece(Y*.01,Vector3(.534,.005,.354),"cfb383",0,Vector3.ZERO,card)
- for s in [-1,1]:
-  var line=piece(Vector3(s*.129,.015,0),Vector3(.012,.002,.435),"916648",0,Y*(s*1.04),card)
-  line.scale.z=.312
- var note=label("Диме",Vector3.ZERO,.05,"432e20")
- note.reparent(card,false)
- note.rotation=Vector3(-PI*.5,0,.084)
- note.position=Vector3(0,.019,.016)
- var font=SystemFont.new()
- font.font_names=PackedStringArray(["Segoe Script","Georgia"])
- note.font=font
- for j in 2:
-  var pencil=piece(Vector3(-.25+j*.021,.021,-.021),Vector3(.014,.431,.014),"803122" if j==0 else "b7863c",1,X*1.57+Y*.186,card)
-  pencil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
- for j in 2:
-  var sugar=piece(Vector3(.45+.047*j,.808,.57-.021*j),Vector3.ONE*.042,"d8cba8",0,Y*(.48+j*.55))
-  sugar.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-func lantern():
- lamp=Node3D.new()
- add_child(lamp)
- lamp.position=Vector3(1.107,.787,.124)
- for row in [[.05,.324,.09,BLACK],[.112,.294,.079,"613825"],[.159,.322,.027,BRASS],[.182,.263,.029,BLACK],[.483,.267,.042,BLACK],[.515,.35,.027,"5d3925"],[.547,.252,.049,BLACK],[.594,.186,.078,"4d3830"],[.643,.209,.022,BLACK]]:
-  piece(Y*row[0],Vector3(row[1],row[2],row[1]),row[3],1,Vector3.ZERO,lamp).mesh=cylinder
- for i in 14:
-  var angle=i*TAU/14.
-  piece(Vector3(.095*sin(angle),.591,.095*cos(angle)),Vector3(.027,.042,.013),BLACK,0,Y*angle,lamp)
- for s in [-1,1]:
-  piece(Vector3(.155*s,.323,0),Vector3(.034,.401,.034),"533e2d",1,Vector3.ZERO,lamp)
-  piece(Vector3(.136*s,.559,0),Vector3(.019,.346,.019),EDGE,1,Z*(.27*s),lamp)
-  piece(Vector3(.104*s,.754,0),Vector3(.013,.177,.013),EDGE,1,Z*(.79*s),lamp)
-  piece(Vector3(.191*s,.36,0),Vector3(.018,.056,.046),BRASS,2,Vector3.ZERO,lamp)
- piece(Y*.814,Vector3(.109,.013,.013),EDGE,0,Vector3.ZERO,lamp)
- var bulb=piece(Y*.333,Vector3(.206,.337,.206),"+ffad50",2,Vector3.ZERO,lamp)
- bulb.material_override.emission_energy_multiplier=4.2
- for j in 8:
-  var a=TAU*j/8
-  piece(Vector3(.108*sin(a),.341,.108*cos(a)),Vector3(.008,.321,.008),BLACK,1,Vector3.ZERO,lamp)
- for h in [.227,.373,.459]:
-  var ring=MeshInstance3D.new()
-  lamp.add_child(ring)
-  ring.mesh=TorusMesh.new()
-  ring.mesh.inner_radius=.108
-  ring.mesh.outer_radius=.115
-  ring.material_override=mat("674326")
-  ring.position.y=h
- warm=light(lamp.position+Vector3(-.057,.332,.014),"ff943e",3.,1.62)
- var halo=MeshInstance3D.new()
- halo.mesh=QuadMesh.new()
- halo.mesh.size=Vector2(1.27,1.27)
- halo.position=lamp.position+Vector3(0,.338,.186)
- var shader=Shader.new()
- shader.code="""shader_type spatial;
- render_mode unshaded,blend_add,cull_disabled,depth_draw_never;
- void fragment(){
- vec2 p=UV-.5;
- float r=length(p);
- ALBEDO=vec3(1.,.338,.065);
- ALPHA=.62*exp(-r*12.)*(1.-smoothstep(.36,.5,r));
- }"""
- halo.material_override=ShaderMaterial.new()
- halo.material_override.shader=shader
- add_child(halo)
-
-func shadow(spot):
- var o=MeshInstance3D.new()
- o.mesh=QuadMesh.new()
- o.mesh.size=Vector2(spot[2],spot[3])
- o.rotation.x=-PI*.5
- o.position=Vector3(spot[0],.7857,spot[1])
- var m=ShaderMaterial.new()
- m.shader=Shader.new()
- m.shader.code="""shader_type spatial;
- render_mode unshaded,cull_disabled,depth_draw_never;
- void fragment(){
- ALBEDO=vec3(.023,.011,.004);
- ALPHA=.79*(1.-smoothstep(.15,.5,length(UV-.5)));
- }"""
- o.material_override=m
- add_child(o)
+ ice=MeshInstance3D.new()
+ add_child(ice)
+ ice.mesh=QuadMesh.new()
+ ice.mesh.size=Vector2(1.93,1.183)
+ ice.position=Vector3(.556,1.603,-.285)
+ var film=ShaderMaterial.new()
+ film.shader=Shader.new()
+ film.shader.code=FileAccess.get_file_as_string("res://frostglass.gdshader")
+ film.set_shader_parameter("pat",game.metal.get_shader_parameter("pat"))
+ ice.material_override=film
+ for y in [1.257,1.744]:
+  plate(Vector3(.32,y,-.19),Vector3(1.55,.087,.048),"262f33")
+  plate(Vector3(.32,y+.026,-.157),Vector3(1.55,.009,.014),"583928")
+  for i in 11:disk(Vector3(-.2+i*.079,y,-.157),.017,.021,EDGE)
+ for x in [-.015,.026,.555]:
+  plate(Vector3(x,1.51,-.194),Vector3(.024,1.23,.04),"28292b")
+  for y in [1.207,1.815]:
+   plate(Vector3(x,y,-.172),Vector3(.04,.081,.017),"5b4130")
+   disk(Vector3(x,y,-.154),.018,.021,EDGE)
 
 func animate(t,dt,cursor):
- offset=offset.lerp(cursor,1.-exp(-dt*3.))
- var sway=sin(t*1.61)+.31*cos(t*4.38)
- var motion=1. if game.ride.enabled else 0.
- sway*=motion
- camera.position=Vector3(.028*offset.x+.009*sway,1.437-.021*offset.y+.006*motion*sin(2.31*t),2.057+.04*motion*cos(t*.27))
- camera.rotation=Vector3(-.175-.008*offset.y,-.014*offset.x,.004*sway)
- var shimmer=1.+.037*sin(14.*t)+.015*cos(31.*t)+.074*sin(4.4*t)
+ var ride=1. if game.ride.enabled else 0.
+ offset=offset.lerp(cursor*ride,1.-exp(-dt*2.7))
+ var sway=ride*(sin(t*1.6)+.28*sin(t*4.2))
+ camera.position=Vector3(-.166+.024*offset.x+.006*sway,1.502-.017*offset.y,.49+.018*ride*sin(.48*t))
+ camera.rotation=Vector3(.003-.01*offset.y,-.295-.017*offset.x,-.036+.005*sway)
+ var phase=fposmod(t,16.)
+ var strike=smoothstep(5.98,6.17,phase)*(1.-smoothstep(6.6,8.2,phase))
+ var gone=phase>=10.3 and phase<13.45
+ intruder.visible=not gone
+ var bump=maxf(0.,phase-6.12)
+ camera.rotation.z+=ride*.028*sin(bump*42.)*exp(-bump*9.)
+ var beat=1 if phase<6.12 else 2 if phase<10.36 else 3
+ if beat!=last_beat:
+  last_beat=beat
+  if beat>1 and game.vol>-50 and DisplayServer.get_name()!="headless":
+   noise.stream=game.voice.clip("slam" if beat==2 else "roof")
+   noise.pitch_scale=.69 if beat==2 else .81
+   noise.volume_db=game.vol-4.
+   noise.play()
+ if game.vol<-50:noise.stop()
+ var flash=.63+.16*sin(2.31*t)+.06*sin(12.6*t)+.48*strike
+ var dark=smoothstep(9.84,10.26,phase)*(1.-smoothstep(10.85,11.65,phase))
+ dark+=smoothstep(13.13,13.4,phase)*(1.-smoothstep(13.56,14.1,phase))
+ get_parent().menu.vignette.set_shader_parameter("blackout",dark)
+ red.light_energy=flash*1.83*(1.-dark)
+ rim.light_energy=(1.11+.18*cos(t*.76))*(1.-dark)
  glass.set_shader_parameter("run",t)
- glass.set_shader_parameter("pulse",shimmer)
- warm.light_energy=2.27*shimmer
- cup.get_node("Spoon").rotation.z=.029*sin(t*6.)+.014*sin(t*17.)
- portable.needle.position.x=.21+.004*sin(t*12.)
+ glass.set_shader_parameter("pulse",1.-dark)
+ ice.material_override.set_shader_parameter("run",t)
+ ice.material_override.set_shader_parameter("heat",flash*(1.-dark))
+ intruder.position=Vector3(.456+.018*sin(.83*t),1.507+.013*cos(t*1.7),-.685+.055*strike+.014*cos(1.37*t))
+ intruder.face(dt,Vector3(-.165+.08*sin(1.15*t),-.66+.13*cos(t*.79),-.16+.12*sin(.64*t)),.56+.34*strike+.11*sin(t*3.))
+ for side in [-1,1]:
+  var hand=Vector3((.14 if side==1 else -.299),-.10+.034*side+.022*sin(2.*t+side),(-.365-intruder.position.z)/1.14)
+  intruder.reach_arm(".L" if side==1 else ".R",hand,Vector3(side*.41,-.24,.02),Quaternion.from_euler(Vector3(-.4,.15*side,.17*side)))

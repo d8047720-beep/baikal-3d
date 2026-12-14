@@ -561,7 +561,7 @@ func command(e):
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
  if key in [KEY_ESCAPE,KEY_F1]:
-  game.pause_page("БАЙКАЛ    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nB или F2   наружная авария / возврат     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   схема\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
+  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nB или F2   наружная авария / возврат     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   схема\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
   return true
  if key==KEY_X:cut()
  elif key in [KEY_1,KEY_2,KEY_3]:

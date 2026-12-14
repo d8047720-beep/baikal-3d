@@ -229,6 +229,7 @@ func select(i):
 
 func leave_front():
  menu.hide()
+ compartment.noise.stop()
  compartment.hide()
  yard.sun.show()
  eye.make_current()

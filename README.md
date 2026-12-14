@@ -1,4 +1,8 @@
-# АС-001 «Байкал»
+# DEATH TRAIN
+
+[Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео меню](outputs/DeathTrain.mp4)
+
+![Death Train](outputs/DeathTrain.png)
 
 ## Рейс на выживание
 

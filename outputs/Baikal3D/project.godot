@@ -1,6 +1,8 @@
 config_version=5
 [application]
-config/name="Байкал • Вагон 15"
+config/name="Death Train"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Байкал • Вагон 15"
 run/main_scene="res://train.tscn"
 [display]
 window/size/viewport_width=1440
