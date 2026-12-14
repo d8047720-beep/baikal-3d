@@ -1,0 +1,4 @@
+# Archived browser prototypes contain embedded assets.
+outputs/Baikal-v15.html -linguist-detectable
+outputs/concepts/Baikal-route.html -linguist-detectable
+outputs/concepts/Baikal-walk.html -linguist-detectable
