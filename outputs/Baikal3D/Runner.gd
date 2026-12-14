@@ -44,9 +44,9 @@ var previous_speed=0.
 var dodge=0.
 var pack:Node3D
 
-func move_runner(dt,point,heading,player):
+func move_runner(dt,point,heading,player,platform=true):
  var p=point
- if not infected:
+ if platform and not infected:
   var offset=0.
   var gap=Vector2(p.x-player.x,p.z-player.z).length()
   if gap<1.38 and p.z>-14.:
@@ -74,7 +74,7 @@ func move_runner(dt,point,heading,player):
  var pelvis=.54 if not infected else -.745
  var hip=.952+bounce
  var step=(1.-smoothstep(2.65,3.36,p.x))*(1.-smoothstep(-16.71,-15.53,p.z)) if not infected else 0.
- position.y=.95+scale.y*(hip-pelvis)+step*.257
+ position.y=scale.y*(hip-pelvis)+(.95+step*.257 if platform else 0.)
  var lean=clampf(turn,-.25,.25)
  var forward=(.26 if infected else -.149)+.137*power
  pose("Spine",Vector3(forward,-.162*wave*power,-lean+.044*wave*power))

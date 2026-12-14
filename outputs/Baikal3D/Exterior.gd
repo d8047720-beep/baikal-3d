@@ -29,6 +29,7 @@ var saved_info=""
 var saved_time=0.
 var saved_top=""
 var bob=0.
+var wagon_index=-1
 var car_z=0.
 var yard_test=false
 
@@ -44,6 +45,9 @@ func finish(limit=0.):
    mm.set_instance_transform(i,items[i][0])
    mm.set_instance_color(i,items[i][1])
   var obj=MultiMeshInstance3D.new()
+  if wagon_index>=0:
+   obj.set_meta("wagon",wagon_index)
+   obj.scale.x=1.18
   obj.multimesh=mm
   obj.material_override=surfaces[floori(key/10.)]
   if key>=10:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -126,12 +130,14 @@ func make(game):
  world()
  track()
  for n in 31:
+  wagon_index=n
   car_z=-18.*n
   wagon(n)
   if n==30:rear()
   finish(152.)
   fittings(n)
   finish(67.)
+ wagon_index=-1
  car_z=0.
  nose()
  cab_details()
@@ -552,7 +558,7 @@ func walk(dt):
  g.tip.text=""
  g.info.text=""
  g.guidance(dt,"Байкал    /    Стоянка","B    Вернуться в поезд")
- if next.z>-.7 or absf(next.x)<3.68:g.tip.text="[E]    Вернуться в поезд"
+ if not g.watch.active and (next.z>-.7 or absf(next.x)<3.68):g.tip.text="[E]    Вернуться в поезд"
  if yard_test:
   g.hud.hide()
   frame+=1

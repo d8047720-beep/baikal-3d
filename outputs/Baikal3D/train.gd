@@ -10,6 +10,7 @@ var lining
 var sleeper
 var player=CharacterBody3D.new()
 var cam=Camera3D.new()
+var watch=preload("res://Watch.gd").new()
 var intro
 var voice=preload("res://Voice.gd").new()
 var ride=preload("res://Ride.gd").new()
@@ -610,12 +611,15 @@ func update_room(n):
 
 func stream_rooms():
  for i in loaded.keys():
-  if abs(i-car)>1:
+  if abs(i-car)>1 or i>watch.tail:
    loaded[i].queue_free()
    loaded.erase(i)
    doors.erase(i)
- for i in range(maxi(0,car-1),mini(31,car+2)):
-  if not loaded.has(i):room(i)
+ for i in range(maxi(0,car-1),mini(watch.tail+1,car+2)):
+  if not loaded.has(i):
+   room(i)
+   loaded[i].scale.x=1.18
+   watch.populate(i)
 
 func label_at(x,y,w,h,fs):
  var l=Label.new()
@@ -729,6 +733,7 @@ func _ready():
  add_child(voice)
  voice.volume_db=-2
  sound_start()
+ add_child(watch)
  add_child(chapter)
  weather.start(self)
  roster.start(self)
@@ -869,6 +874,7 @@ func _input(e):
  if intro:
   intro.input_event(e)
   return
+ if watch.command(e):return
  if weather.shortcut(e):return
  if chapter.command(e):return
  if not running:
@@ -1068,6 +1074,7 @@ func _physics_process(dt):
  var motion=roster.steer(player.position,player.basis*v*speed,dt)
  player.velocity=Vector3(motion.x,-1.5,motion.z)
  player.move_and_slide()
+ if watch.active:player.position.z=maxf(player.position.z,watch.center(watch.tail)-8.35)
  var next=clampi(roundi(15-player.position.z/18.),0,30)
  if car!=next:
   if cup:put_back()
@@ -1124,7 +1131,7 @@ func _physics_process(dt):
  if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
- guidance(dt,"№%02d    %s"%[car,TYPES[car]],chapter.objective()[1] if chapter.enabled and tunnel<=0 else "")
+ guidance(dt,"№%02d    %s"%[car,TYPES[car]],chapter.objective()[1] if chapter.enabled and not watch.active and tunnel<=0 else "")
  timer-=dt
  if timer<=0:info.text=""
  if check:test_step()
@@ -1217,6 +1224,10 @@ func _process(_delta):
  if intro:
   intro.advance(_delta)
   return
+ if chapter.completed() and chapter.mode=="" and not watch.active and running:
+  chapter.writing=false
+  watch.start(self)
+ watch.tick(_delta)
  chapter.advance(_delta)
  if chapter.mode!="":return
  if yard and yard.active:

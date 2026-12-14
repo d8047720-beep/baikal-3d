@@ -271,6 +271,9 @@ func choose(i):
    game.ride.enabled=not game.ride.enabled
    game.save_options()
    menu.queue_redraw()
+  12:
+   finish(false)
+   game.watch.start(game)
   6:game.shutdown()
   5:
    finish(false)

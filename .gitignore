@@ -82,6 +82,7 @@
 !/checks/
 /checks/*
 !/checks/world.gd
+!/checks/watch.gd
 !/outputs/Inspection23.jpg
 !/outputs/Title24-*.png
 !/outputs/Title24.mp4

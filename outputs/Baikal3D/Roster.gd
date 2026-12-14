@@ -21,6 +21,7 @@ func start(train):
   workers.append(actor)
 func step(dt):
  for actor in workers:
+  if actor.low>actor.high:continue
   actor.tick(dt)
   if not actor.visible:continue
   var door=roundi(14.5-actor.position.z/18.)
@@ -47,6 +48,7 @@ func restore(data):
 
 func crossing(z):
  for actor in workers:
+  if actor.low>actor.high:continue
   if absf(actor.position.z-z)<.55:return true
  return false
 
@@ -54,6 +56,7 @@ func crossing(z):
 func steer(pos,motion,dt):
  if motion.length_squared()<.001:return motion
  for actor in workers:
+  if actor.low>actor.high:continue
   var gap=actor.position.z-pos.z
   if absf(gap)>1.34:continue
   var side=-actor.turn_side
