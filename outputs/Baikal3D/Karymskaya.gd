@@ -9,10 +9,10 @@ const CONTACT=3.12
 const DEADLINE=6.9
 var story
 var world=Node3D.new()
-var monitor=preload("res://Dispatch.gd").new()
+var monitor
 var painted=Shader.new()
 var surface_bank={}
-var impact_sound=AudioStreamPlayer.new()
+var impact_sound
 var panels=[]
 var signals=[]
 var lights=[]
@@ -30,11 +30,23 @@ var progress=0.
 var shook=0.
 var pulling=false
 var hit=false
-var crash=AudioStreamPlayer.new()
-var wind=AudioStreamPlayer.new()
+var crash
+var wind
 var next_gap=0.
 
+func build_backdrop(train):
+ game=train
+ car=self
+ add_child(world)
+ weathering()
+ fort(true)
+ set_doors(1.)
+
 func build(chapter):
+ monitor=preload("res://Dispatch.gd").new()
+ impact_sound=AudioStreamPlayer.new()
+ crash=AudioStreamPlayer.new()
+ wind=AudioStreamPlayer.new()
  story=chapter
  game=chapter.g
  car=self
@@ -142,45 +154,47 @@ func flood(p,color,energy,r):
  lamp.reparent(world,false)
  return lamp
 
-func fort():
- # Frosted track, sleepers and two narrow maintenance platforms.
- block(Vector3(0,.64,-21),Vector3(105,.34,84),"8998a7")
- block(Vector3(0,.817,-21),Vector3(3.21,.044,82),"303439")
- for i in 46:
-  block(Vector3(0,.865,10.-i*1.14),Vector3(2.62,.083,.237),"54483f")
+func fort(walkable=false):
+ if not walkable:
+  # Frosted track, sleepers and two narrow maintenance platforms.
+  block(Vector3(0,.64,-21),Vector3(105,.34,84),"8998a7")
+  block(Vector3(0,.817,-21),Vector3(3.21,.044,82),"303439")
+  for i in 46:
+   block(Vector3(0,.865,10.-i*1.14),Vector3(2.62,.083,.237),"54483f")
+  for side in [-1,1]:
+   block(Vector3(.81*side,.942,-21),Vector3(.095,.12,82),"787674")
+   block(Vector3(.81*side,1.012,-21),Vector3(.137,.031,82),"bcbdb6")
+   block(Vector3(side*4.48,1.,-5.),Vector3(4.34,.64,26.),"44484a")
+   block(Vector3(side*4.48,1.339,-5.),Vector3(4.38,.11,26.),"abb6ba")
+   block(Vector3(side*2.52,1.398,-5.),Vector3(.119,.014,26.),"dcb563")
+   for k in 6:
+    var z=5.-k*4.
+    block(Vector3(side*4.13,3.54,z),Vector3(.15,4.52,.146),"303937")
+    block(Vector3(side*4.13,5.51,z),Vector3(3.41,.123,.155),EDGE)
+    for j in [-1,1]:block(Vector3(side*4.13+.55*j,4.95,z),Vector3(.093,1.52,.095),EDGE,-.779*j)
+    block(Vector3(side*3.1,5.27,z),Vector3(.63,.08,.173),"+ffc47c" if k%3 else BLACK)
+    if k%3==1:flood(Vector3(side*3.1,4.92,z),"ffba73",2.4,6.6)
+   block(Vector3(side*4.31,5.707,-5.),Vector3(3.91,.198,26.),"526060")
+   block(Vector3(side*4.31,5.87,-5.),Vector3(3.94,.137,26.),"bac1c2")
+   # Abandoned trunks and a luggage trolley next to the evacuation line.
+   for j in 6:
+    var p=Vector3(side*(2.98+.46*absf(sin(j))),1.639,-5.-j*1.83-side*1.13)
+    var baggage=Node3D.new()
+    world.add_child(baggage)
+    baggage.position=p
+    baggage.rotation.y=1.44*sin(j*17.)+.34
+    block(Vector3.ZERO,Vector3(.79,.48,.399),"533929" if j%2 else "283b36",0.,baggage)
+    for k in [-1,1]:
+     block(Vector3(.24*k,0,0),Vector3(.049,.491,.41),"957148",0.,baggage)
+     block(Vector3(.09*k,.284,0),Vector3(.027,.074,.022),BLACK,0.,baggage)
+    block(Y*.317,Vector3(.21,.024,.038),BLACK,0.,baggage)
+   for j in 10:
+    var drift=game.mesh(world,Vector3((1.85+.22*sin(j))*side,.79,2.4-2.41*j),Vector3(.77+.24*sin(j),.25+.22*cos(j),2.46),mat("9fafbd"),2)
+    drift.rotation.y=.061*side
+   for j in 4:
+    var line_x=side*(2.44+.07*j)
+    block(Vector3(line_x,5.51-j*.11,-6.45),Vector3(.018,.021,19.),BLACK)
  for side in [-1,1]:
-  block(Vector3(.81*side,.942,-21),Vector3(.095,.12,82),"787674")
-  block(Vector3(.81*side,1.012,-21),Vector3(.137,.031,82),"bcbdb6")
-  block(Vector3(side*4.48,1.,-5.),Vector3(4.34,.64,26.),"44484a")
-  block(Vector3(side*4.48,1.339,-5.),Vector3(4.38,.11,26.),"abb6ba")
-  block(Vector3(side*2.52,1.398,-5.),Vector3(.119,.014,26.),"dcb563")
-  for k in 6:
-   var z=5.-k*4.
-   block(Vector3(side*4.13,3.54,z),Vector3(.15,4.52,.146),"303937")
-   block(Vector3(side*4.13,5.51,z),Vector3(3.41,.123,.155),EDGE)
-   for j in [-1,1]:block(Vector3(side*4.13+.55*j,4.95,z),Vector3(.093,1.52,.095),EDGE,-.779*j)
-   block(Vector3(side*3.1,5.27,z),Vector3(.63,.08,.173),"+ffc47c" if k%3 else BLACK)
-   if k%3==1:flood(Vector3(side*3.1,4.92,z),"ffba73",2.4,6.6)
-  block(Vector3(side*4.31,5.707,-5.),Vector3(3.91,.198,26.),"526060")
-  block(Vector3(side*4.31,5.87,-5.),Vector3(3.94,.137,26.),"bac1c2")
-  # Abandoned trunks and a luggage trolley next to the evacuation line.
-  for j in 6:
-   var p=Vector3(side*(2.98+.46*absf(sin(j))),1.639,-5.-j*1.83-side*1.13)
-   var baggage=Node3D.new()
-   world.add_child(baggage)
-   baggage.position=p
-   baggage.rotation.y=1.44*sin(j*17.)+.34
-   block(Vector3.ZERO,Vector3(.79,.48,.399),"533929" if j%2 else "283b36",0.,baggage)
-   for k in [-1,1]:
-    block(Vector3(.24*k,0,0),Vector3(.049,.491,.41),"957148",0.,baggage)
-    block(Vector3(.09*k,.284,0),Vector3(.027,.074,.022),BLACK,0.,baggage)
-   block(Y*.317,Vector3(.21,.024,.038),BLACK,0.,baggage)
-  for j in 10:
-   var drift=game.mesh(world,Vector3((1.85+.22*sin(j))*side,.79,2.4-2.41*j),Vector3(.77+.24*sin(j),.25+.22*cos(j),2.46),mat("9fafbd"),2)
-   drift.rotation.y=.061*side
-  for j in 4:
-   var line_x=side*(2.44+.07*j)
-   block(Vector3(line_x,5.51-j*.11,-6.45),Vector3(.018,.021,19.),BLACK)
   # Armour-plated outer ramparts and cross-braced watch towers.
   block(Vector3(side*22.87,4.87,-18.54),Vector3(39.2,8.48,1.13),"404e55")
   for i in 11:
@@ -227,6 +241,7 @@ func fort():
   block(Vector3(k*2.56,7.21,-16.99),Vector3(.81,.133,.3),"+ffce8f")
  flood(Vector3(0,6.16,-15.71),"ffcd8e",2.51,7.2)
  flood(Vector3(.13,2.95,-7.42),"a6d2fb",2.74,9.)
+ if walkable:return
  var dust=CPUParticles3D.new()
  add_child(dust)
  dust.position=Vector3(0.,3.71,-10.)

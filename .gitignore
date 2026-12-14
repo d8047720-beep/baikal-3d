@@ -74,3 +74,5 @@
 /outputs/voiceover/*
 !/outputs/voiceover/lines.txt
 !/outputs/voiceover/render.py
+
+!/outputs/Karymskaya21-*.png

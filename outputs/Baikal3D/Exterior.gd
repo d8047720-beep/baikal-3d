@@ -16,6 +16,7 @@ var sun=DirectionalLight3D.new()
 var flakes=CPUParticles3D.new()
 var batch={}
 var kit=[]
+var platform_obstacles=[]
 var surfaces=[]
 var pat
 var rng=RandomNumberGenerator.new()
@@ -47,6 +48,7 @@ func finish(limit=0.):
   obj.material_override=surfaces[floori(key/10.)]
   if key>=10:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   obj.visibility_range_end=limit
+  if limit in [156.,161.] or (limit==142. and key==32):platform_obstacles.append(obj)
   add_child(obj)
  batch.clear()
 
@@ -453,6 +455,7 @@ func landscape():
   obj.multimesh=forest
   obj.material_override=leaves
   obj.visibility_range_end=156.
+  platform_obstacles.append(obj)
   add_child(obj)
   finish(161.)
  ridges()

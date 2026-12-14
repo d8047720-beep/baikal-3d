@@ -3,6 +3,7 @@ extends "res://Sanka.gd"
 var identity=0
 var skin=[]
 var passenger=false
+var waiting=false
 
 func sit_down(seat):
  passenger=true
@@ -54,9 +55,14 @@ func react(dt,cold,positive,speaking):
  var fever=smoothstep(.43,.88,cold) if positive else 0.
  var tremor=sin(clock*26.)*cold*(.005+fever*.024)
  var speech=g.voice.mouth() if speaking else 0.
- var turn=.13*sin(clock*.97+identity)
+ var turn=.13*sin(clock*.97+identity)+attention
  face(dt,Vector3(-.085+speech*.08+.21*fever+tremor,turn-.26*fever,.087*sin(clock*.6)),speech,.28*cold)
  pose("Spine",Vector3(.044*fever,.028*sin(clock),tremor))
+ if waiting:
+  # On a bench hands rest on the knees, away from the inspection counter.
+  reach_arm(".R",Vector3(-.116,.672+.089*speech,.381),Vector3(-.334,.768,.102),Quaternion.from_euler(Vector3(.17,.61,-.19)))
+  reach_arm(".L",Vector3(.108,.68,.402),Vector3(.374,.752,.032),Quaternion.from_euler(Vector3(.23,-.592,.23)))
+  return
  reach_arm(".R",Vector3(-.198,.969+.062*speech+tremor,.524),Vector3(-.35,.86,.132),Quaternion.from_euler(Vector3(.014,.25,-.16)))
  reach_arm(".L",Vector3(.174,.94+.051*cold,.462),Vector3(.39,.89,.16),Quaternion.from_euler(Vector3(.12,-.17,.32)))
  for mat in skin:mat.set_shader_parameter("reaction",fever)

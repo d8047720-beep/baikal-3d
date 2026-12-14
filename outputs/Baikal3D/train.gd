@@ -304,16 +304,37 @@ func room(n):
   var z=-7.5+i*3
   for side in [-1,1]:
    if i==1 and (n==30 or n==14 and side==1):continue
+   if n==30 and i==5 and side==1:continue
    if n==15 and i==3 and side==-1:table(z,side,true)
    elif n in [3,8,9,10,15,16,17,21,22,26,27,28]:bunk(z,side,n,i)
    elif n in [6,7,11,12,19,20,23,24]:crates(z,side,i,n)
    elif n in [4,5,18,25] and (i%2==0 or side==1):machine(z,side,n,i)
    else:table(z,side,false)
  if n in [14,30]:preload("res://Counter.gd").new().make(self,n)
+ if n==30:platform_door()
  if n in [0,1,14]:passage.furnish(self,n)
  flush()
  lining.fit(n)
  update_room(n)
+
+func platform_door():
+ var p=Vector3(1.295,1.135,7.53)
+ solid(p,Vector3(.28,2.27,1.33),"platform")
+ box(p,Vector3(.21,2.27,1.32),DARK)
+ for k in [-1,1]:
+  var q=p+Vector3(-.124,0,k*.303)
+  box(q,Vector3(.09,2.14,.59),"424f4e")
+  box(q+Vector3(-.052,.312,0),Vector3(.033,.538,.424),BLACK)
+  for j in 4:box(q+Vector3(-.078,.137+.117*j,0),Vector3(.026,.036,.44),STEEL)
+  for h in [-.861,-.717,-.289,.814]:
+   box(q+Vector3(-.062,h,0),Vector3(.045,.054,.597),BRASS)
+  box(q+Vector3(-.075,-.018,-k*.162),Vector3(.045,.262,.045),BRASS,1)
+  box(p+Vector3(-.173,0,k*.668),Vector3(.097,2.26,.105),"ba832e")
+  for j in 12:box(p+Vector3(-.226,j*.175-.96,k*.669),Vector3(.016,.09,.116),BLACK,0,Vector3(.36,0,0))
+ box(p+Vector3(-.16,1.076,0),Vector3(.135,.27,1.47),BLACK)
+ sign3("ВЫХОД  /  ПУТЬ 1",p+Vector3(-.243,1.075,0),.122,-PI*.5)
+ sign3("КАРЫМСКАЯ",p+Vector3(-.236,-.5,0),.103,-PI*.5)
+ lamp(p+Vector3(-.38,.882,0),"ffc37b",.73,2.04,"grid")
 
 func pad_num(n):
  return "%02d"%n
@@ -734,8 +755,10 @@ func _input(e):
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
-  toggle_yard()
-  if chapter.stopped:amb.volume_db=-80
+  if chapter.stopped and not (yard and yard.active):
+   if car==30 and absf(player.position.z+270.-7.53)<1.9:chapter.use("platform")
+   else:announce("Выход на перрон у боковой двери вагона №30 со стороны №29.")
+  else:toggle_yard()
   return
  if yard and yard.active:
   yard.input_event(e)
@@ -821,7 +844,7 @@ func interact():
  if selected.begins_with("arrival"):
   chapter.talk_on_board(int(selected.right(1)))
   return
- if selected in ["receiver","intake"]:
+ if selected in ["receiver","intake","platform"]:
   if chapter.enabled:chapter.use(selected)
   else:announce("Для этого нужен рейс из Читы.")
   return
@@ -897,6 +920,9 @@ func _physics_process(dt):
  if intro:
   return
  if not running:return
+ if chapter.mode=="walk":
+  chapter.platform.walk(dt)
+  return
  if yard and yard.active:return
  if chapter.mode!="":return
  if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
@@ -957,7 +983,7 @@ func _physics_process(dt):
  var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
- if selected in ["receiver","intake"]:prompts[selected]=chapter.hint()
+ if selected in ["receiver","intake","platform"]:prompts[selected]=chapter.hint()
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""

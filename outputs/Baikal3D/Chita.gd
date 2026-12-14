@@ -31,10 +31,11 @@ var pause=false
 var choice=0
 var menu=Control.new()
 var layer=CanvasLayer.new()
-var choices=[]
+var choices={}
+var menu_order=[]
 var checkpoint={}
 var confirm_new=false
-const OPTIONS=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Выйти","Продолжить рейс"]
+const OPTIONS=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Карымская  /  прогулка","Продолжить рейс","Выйти"]
 var status
 var goal
 var subtitle
@@ -229,10 +230,11 @@ func ui():
  title.add_theme_font_override("font",font)
  text_at(menu,"ЧИТА   —   КАРЫМСКАЯ",94,316,560,39,20,"b6c1cb")
  checkpoint=game.chapter.read()
- for i in (5 if checkpoint.is_empty() else 6):
+ menu_order=[0,1,2,3,4,6] if checkpoint.is_empty() else [5,0,1,2,3,4,6]
+ for i in menu_order:
   var btn=Button.new()
-  btn.position=Vector2(86,376+53*((i+1)%6 if not checkpoint.is_empty() else i))
-  btn.size=Vector2(414,51)
+  btn.position=Vector2(86,364+50*menu_order.find(i))
+  btn.size=Vector2(443,49)
   btn.text=OPTIONS[i]
   btn.flat=true
   btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -241,7 +243,7 @@ func ui():
   btn.add_theme_font_size_override("font_size",25)
   btn.mouse_entered.connect(select.bind(i))
   btn.pressed.connect(choose.bind(i))
-  choices.append(btn)
+  choices[i]=btn
   menu.add_child(btn)
  text_at(menu,"↑ ↓   ВЫБОР         ENTER   ПОДТВЕРДИТЬ",94,735,620,36,16,"9aa6b2")
  text_at(menu,"ГЛАВА  01    /    ДВЕ ЛОЖКИ",1123,735,325,36,16,"c7ccd1")
@@ -261,13 +263,14 @@ func select(i):
  if choice!=i and confirm_new:
   confirm_new=false
   goal.text=""
- choice=wrapi(i,0,choices.size())
- for j in choices.size():
+ choice=i
+ for j in menu_order:
   choices[j].add_theme_color_override("font_color",Color(GOLD if j==choice else "d3d9df"))
   choices[j].text=("  ▸   " if j==choice else "       ")+OPTIONS[j]
 
 func choose(i):
  if mode!="menu":return
+ if i!=choice:select(i)
  match i:
   0:
    if not checkpoint.is_empty() and not confirm_new:
@@ -282,7 +285,10 @@ func choose(i):
    stop_index=0
    menu.hide()
    age=0.
-  4:game.shutdown()
+  4:
+   finish(false)
+   game.chapter.preview_stop()
+  6:game.shutdown()
   5:
    finish(false)
    game.chapter.restore(checkpoint)
@@ -426,8 +432,8 @@ func input_event(e):
   if k==KEY_ESCAPE:
    confirm_new=false
    goal.text=""
-  if k in [KEY_UP,KEY_W]:select(choice-1)
-  if k in [KEY_DOWN,KEY_S]:select(choice+1)
+  if k in [KEY_UP,KEY_W]:select(menu_order[wrapi(menu_order.find(choice)-1,0,menu_order.size())])
+  if k in [KEY_DOWN,KEY_S]:select(menu_order[wrapi(menu_order.find(choice)+1,0,menu_order.size())])
   if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:choose(choice)
  elif mode=="visit":
   if k in [KEY_ESCAPE,KEY_ENTER]:front()

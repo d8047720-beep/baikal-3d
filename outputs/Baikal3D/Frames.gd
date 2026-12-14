@@ -61,6 +61,7 @@ func marks(p,lateral):
   else:slab(p+Y*j*.063,Vector3(.154,.036,.009),OXIDE,Z*.54)
 
 func shutter(n,k,j):
+ if n==30 and k==1 and j==5:return
  var z=-7.5+j*3.
  var tea=n==15 and k==-1 and j==3
  var cabin=n==0 and j==5

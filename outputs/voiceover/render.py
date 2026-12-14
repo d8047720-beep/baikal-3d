@@ -26,7 +26,7 @@ CAST = {
     "booth": (0, 1.015, 1.), "viktor": (3, .977, 1.8),
     "mark": (4, .961, .5), "pavel": (3, 1.045, -.6),
 }
-RADIO = {"air0", "air1", "air2", "go", "platform30", "arrive0", "arrive1", "berth", "gate", "alert"}
+RADIO = {"station21", "air0", "air1", "air2", "go", "platform30", "arrive0", "arrive1", "berth", "gate", "alert"}
 EXTERIOR = {"hurry", "last", "run"}
 LIMIT = {"run": 2.98, "alert": 4.42, "last": 2.27, "go": 2.9, "roof": 3.72, "gate": 3.72}
 HASH = {

@@ -26,6 +26,10 @@ var questioned=false
 var envelope=false
 var cooled=false
 var stopped=false
+var platform
+var visited=false
+var receipt=false
+var asked_outside=0
 var escaped=false
 var escape_view
 var station
@@ -134,6 +138,10 @@ func valid(data):
   if not v in [1,2,3]:return false
  if data.verdicts.count(1)>2 or data.verdicts.count(2)>1 or (2 in data.verdicts and data.blanket!=27):return false
  if data.escaped and data.verdicts.size()!=3:return false
+ var asked=data.get("asked_outside",0)
+ if typeof(asked) not in [TYPE_FLOAT,TYPE_INT] or int(asked)!=asked or asked<0 or asked>7:return false
+ for key in ["visited","receipt"]:
+  if typeof(data.get(key,false))!=TYPE_BOOL:return false
  if data.verdicts.size()==3 and not data.escaped and (not data.stopped or data.car!=30):return false
  return data.car>=0 and data.car<=30 and data.sips>=0 and data.sips<=3 and data.talk>=0 and data.sick in [0,1,2] and data.incident in [0,1,2] and data.heard in [0,1,2,3] and data.blanket in [-1,17,27]
 
@@ -150,7 +158,7 @@ func save():
   "letter":g.got_letter,"tea":g.tea,"power":g.power,"repaired":g.repaired,"sweet":g.sweet,
   "minutes":g.passage.station_seconds,"order":order,"sick":sick,"incident":incident,
   "peaks":peaks,"heard":heard,"verdicts":verdicts,"frequency":frequency,"stopped":stopped,
-  "asked":questioned,"cold":cooled,"envelope":envelope,"escaped":escaped}
+  "asked":questioned,"cold":cooled,"envelope":envelope,"escaped":escaped,"visited":visited,"receipt":receipt,"asked_outside":asked_outside}
  var file=FileAccess.open(SLOT+".next",FileAccess.WRITE)
  saved_for=2.
  save_error=true
@@ -180,6 +188,9 @@ func restore(data):
  cooled=data.cold
  stopped=data.stopped
  escaped=data.escaped
+ visited=data.get("visited",false)
+ receipt=data.get("receipt",false)
+ asked_outside=int(data.get("asked_outside",0))
  g.got_letter=data.letter
  g.sweet=data.sweet
  g.sips=int(data.sips)
@@ -208,6 +219,72 @@ func restore(data):
  g.announce("Рейс продолжен    •    J   записи Димы",3.)
  if completed():open_report()
  elif verdicts.size()==3:begin_escape()
+
+func preview_stop():
+ # Isolated from the story slot. Starts on the inside of the actual exit.
+ begin(false)
+ incident=1
+ heard=3
+ g.talk_index=5
+ g.car=30
+ g.stream_rooms()
+ g.player.position=Vector3(.02,.04,-270.+7.53)
+ g.yaw=-PI*.5
+ g.pitch=-.078
+ arrive()
+ g.announce("Прогулка без сохранения    •    E   выйти на перрон    •    Tab   меню",6.)
+
+func arrive():
+ if stopped or escaped:return
+ stopped=true
+ g.passage.station_seconds=0.
+ g.amb.volume_db=-80
+ pending_call=0.
+ start_sound(ambience,"stop30")
+ g.announce("Карымская    /    Боковая дверь у перехода из №29. До отправления можно выйти.",6.)
+ save()
+
+func leave_train():
+ if escaped:
+  g.announce("Поезд уже отошёл от Карымской.")
+  return
+ if not incident or heard!=3:
+  g.announce("На ходу дверь заблокирована. Сначала прими обе передачи в столовой №14.")
+  return
+ arrive()
+ g.voice.stop()
+ saved_torch=g.torch.visible
+ g.torch.hide()
+ ui.hide()
+ mode="walk"
+ var first_visit=not visited
+ visited=true
+ if not g.yard:g.toggle_yard()
+ else:g.yard.show_yard(true)
+ g.amb.volume_db=-80
+ platform=preload("res://Platform.gd").new()
+ g.yard.add_child(platform)
+ platform.open(self)
+ if first_visit:g.voice.say("station21")
+ save()
+
+func board_train():
+ platform.close()
+ platform.queue_free()
+ platform=null
+ g.yard.show_yard(false)
+ g.amb.volume_db=-80
+ g.torch.visible=saved_torch
+ g.pitch=-.07
+ g.yaw=0.
+ g.player.position=Vector3(0,.04,-270.+7.31)
+ g.selected=""
+ g.tip.text=""
+ g.info.text=""
+ g.announce("Вагон №30    /    Досмотр у стойки в конце вагона.",4.)
+ mode=""
+ ui.show_mode("")
+ save()
 
 func after_breach(ok):
  if not enabled or completed():return
@@ -243,6 +320,8 @@ func objective():
   return ["03   /   ПО ПУТИ В №30","№17    Можно взять синий плед для Анны",route_to(17,1.5,-1)]
  if g.blanket==-1 and g.car<=27:
   return ["03   /   ПО ПУТИ В №30","№27    Передай плед Анне в лазарете",route_to(27,4.5)]
+ if stopped and g.car==30 and not visited and g.player.position.z> -265.:
+  return ["04   /   КАРЫМСКАЯ     •     СТОЯНКА","Выйди на перрон или иди к стойке",route_to(30,7.53,1)]
  return ["04   /   КАРЫМСКАЯ","№30    Проверь людей у стойки",route_to(30,STATION_Z,1)]
 
 func journal():
@@ -257,12 +336,14 @@ func journal():
   if heard&2:notes+="Кристина передала конверт. Спроси про сахар. Ответ — две ложки.\n"
   notes+="Плед передан. Готово место в изоляторе." if g.blanket==27 else "Плед в сумке. Отнеси Анне в №27." if g.blanket==-1 else "Синий плед в №17 нужен Анне в №27 для изолятора."
  else:notes+="Санька за чайным столом. Он видел письмо Кристины.\n"+g.passage.journal()
+ if receipt:notes+="\nКасса №2. На квитанции Кристины нарисован маяк."
  g.pause_page(notes+"\n\nEsc    закрыть")
 
 func heard_count():
  return int((heard&1)!=0)+int((heard&2)!=0)
 
 func hint():
+ if g.selected=="platform":return "Выйти на перрон Карымской" if not escaped and heard==3 else "Дверь заблокирована"
  if g.selected=="receiver":return "Настроить приёмник" if heard!=3 else "Открыть записи Димы"
  if g.selected=="intake":return "Итоги остановки" if completed() else "Открыть пост приёма"
  return ""
@@ -274,6 +355,9 @@ func start_sound(player,id):
  if DisplayServer.get_name()!="headless":player.play()
 
 func use(id):
+ if id=="platform":
+  leave_train()
+  return
  if id=="intake" and completed():
   open_report()
   return
@@ -309,11 +393,8 @@ func use(id):
   if DisplayServer.get_name()!="headless":noise.play()
   advance_radio(0.)
  else:
-  if not stopped:
-   stopped=true
-   g.passage.station_seconds=0.
-   g.amb.volume_db=-80
-   start_sound(ambience,"stop30")
+  arrive()
+  if verdicts.is_empty() and not questioned and not cooled:
    g.voice.say("platform30")
    message("Орлов    /    Карымская. Дежурный, проверь всех троих. Только после этого отправляемся.",6.)
    save()
@@ -394,6 +475,7 @@ func receive():
  save()
 
 func next_visitor():
+ if asked_outside&(1<<order[verdicts.size()]):questioned=true
  chosen=0
  cold_hold=false
  ice=1. if cooled else 0.
@@ -476,6 +558,9 @@ func depart():
  if got_mail():report_delay=maxf(4.4,g.voice.stream.get_length()+.4)
 
 func command(e):
+ if mode=="walk":
+  platform.command(e)
+  return true
  if mode=="":return false
  if mode=="gate":
   if e is InputEventKey and not e.echo:escape_view.input_key(e.physical_keycode,e.pressed)
@@ -530,6 +615,10 @@ func command(e):
 
 func advance(dt):
  if not enabled:return
+ if mode=="walk":
+  platform.advance(dt)
+  return
+ if mode=="" and g.car==30 and incident and heard==3 and not stopped and not escaped:arrive()
  if mode=="gate":
   escape_view.advance(dt)
   return
@@ -556,6 +645,7 @@ func advance(dt):
   ui.guide(a[0],a[1],a[2],"Не удалось сохранить" if save_error else "◆    Сохранено" if saved_for>0. else "")
 
 func halt():
+ if is_instance_valid(platform):platform.silence()
  for sound in [noise,click,ambience]:
   sound.stop()
   sound.stream=null
