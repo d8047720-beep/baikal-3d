@@ -96,3 +96,7 @@
 !/outputs/Menu20.html
 !/outputs/BlackVein.md
 !/outputs/BlackVein.mp4
+!/outputs/voiceover/shots.txt
+!/outputs/voiceover/broadcast.txt
+!/outputs/voiceover/bulletin.py
+!/checks/bulletin.gd

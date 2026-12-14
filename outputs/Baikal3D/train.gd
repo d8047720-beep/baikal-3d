@@ -801,15 +801,41 @@ func toggle_yard():
   yard.make(self)
  yard.show_yard(not yard.active)
 
+var rail_room=AudioEffectReverb.new()
+var rail_bus=""
+
+func mix_rails(dt):
+ if rail_bus=="":return
+ var bus=AudioServer.get_bus_index(rail_bus)
+ if bus<0:return
+ var voice_active=voice.playing and not voice.stream_paused
+ var level=-5. if voice_active else 0.
+ if car==15:level-=1.5
+ if car>=25:level+=1.
+ var old=AudioServer.get_bus_volume_db(bus)
+ AudioServer.set_bus_volume_db(bus,lerpf(old,level,1.-exp(-dt*(14. if voice_active else 3.))))
+ var echo=.42 if tunnel>0 else .13 if car>=25 else .045
+ rail_room.wet=lerpf(rail_room.wet,echo,1.-exp(-dt*3.))
+
 func sound_start():
  add_child(amb)
  add_child(knock)
  if DisplayServer.get_name()=="headless":return
+ rail_bus="Rails"+str(get_instance_id())
+ AudioServer.add_bus()
+ var idx=AudioServer.bus_count-1
+ AudioServer.set_bus_name(idx,rail_bus)
+ rail_room.wet=.045
+ rail_room.room_size=.76
+ rail_room.damping=.58
+ rail_room.predelay_msec=45.
+ AudioServer.add_bus_effect(idx,rail_room)
+ amb.bus=rail_bus
  var wav=AudioStreamWAV.new()
  var data=PackedByteArray()
  var rate=22050
  var total=int(rate*6.4)
- data.resize(total*2)
+ data.resize(total*4)
  var low=0.
  var r=RandomNumberGenerator.new()
  r.seed=37
@@ -828,7 +854,12 @@ func sound_start():
    var age=u-onset
    if age>0. and age<.12:
     v+=.025*sin(TAU*2160.*age)*exp(-age*39.)*(1. if onset<.2 else .5)
-  data.encode_s16(i*2,int(clamp(v,-1.,1.)*29500))
+  var side=.012*r.randf_range(-1.,1.)+.022*sin(TAU*t*71.25)*sin(TAU*t*.625)
+  var ring=fmod(t+.32,1.6)
+  side+=.041*sin(TAU*ring*687.5)*exp(-29.*ring)
+  data.encode_s16(i*4,int(clamp(v+side,-1.,1.)*29500))
+  data.encode_s16(i*4+2,int(clamp(v-side,-1.,1.)*29500))
+ wav.stereo=true
  wav.data=data
  wav.format=AudioStreamWAV.FORMAT_16_BITS
  wav.mix_rate=rate
@@ -840,7 +871,8 @@ func sound_start():
  var fx=AudioStreamWAV.new()
  fx.format=AudioStreamWAV.FORMAT_16_BITS
  fx.mix_rate=rate
- fx.data=data.slice(0,6000)
+ fx.stereo=true
+ fx.data=data.slice(0,12000)
  knock.stream=fx
  knock.volume_db=vol
 
@@ -1258,6 +1290,8 @@ func shutdown():
  get_tree().quit()
 
 func _exit_tree():
+ var idx=AudioServer.get_bus_index(rail_bus) if rail_bus!="" else -1
+ if idx>0:AudioServer.remove_bus(idx)
  if is_instance_valid(chapter):chapter.halt()
  voice.stop()
  voice.stream=null
@@ -1268,6 +1302,7 @@ func _exit_tree():
 
 var mood=0.
 func _process(_delta):
+ mix_rails(_delta)
  weather.tick(_delta)
  if intro:
   intro.advance(_delta)

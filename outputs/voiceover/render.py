@@ -73,16 +73,26 @@ def gen(synth, cue, role, pace, words):
         if j % 2:
             speech.append(np.zeros(round(int(part) * HZ / 1000)))
             continue
-        rate = pace * [1., .967, 1.032, .951][(j // 2) % 4]
-        x = synth.synth_audio(part.strip(), speaker_id=speaker, noise_level=.69, speech_rate=rate,
-                              duration_noise_level=.67).astype(float) / 32768.
+        urgent = cue in "run hurry last alert gate roof arrive0 go ask1 n31 n32 n33 n21".split()
+        soft = role in ("kristina","dima") or cue in ("safe","tea4","ask2","n8","n7")
+        k = j // 2
+        rate = pace * ([1.04,1.10,.99][k%3] if urgent else [1.,.945,.97][k%3] if soft else [1.,.975,1.04][k%3])
+        x = synth.synth_audio(part.strip(), speaker_id=speaker, noise_level=.79 if urgent else .61 if soft else .71, speech_rate=rate,
+                              duration_noise_level=.78 if urgent else .57).astype(float) / 32768.
         voiced = np.where(np.abs(x) > .009)[0]
         if len(voiced) < 70:
             raise ValueError((cue, part))
         x = x[max(0, voiced[0]-450):voiced[-1]+940]
         x[:128] *= np.linspace(0., 1., 128)
         x[-360:] *= np.linspace(1., 0., 360)
-        speech.append(x)
+        # Phrase stress and pitch fall, separate takes for panic and private speech.
+        u = np.linspace(0.,1.,len(x))
+        rise = part.strip().endswith("?")
+        contour = (0.055 if urgent else -0.022 if soft else 0.) + (.067 if rise else -.045)*u**3 + .024*np.sin(u*np.pi)
+        pos = np.cumsum(1/(1+contour))
+        x = np.interp(np.arange(int(pos[-1])),pos,x)
+        x[-320:] *= np.linspace(1.,0.,320)
+        speech.append(x * ([1.,1.16,.94][k%3] if urgent else [1.,.89,.8][k%3] if soft else 1.))
     speech.append(np.zeros(1400))
     x = np.concatenate(speech)
     # Early reflections. The PA and the radio use distinct bandwidths.
@@ -115,11 +125,12 @@ def main():
     parser.add_argument("model", type=Path)
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--out", type=Path, default=HOME.parent / "Baikal3D")
+    parser.add_argument("--lines",type=Path,default=HOME / "lines.txt")
     parser.add_argument("--only", nargs="+")
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     (args.out / "audio").mkdir(exist_ok=True)
-    text = (HOME / "lines.txt").read_text(encoding="utf-8-sig")
+    text = args.lines.read_text(encoding="utf-8-sig")
     rt.set_seed(1701)
     synth = load_model(args.model, text)
     data = args.out / "voice_motion.json"
