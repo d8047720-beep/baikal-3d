@@ -90,9 +90,13 @@ func run():
  assert(w.outside() and not g.seated and g.car!=18)
  w.tick(.1)
  press(g,KEY_B)
- assert(not w.outside())
+ assert(not w.outside() and w.walkers.is_empty())
  press(g,KEY_F2)
- assert(w.outside())
+ assert(w.outside() and w.walkers.size()==3)
+ for giant in [w.walkers[1],w.walkers[2]]:
+  for clip in ["Stalk","Breathe","Howl","Lunge"]:
+   assert(giant.player.has_animation(clip))
+  assert(giant.position.x>4.)
  w.tick(.1)
  if DisplayServer.get_name()!="headless":
   for i in 4:await process_frame

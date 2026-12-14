@@ -4,6 +4,16 @@
 
 ![Death Train](outputs/DeathTrain.png)
 
+## Гиганты за бортом
+
+[Оба варианта для Blender](outputs/Giants-GLB.zip) · [Видео из игры](outputs/Giants.mp4) · [Модель со скелетом и четырьмя анимациями](outputs/Baikal3D/Giant.glb)
+
+![Гиганты рядом с вагоном](outputs/Giants.png)
+
+Во время наружной аварии нажмите B или F2. Вдоль состава идут два гиганта и обычный заражённый. Светлый движется с более частым шагом. У крупного тёмного костяные гребни на плечах и голове.
+
+Основа [Horror Monster](https://grab3d.com/models/creatures/horror-monster/) от Grab3D под CC0. В Giant.glb входят облегчённая сетка, скелет, текстуры и клипы Stalk, Breathe, Howl и Lunge. Масштаб, гребни, свечение и звук добавляются в Godot.
+
 ## Рейс на выживание
 
 Распакуйте сборку Windows x64 целиком и запустите Baikal3D/Play.cmd. Для запуска из исходников откройте outputs/Baikal3D/project.godot в Godot 4.5.1 и нажмите F5.

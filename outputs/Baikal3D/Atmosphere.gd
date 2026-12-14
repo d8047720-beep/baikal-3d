@@ -167,6 +167,9 @@ func _draw():
     draw_line(Vector2(720,405)+v*7,Vector2(720,405)+v*(15+hit*21),c,3,true)
 
 func _exit_tree():
+ silence()
+
+func silence():
  for stream in [bed,impact,pulse,knock]:
   if is_instance_valid(stream):
    stream.stop()

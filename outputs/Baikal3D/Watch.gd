@@ -314,6 +314,13 @@ func dispatch(kind=randi_range(0,4),n=0):
   lamp.light_color=Color("ffa336")
   lamp.omni_range=3.
 
+func stop_sounds():
+ mood.silence()
+ audio.stop()
+ voices.stop()
+ for actor in walkers:
+  if is_instance_valid(actor) and actor.has_method("silence_giant"):actor.silence_giant()
+
 func exit_yard():
  game.yard.show_yard(false)
  for a in walkers:a.queue_free()
@@ -339,10 +346,15 @@ func enter_yard():
  var v=game.yard.view
  v.position=marker.position+Vector3(1.1,.28,10.)
  v.rotation=Vector3(0,.08,0)
- for i in 3:
-  var a=person(game.yard,i,true)
-  a.move_runner(0.,marker.position+Vector3(1+i,-1.4,-19-i*3),Vector3.BACK,v.position,false)
-  walkers.append(a)
+ var a=person(game.yard,0,true)
+ a.move_runner(0.,marker.position+Vector3(.88,-1.4,-19),Vector3.BACK,v.position,false)
+ walkers.append(a)
+ for i in 2:
+  var giant=preload("res://Giant.gd").new()
+  giant.build(game.yard,i)
+  giant.position=marker.position+Vector3(3.1+3.45*i,-1.48,-15.-i*4.)
+  giant.pursue(0.,Vector3(v.position.x,0.,v.position.z))
+  walkers.append(giant)
 
 func fail(reason):
  if console.mode!="":console.close()
@@ -841,10 +853,24 @@ func tick(dt):
 func move_walkers(dt):
  exposure-=dt
  var eye=game.yard.view.position
+ var leaders=[]
  for a in walkers:
   var p=a.position
   p.y=0
   var dest=Vector3(eye.x,0,eye.z)
+  if a.has_method("pursue"):
+   if a.pursue(dt,dest):exposure-=dt*4.
+   for leader in leaders:
+    var gap=a.position-leader.position
+    gap.y=0.
+    var radius=2.52 if leader.has_method("pursue") else 1.56
+    if gap.length()<radius:
+     var normal=gap.normalized() if gap.length()>.001 else Vector3.RIGHT
+     a.position+=normal*(radius-gap.length())
+     a.position.x=maxf(4.95 if a.variant==0 else 4.26,a.position.x)
+   leaders.append(a)
+   continue
+  leaders.append(a)
   a.move_runner(dt,p.move_toward(dest,dt*1.52),dest-p,eye,false)
   if p.distance_to(dest)<1.1:exposure-=dt*4.
  if exposure<=0:

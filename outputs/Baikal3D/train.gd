@@ -1238,6 +1238,8 @@ func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST:
   shutdown()
 func shutdown():
+ set_process(false)
+ watch.stop_sounds()
  for actor in roster.workers:
   actor.footfall.stop()
   actor.footfall.stream=null
