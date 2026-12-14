@@ -60,6 +60,33 @@ var breach
 var result=""
 var intro_on=true
 var ui_on=true
+var notebook=preload("res://Notebook.gd").new()
+var place=""
+var task=""
+var place_age=0.
+var task_age=0.
+var heading
+var objective_line
+
+func guidance(dt,location,job=""):
+ if location!=place:
+  place=location
+  place_age=0.
+ if task!=job:
+  task=job
+  task_age=0.
+ place_age+=dt
+ task_age+=dt
+ var detail=Input.is_key_pressed(KEY_ALT)
+ top.visible=detail or tunnel>0 and chapter.mode=="" and not (yard and yard.active)
+ if not detail and job.ends_with(" в №%02d"%car):job=job.trim_suffix(" в №%02d"%car)
+ heading.text=place
+ heading.modulate.a=0. if top.visible else 1.-smoothstep(2.,3.,place_age)
+ objective_line.text=job
+ objective_line.modulate.a=1. if detail else 1.-smoothstep(4.,5.,task_age)
+ if detail and chapter.enabled and chapter.mode=="" and not (yard and yard.active):
+  objective_line.text+="    ·    "+chapter.objective()[2]
+
 func seat():
  if car!=15 or absf(player.position.z-1.96)>2.35:
   announce("Подойди к столику в середине вагона №15.")
@@ -681,7 +708,14 @@ func _ready():
  stream_rooms()
  add_child(hud)
  top=label_at(0,15,1440,40,18)
- tip=label_at(0,459,1440,44,21)
+ top.hide()
+ heading=label_at(58,62,970,46,29)
+ objective_line=label_at(59,109,1190,38,20)
+ for l in [heading,objective_line]:
+  l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+  l.add_theme_constant_override("outline_size",4)
+ objective_line.add_theme_color_override("font_color",Color("eadbc4"))
+ tip=label_at(0,439,1440,44,19)
  info=label_at(0,718,1440,75,20)
  label_at(700,385,40,40,21).text="·"
  modal=label_at(210,130,1020,550,25)
@@ -691,6 +725,7 @@ func _ready():
  bg.set_border_width_all(2)
  modal.add_theme_stylebox_override("normal",bg)
  modal.hide()
+ hud.add_child(notebook)
  add_child(voice)
  voice.volume_db=-2
  sound_start()
@@ -698,8 +733,12 @@ func _ready():
  weather.start(self)
  roster.start(self)
  chapter.setup(self)
+ var cfg=ConfigFile.new()
+ if cfg.load("user://options.cfg")==OK:
+  ride.enabled=cfg.get_value("options","sway",true)
+  if not cfg.get_value("options","sound",true):switch_audio()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
- announce("Пробел   сесть за стол     •     E   действие     •     G   тоннель     •     F   фонарь     •     Esc   управление",10)
+ announce("",0.)
  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
  if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
@@ -793,11 +832,18 @@ func pause_page(title):
  modal.text=title
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func resume_play():
+ notebook.hide()
  voice.stream_paused=false
  hud.visible=ui_on
  running=true
  modal.hide()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func save_options():
+ var cfg=ConfigFile.new()
+ cfg.set_value("options","sound",vol>-50)
+ cfg.set_value("options","sway",ride.enabled)
+ cfg.save("user://options.cfg")
 
 func switch_audio():
  vol=-80 if vol>-50 else -12
@@ -806,6 +852,7 @@ func switch_audio():
  knock.volume_db=vol
  chapter.ambience.volume_db=vol+3.
  chapter.click.volume_db=vol+3.
+ save_options()
  announce("Звук выключен" if vol< -50 else "Звук включён")
 
 func main_menu():
@@ -855,7 +902,7 @@ func _input(e):
  if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
  if e is InputEventKey and e.pressed and not e.echo:
   match e.physical_keycode:
-   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nJ   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
+   KEY_ESCAPE:pause_page("БАЙКАЛ    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nAlt   цель    •    J   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
    KEY_TAB:main_menu()
    KEY_E:interact()
    KEY_SPACE:seat()
@@ -865,6 +912,7 @@ func _input(e):
    KEY_G:enter_tunnel()
    KEY_K:
     ride.enabled=not ride.enabled
+    save_options()
     announce("Покачивание камеры включено" if ride.enabled else "Покачивание камеры выключено")
 
    KEY_F:
@@ -1076,6 +1124,7 @@ func _physics_process(dt):
  if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
+ guidance(dt,"№%02d    %s"%[car,TYPES[car]],chapter.objective()[1] if chapter.enabled and tunnel<=0 else "")
  timer-=dt
  if timer<=0:info.text=""
  if check:test_step()

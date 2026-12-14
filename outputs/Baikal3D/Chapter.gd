@@ -318,7 +318,7 @@ func objective():
  if completed():return ["КАРЫМСКАЯ","Рейс продолжается","J   итоги     •     Tab   меню"]
  if not incident:
   if g.talk_index<5:
-   return ["01   /   ДВЕ ЛОЖКИ","Поговори с Санькой в №15   •   %d / 5"%g.talk_index, "Наведи взгляд на Саньку и нажми E" if g.seated else route_to(15,1.96)]
+   return ["01   /   ДВЕ ЛОЖКИ","Поговорить с Санькой в №15", "Наведи взгляд на Саньку и нажми E" if g.seated else route_to(15,1.96)]
   return ["01   /   ДВЕ ЛОЖКИ","Вернись в середину №15 до тоннеля" if g.car!=15 or g.player.position.z< -6.9 else "Слушай, что происходит на крыше",route_to(15,1.5)]
  if heard!=3:return ["02   /   ЭФИР     •     %d / 2"%heard_count(),"№14    Настрой приёмник в столовой",route_to(14,STATION_Z,1)]
  if g.blanket==17 and g.car<=17 and (g.car<17 or g.player.position.z>18.*(15-17)-.56):
@@ -334,7 +334,7 @@ func journal():
   open_report()
   return
  var a=objective()
- var notes="ДИМА    /    "+a[0]+"\n\n"+a[1]+"\n"+a[2]+"\n\n"
+ var notes=a[1]+"\n"+a[2]+"\n\n"
  if incident:
   notes+="Радио в №14. Из столовой иди к хвосту, в №30.\n"
   if heard&1:notes+="На перроне трое. У заражённого на холоде светятся трещины.\n"
@@ -342,7 +342,7 @@ func journal():
   notes+="Плед передан. Готово место в изоляторе." if g.blanket==27 else "Плед в сумке. Отнеси Анне в №27." if g.blanket==-1 else "Синий плед в №17 нужен Анне в №27 для изолятора."
  else:notes+="Санька за чайным столом. Он видел письмо Кристины.\n"+g.passage.journal()
  if receipt:notes+="\nКасса №2. На квитанции Кристины нарисован маяк."
- g.pause_page(notes+"\n\nEsc    закрыть")
+ g.notebook.display(g,a[0],notes)
 
 func heard_count():
  return int((heard&1)!=0)+int((heard&2)!=0)
@@ -646,8 +646,7 @@ func advance(dt):
   if not incident and g.car==15 and g.power and g.talk_index>=5 and g.tunnel<=0 and g.breach.pending<=0 and g.player.position.z> -6.9:
    g.breach.pending=4.
   saved_for=maxf(0.,saved_for-dt)
-  var a=objective()
-  ui.guide(a[0],a[1],a[2],"Не удалось сохранить" if save_error else "◆    Сохранено" if saved_for>0. else "")
+  ui.guide("Не удалось сохранить" if save_error else "◆    Сохранено" if saved_for>0. else "")
 
 func halt():
  if is_instance_valid(platform):platform.silence()

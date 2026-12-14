@@ -57,11 +57,7 @@ func make(story):
  chapter=story
  layer=5
  view=page()
- var p=panel(view,37,60,522,95,"0c141bbd")
- panel(p,0,0,3,95,GOLD)
- label(p,"index",20,9,472,24,15,GOLD)
- label(p,"task",20,33,500,31,20)
- label(p,"route",20,65,501,23,16,FAINT)
+ var p
  label(view,"saved",984,44,414,30,16,MINT).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
  tuner=page()
  panel(tuner,0,0,1440,109,INK)
@@ -118,10 +114,7 @@ func show_mode(mode):
  scan.visible=mode=="post"
  report.visible=mode=="report"
 
-func guide(title,task,route,saved):
- write("index",title)
- write("task",task)
- write("route",route)
+func guide(saved):
  write("saved",saved,RED if chapter.save_error else MINT)
 
 func tune(freq,signal_level,found,msg,locked,playing):

@@ -29,13 +29,12 @@ var foot=0.
 var remaining=26.
 var pause=false
 var choice=0
-var menu=Control.new()
+var menu=preload("res://Title.gd").new()
+var compartment=preload("res://Compartment.gd").new()
 var layer=CanvasLayer.new()
-var choices={}
 var menu_order=[]
 var checkpoint={}
 var confirm_new=false
-const OPTIONS=["Начать эвакуацию","Вагон №15","Осмотреть поезд","Осмотреть вокзал","Карымская  /  прогулка","Продолжить рейс","Выйти"]
 var status
 var goal
 var subtitle
@@ -212,42 +211,10 @@ func ui():
  layer.layer=7
  layer.add_child(menu)
  menu.size=Vector2(1440,810)
- var shade=TextureRect.new()
- shade.size=menu.size
- shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var grad=GradientTexture2D.new()
- grad.gradient=Gradient.new()
- grad.gradient.colors=PackedColorArray([Color("080e16fd"),Color("080e16df"),Color("080e1600")])
- grad.gradient.offsets=PackedFloat32Array([0.,.29,.81])
- grad.fill_to=Vector2(1,0)
- shade.texture=grad
- menu.add_child(shade)
- text_at(menu,"А С – 0 0 1     /     З А Б А Й К А Л Ь Е",91,119,554,38,19,GOLD)
- var title=text_at(menu,"БАЙКАЛ",83,177,651,149,116)
- var font=SystemFont.new()
- font.font_names=PackedStringArray(["Bahnschrift","Arial"])
- font.font_weight=800
- title.add_theme_font_override("font",font)
- text_at(menu,"ЧИТА   —   КАРЫМСКАЯ",94,316,560,39,20,"b6c1cb")
  checkpoint=game.chapter.read()
- menu_order=[0,1,2,3,4,6] if checkpoint.is_empty() else [5,0,1,2,3,4,6]
- for i in menu_order:
-  var btn=Button.new()
-  btn.position=Vector2(86,364+50*menu_order.find(i))
-  btn.size=Vector2(443,49)
-  btn.text=OPTIONS[i]
-  btn.flat=true
-  btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-  btn.focus_mode=Control.FOCUS_NONE
-  btn.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-  btn.add_theme_font_size_override("font_size",25)
-  btn.mouse_entered.connect(select.bind(i))
-  btn.pressed.connect(choose.bind(i))
-  choices[i]=btn
-  menu.add_child(btn)
- text_at(menu,"↑ ↓   ВЫБОР         ENTER   ПОДТВЕРДИТЬ",94,735,620,36,16,"9aa6b2")
- text_at(menu,"ГЛАВА  01    /    ДВЕ ЛОЖКИ",1123,735,325,36,16,"c7ccd1")
- select(0 if checkpoint.is_empty() else 5)
+ add_child(compartment)
+ compartment.make_scene(game)
+ menu.setup(self)
  status=text_at(layer,"",48,33,1250,50,24)
  goal=text_at(layer,"",48,79,1280,40,20,GOLD)
  subtitle=text_at(layer,"",0,680,1440,96,26,"ffffff",true)
@@ -257,16 +224,21 @@ func ui():
  fade.color=Color.BLACK
  fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.add_child(fade)
- layer.move_child(fade,1)
+ layer.move_child(fade,2)
 
 func select(i):
  if choice!=i and confirm_new:
   confirm_new=false
   goal.text=""
  choice=i
- for j in menu_order:
-  choices[j].add_theme_color_override("font_color",Color(GOLD if j==choice else "d3d9df"))
-  choices[j].text=("  ▸   " if j==choice else "       ")+OPTIONS[j]
+ menu.queue_redraw()
+
+func leave_front():
+ menu.hide()
+ compartment.hide()
+ yard.sun.show()
+ eye.make_current()
+ game.amb.volume_db=-80
 
 func choose(i):
  if mode!="menu":return
@@ -275,7 +247,7 @@ func choose(i):
   0:
    if not checkpoint.is_empty() and not confirm_new:
     confirm_new=true
-    goal.text="Новый рейс заменит сохранение после посадки. Нажми ещё раз, чтобы начать."
+    menu.queue_redraw()
     return
    start()
   1:finish(false)
@@ -283,11 +255,22 @@ func choose(i):
   3:
    mode="visit"
    stop_index=0
-   menu.hide()
+   leave_front()
    age=0.
   4:
    finish(false)
    game.chapter.preview_stop()
+  7,8:menu.open(i)
+  9:menu.back()
+  10:
+   var toggle=InputEventKey.new()
+   toggle.physical_keycode=KEY_V
+   toggle.pressed=true
+   input_event(toggle)
+  11:
+   game.ride.enabled=not game.ride.enabled
+   game.save_options()
+   menu.queue_redraw()
   6:game.shutdown()
   5:
    finish(false)
@@ -341,6 +324,11 @@ func front():
  age=0.
  pause=false
  menu.show()
+ menu.open(0)
+ compartment.show()
+ compartment.camera.make_current()
+ yard.sun.hide()
+ game.amb.volume_db=game.vol-4.
  status.text=""
  goal.text=""
  subtitle.text=""
@@ -354,7 +342,7 @@ func front():
 func start():
  goal.text=""
  mode="run"
- menu.hide()
+ leave_front()
  age=0.
  pos=START
  yaw=.112
@@ -391,6 +379,7 @@ func board():
  say("last","Проводник   /   Давай руку! Всё, закрываю!",2.3)
 
 func finish(outside,story=false):
+ leave_front()
  mode="end"
  game.voice.stop()
  game.voice.stream_paused=false
@@ -410,12 +399,15 @@ func finish(outside,story=false):
   game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?     [E]   ответить",6.)
  if not outside and (story or choice==1):
   game.chapter.begin(story or checkpoint.is_empty())
-  if not story and not checkpoint.is_empty():game.announce("Свободный рейс без сохранения. Твой прогресс в меню «Продолжить рейс».",6.)
+  if not story and not checkpoint.is_empty():game.announce("Свободный рейс без сохранения. Твой прогресс в меню «Продолжить».",6.)
  hide()
  layer.hide()
  queue_free()
 
 func input_event(e):
+ if mode=="menu" and e is InputEventMouse:
+  menu.pointer(e)
+  return
  if mode=="run" and not pause and e is InputEventMouseMotion and not auto:
   yaw-=e.relative.x*.0022
   pitch=clampf(pitch-e.relative.y*.0022,-1.34,1.34)
@@ -425,13 +417,15 @@ func input_event(e):
   game.vol=-80 if game.vol>-50 else -12
   game.voice.volume_db=-80 if game.vol<-50 else -2
   game.knock.volume_db=game.vol
+  game.save_options()
   bed.volume_db=-80 if game.vol<-50 else -22 if mode=="menu" else -9
   fx.volume_db=game.vol+5.
   steps.volume_db=game.vol
  if mode=="menu":
-  if k==KEY_ESCAPE:
-   confirm_new=false
-   goal.text=""
+  if k==KEY_V:
+   game.amb.volume_db=game.vol-4.
+   menu.queue_redraw()
+  if k==KEY_ESCAPE:menu.back()
   if k in [KEY_UP,KEY_W]:select(menu_order[wrapi(menu_order.find(choice)-1,0,menu_order.size())])
   if k in [KEY_DOWN,KEY_S]:select(menu_order[wrapi(menu_order.find(choice)+1,0,menu_order.size())])
   if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:choose(choice)
@@ -545,8 +539,8 @@ func run(dt):
  var d=pos.distance_to(EXIT)
  near=d<2.32
  remaining=26.-age
- status.text="ЧИТА II     /     ПУТЬ 1                                     ДО ОТПРАВЛЕНИЯ    00:%02d"%maxi(0,ceili(remaining))
- goal.text="E    Сесть в вагон №30" if near else "К жёлтой двери    •    %d м       WASD   идти     Shift   бежать"%ceili(d)
+ status.text="До отправления    00:%02d"%maxi(0,ceili(remaining))
+ goal.text="E    Сесть в вагон №30" if near else "К жёлтой двери    ·    %d м"%ceili(d) if age<5. or d<9. or Input.is_key_pressed(KEY_ALT) else ""
  var gap=100.
  for i in [8,9,10]:
   var p=crowd[i].position
@@ -569,8 +563,7 @@ func advance(dt):
  if caption_time<=0.:subtitle.text=""
  for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
  if mode=="menu":
-  eye.position=Vector3(6.32,2.59+.084*sin(time*.45),11.68)
-  eye.look_at(to_global(Vector3(.25,3.9,-4.41)),Vector3.UP)
+  compartment.animate(time,dt,menu.cursor)
   fade.color.a=1.-smoothstep(0.,.65,age)
   if auto and age>2.5:start()
  elif mode=="visit":

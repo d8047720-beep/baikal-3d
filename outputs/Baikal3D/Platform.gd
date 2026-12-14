@@ -304,7 +304,7 @@ func move(dt,v,sprint):
   foot.pitch_scale=noise.randf_range(1.11,1.27) if inside else noise.randf_range(.8,.96)
   if DisplayServer.get_name()!="headless":foot.play()
 
-func refresh():
+func refresh(dt=0.):
  var along=ENTRY-walker.position
  var dist=roundi(along.length())
  var aim=walker.basis.inverse()*along
@@ -312,6 +312,7 @@ func refresh():
  var zone="ЗАЛ ОЖИДАНИЯ" if inside else "ВОСТОЧНЫЕ ВОРОТА" if walker.position.x< -16 else "ПУТЬ 1"
  game.top.text="КАРЫМСКАЯ     /     "+zone+"       •       "+("Выход к поезду у часов" if inside else "Вагон №30    "+direction+"     "+str(dist)+" м" if dist>2 else "Посадка в №30")
  var action=prompt(nearby())
+ game.guidance(dt,"Карымская    /    "+zone.capitalize(),"К поезду — через выход у часов" if inside else "Посадка в №30")
  game.tip.text="" if action=="" else "[E]    "+action
 
 func advance(dt):
@@ -321,7 +322,7 @@ func advance(dt):
  arrival=maxf(0.,arrival-dt)
  fade.visible=arrival>0.
  fade.color.a=arrival/.38
- refresh()
+ refresh(dt)
  game.timer=maxf(0.,game.timer-dt)
  if game.timer==0.:game.info.text=""
  camera.environment.ambient_light_color=camera.environment.ambient_light_color.lerp(Color("ecceb3") if inside else game.weather.tint,1.-exp(-dt*5.))

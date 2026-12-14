@@ -550,7 +550,8 @@ func walk(dt):
  var n=clampi(floori(-next.z/18.),0,30)
  g.top.text="АС-001    /    БАЙКАЛ        •        СТОЯНКА        /        "+("ТЕПЛОВОЗ" if n==0 else "№ %02d    %s"%[n,g.TYPES[n]])+"      •      "+g.weather.label()
  g.tip.text=""
- g.info.text="WASD   идти     •     Shift   бег     •     1   нос     2   №15     3   хвост     4   облёт     •     B   в вагон     •     H   скрыть"
+ g.info.text=""
+ g.guidance(dt,"Байкал    /    Стоянка","B    Вернуться в поезд")
  if next.z>-.7 or absf(next.x)<3.68:g.tip.text="[E]    Вернуться в поезд"
  if yard_test:
   g.hud.hide()
