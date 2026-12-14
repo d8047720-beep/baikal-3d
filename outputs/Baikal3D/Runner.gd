@@ -52,7 +52,7 @@ func move_runner(dt,point,heading,player):
   if gap<1.38 and p.z>-14.:
    offset=(.67 if p.x>=player.x else -.67)*(1.-smoothstep(.42,1.38,gap))
   dodge=move_toward(dodge,offset,dt*2.35) if dt>0. else 0.
-  p.x+=dodge
+  p.x=clampf(p.x+dodge,2.09,8.75)
  if dt<=0.:
   previous=p
   previous_speed=0.

@@ -103,9 +103,14 @@ func paint(c):
  if not mats.has(c):
   var m=StandardMaterial3D.new()
   m.albedo_color=Color(c)
-  m.emission_enabled=true
-  m.emission=Color(c)
-  m.emission_energy_multiplier=1.2
+  m.roughness=.76
+  if c in ["ffbb65","b4cfbf","ff572d","78d697"]:
+   m.emission_enabled=true
+   m.emission=Color(c)
+   m.emission_energy_multiplier=1.2
+  elif c in ["836948","bf925a"]:
+   m.metallic=.63
+   m.roughness=.41
   mats[c]=m
  return mats[c]
 
@@ -118,12 +123,16 @@ uniform float glow = 0.;
 uniform sampler2D pat : repeat_enable, filter_linear_mipmap;
 varying vec3 P;
 varying vec3 tint;
+varying vec3 world_normal;
+varying float surface_id;
 void vertex(){
  P=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  tint=COLOR.rgb;
+ world_normal=abs(normalize(MODEL_NORMAL_MATRIX*NORMAL));
+ surface_id=floor(COLOR.a*8.+.5);
 }
 void fragment(){
- vec3 n=abs(NORMAL);
+ vec3 n=world_normal;
  vec2 uv=vec2(P.x+P.z*.71,P.y+P.z*.14-P.x*.11);
  float f=texture(pat,uv*.73).r;
  float grit=texture(pat,uv*6.).r;
@@ -136,6 +145,31 @@ void fragment(){
  EMISSION=base*vec3(2.4,1.12,.34)*glow*warm;
  ROUGHNESS=.52+.43*f;
  METALLIC=.13;
+ // Project along the dominant face to keep planks and fibres in physical units.
+ vec2 q=n.y>.66?P.zx:(n.x>n.z?P.zy:P.xy);
+ if(surface_id>.5 && surface_id<1.5){
+  float fibre=texture(pat,q*vec2(13.,29.)).r;
+  float nap=texture(pat,q*2.7).r;
+  float thread=sin(q.x*483.)*sin(q.y*519.);
+  float fade=1.-smoothstep(.002,.011,max(length(dFdx(q)),length(dFdy(q))));
+  ALBEDO=tint*(.61+.62*nap+.29*fibre+fade*.055*thread);
+  ROUGHNESS=.89+.09*fibre;
+  METALLIC=0.;
+  SPECULAR=.12;
+ }else if(surface_id>1.5 && surface_id<2.5){
+  float wave=texture(pat,q*vec2(.81,2.4)).r;
+  float grain=texture(pat,vec2(q.x*.64,q.y*14.+wave*.91)).r;
+  ALBEDO=tint*(.38+.86*grain+.39*wave+.19*grit);
+  ROUGHNESS=.53+.31*grain;
+  METALLIC=0.;
+ }else if(surface_id>2.5 && surface_id<3.5){
+  ALBEDO=tint*(.84+.3*grit);
+  ROUGHNESS=.93;
+  METALLIC=0.;
+ }else if(surface_id>3.5){
+  METALLIC=.69;
+  ROUGHNESS=.27+.31*f;
+ }
 }
 """
  metal=ShaderMaterial.new()
@@ -159,9 +193,20 @@ void fragment(){
  ball.rings=8
  proto=[BoxMesh.new(),cyl,ball]
 
-func box(pos,sz,c,kind=0,rot=Vector3.ZERO):
+enum Finish { PAINT, CLOTH, WOOD_GRAIN, PAPER, BRASS_TRIM }
+
+func fabric(pos,sz,c,kind=0,rot=Vector3.ZERO):
+ box(pos,sz,c,kind,rot,Finish.CLOTH)
+
+func box(pos,sz,c,kind=0,rot=Vector3.ZERO,finish=Finish.PAINT):
  if not batch.has(kind):batch[kind]=[]
- batch[kind].append([Transform3D(Basis.from_euler(rot).scaled_local(sz),pos),Color(c).srgb_to_linear()])
+ var dye=Color(c).srgb_to_linear()
+ if finish==Finish.PAINT:
+  if c in [WOOD,"8f6c4a","907046","91714b","635244"]:finish=Finish.WOOD_GRAIN
+  elif c==BRASS:finish=Finish.BRASS_TRIM
+  elif c in ["dec798","807052"]:finish=Finish.PAPER
+ dye.a=finish/8.
+ batch[kind].append([Transform3D(Basis.from_euler(rot).scaled_local(sz),pos),dye])
 
 func flush(surface=null):
  for k in batch:
@@ -366,13 +411,31 @@ func bunk(z,k,n,i):
  var med=n>=27
  var id="rest"
  if n==17 and i==3 and k==-1:id="blanket"
- if n==27:id="doctor"
- solid(Vector3(x,1,z),Vector3(.89,2,2.38),id)
+ var infirmary=n==27 and i==4 and k==-1
+ if infirmary:id="doctor"
+ # Low bunks and loose bedding should not intercept a ray above the mattress.
+ if med or id=="blanket":
+  solid(Vector3(x,.371,z),Vector3(.89,.742,2.38),id)
+  if not med:solid(Vector3(x,1.58,z),Vector3(.89,.63,2.38),"rest")
+  for end in [-1,1]:
+   solid(Vector3(x,1.17,z+1.17*end),Vector3(.89,2.34,.073),"rest")
+ else:solid(Vector3(x,1,z),Vector3(.89,2,2.38),id)
+ if infirmary:
+  # Wall telephone at the same berth as the isolation blanket.
+  var phone=Vector3(-1.416,1.329,z)
+  box(phone,Vector3(.212,.513,.38),DARK)
+  box(phone+Vector3(.126,0,0),Vector3(.045,.469,.342),CREAM)
+  for j in 6:box(phone+Vector3(.156,.151-.031*j,.045),Vector3(.015,.013,.142),DARK)
+  box(phone+Vector3(.19,0,-.116),Vector3(.069,.293,.059),BLACK)
+  for end in [-1,1]:box(phone+Vector3(.197,.14*end,-.115),Vector3(.108,.077,.089),BLACK,2)
+  for a in [0.,PI*.5]:box(phone+Vector3(.158,-.124,.059),Vector3(.02,.121,.043),RED,0,Vector3(a,0,0))
+  solid(phone+Vector3(.059,0,0),Vector3(.35,.52,.408),"doctor")
+  sign3("АННА   /   СВЯЗЬ",phone+Vector3(.071,.386,0),.087,PI*.5)
  for h in [.42,1.52]:
   if med and h>1:continue
   box(Vector3(x,h,z),Vector3(.88,.10,2.35),DARK)
-  box(Vector3(x,h+.1,z),Vector3(.86,.14,2.31),CREAM)
-  box(Vector3(x,h+.2,z-.83),Vector3(.72,.19,.56),"cec4a5",2)
+  fabric(Vector3(x,h+.1,z),Vector3(.86,.14,2.31),CREAM)
+  fabric(Vector3(x,h+.2,z-.83),Vector3(.72,.19,.56),"cec4a5",2)
   var col=["63433c","515c55","505665","624e44"][(i+n)%4]
   if med:col="8b9b92"
   # The blue blanket travels with Dima from this bunk to the infirmary.
@@ -380,11 +443,11 @@ func bunk(z,k,n,i):
   if movable:
    flush()
    col="436da1"
-  box(Vector3(x,h+.19,z+.27),Vector3(.87,.094,1.7),col)
+  fabric(Vector3(x,h+.19,z+.27),Vector3(.87,.094,1.7),col)
   for off in [-.48,-.4,.91,.98]:
-   box(Vector3(x,h+.206,z+off),Vector3(.88,.081,.034),CREAM)
+   fabric(Vector3(x,h+.206,z+off),Vector3(.88,.081,.034),CREAM)
   for j in 7:
-   box(Vector3(k*.72,h+.172,z-.488+j*.202),Vector3(.056,.118,.123),col,2)
+   fabric(Vector3(k*.72,h+.172,z-.488+j*.202),Vector3(.056,.118,.123),col,2)
   if movable:
    var parent=root
    root=Node3D.new()
@@ -417,8 +480,8 @@ func table(z,k,main):
  box(Vector3(x,.4,z),Vector3(.105,.78,.105),DARK,1)
  for dz in [-1,1]:
   var p=Vector3(x,.41,z+dz*.99)
-  box(p,Vector3(.89,.18,.52),RED)
-  box(p+Vector3(0,.35,dz*.26),Vector3(.89,.79,.127),RED)
+  fabric(p,Vector3(.89,.18,.52),RED)
+  fabric(p+Vector3(0,.35,dz*.26),Vector3(.89,.79,.127),RED)
   box(p-Vector3(0,.24,0),Vector3(.75,.34,.43),DARK)
   solid(p,Vector3(.89,.91,.56),"seat")
   for yy in [.52,.62]:box(Vector3(x,yy,z+dz*1.25),Vector3(.86,.013,.142),WOOD)
@@ -482,7 +545,7 @@ func crates(z,k,i,n):
 
 func machine(z,k,n,i):
  var x=k*1.12
- var panel=n==25
+ var panel=n==25 and i==5 and k==1
  var p=Vector3(x,1,z)
  solid(p,Vector3(.92,2,2.1),"panel" if panel else "motor")
  box(p,Vector3(.8,2,2.06),"987339" if panel else GREEN)
@@ -495,10 +558,18 @@ func machine(z,k,n,i):
   box(pt,Vector3(.288,.08,.288),BLACK,1,Vector3(0,0,PI/2))
   box(pt+Vector3(-k*.04,0,0),Vector3(.23,.025,.23),CREAM,1,Vector3(0,0,PI/2))
   box(pt+Vector3(-k*.065,0,0),Vector3(.011,.14,.016),RED,0,Vector3(.6+dz,0,0))
+ if panel:
+  var lamp_pos=p+Vector3(-.442,.567,0.)
+  mesh(root,lamp_pos,Vector3(.089,.094,.094),paint("ff572d"),2).name="PowerIndicator"
+  box(lamp_pos+Vector3(.024,0,0),Vector3(.044,.144,.158),DARK)
+  for s in [-1,1]:
+   for i_mark in 5:box(p+Vector3(-.412,.548,s*(.184+.106*i_mark)),Vector3(.023,.126,.06),"ebad4f",0,Vector3(.38,0,0))
  sign3("СВЕТ   /   25" if panel else "АС–001",p+Vector3(-k*.431,.75,0),.096,-k*PI/2)
 
 func update_room(n):
  if n==29:chapter.seat_passengers(loaded[n])
+ if loaded[n].has_node("PowerIndicator"):
+  loaded[n].get_node("PowerIndicator").material_override=paint("78d697" if power else "ff572d")
  if loaded[n].has_node("Blanket"):loaded[n].get_node("Blanket").visible=n==blanket
  for o in loaded[n].get_children():
   if o.has_meta("mode"):
@@ -946,7 +1017,7 @@ func _physics_process(dt):
  sitmix=move_toward(sitmix,1. if seated else 0.,dt*2.7)
  if check:v=Vector3(0,0,-1) if frames<11000 else Vector3.ZERO
  var speed=4.8 if check else 1.55 if crouch else 4.85 if Input.is_key_pressed(KEY_SHIFT) else 2.85
- var motion=player.basis*v*speed
+ var motion=roster.steer(player.position,player.basis*v*speed,dt)
  player.velocity=Vector3(motion.x,-1.5,motion.z)
  player.move_and_slide()
  var next=clampi(roundi(15-player.position.z/18.),0,30)
@@ -967,7 +1038,9 @@ func _physics_process(dt):
   var left=maxf(0,door_open.get(i,0.)-dt)
   door_open[i]=left
   var target=1.205 if distance<1.85 or left>0 else 0.
-  if i==15 and tunnel>0:target=0.
+  if i==15 and tunnel>0:
+   # Never close the sliding panel through a crew member crossing the threshold.
+   target=1.205 if roster.crossing(b.global_position.z) else 0.
   b.position.x=move_toward(was,target,dt*4.3)
   if was==0 and target>0 and distance<5.:effect(.59)
  bob+=dt*speed*3.1
@@ -990,7 +1063,8 @@ func _physics_process(dt):
  if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
   selected="sanka"
  if selected=="lamp" and not power:selected=""
- if selected=="blanket" and blanket!=17:selected="rest"
+ if selected=="blanket":
+  if blanket!=17 or absf(aim.get_collision_point().z+36.-1.77)>.866:selected="rest"
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
  var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"

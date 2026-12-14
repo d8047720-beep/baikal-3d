@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D pat : repeat_enable,filter_linear_mipmap;
+uniform mat4 station_from_world;
 uniform bool snow;
 uniform bool wood;
 uniform bool brass;
@@ -10,8 +11,8 @@ varying vec3 pos;
 varying vec3 up;
 void vertex(){
  vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- pos=vec3(p.z-962.,p.y-.95,17.-p.x);
- up=normalize(mat3(MODEL_MATRIX)*NORMAL);
+ pos=(station_from_world*vec4(p,1.)).xyz;
+ up=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  local=VERTEX;
  tint=COLOR.rgb;
 }
@@ -46,7 +47,7 @@ void fragment(){
   ROUGHNESS=brass?.28+.32*grit:.63+.29*grit;
   METALLIC=brass?.66:.053;
  }
- NORMAL=normalize(NORMAL+.14*vec3(grit-.5,flakes-.5,f-.5));
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(.14*vec3(grit-.5,flakes-.5,f-.5)));
  if(pos.z<-.5 && pos.y<5.9 && !snow){
   c*=1.33;
   EMISSION=c*.037;

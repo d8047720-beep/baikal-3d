@@ -74,7 +74,7 @@ func bake():
  varying vec3 up;
  void vertex(){
   p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-  up=normalize(mat3(MODEL_MATRIX)*NORMAL);
+  up=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  }
  void fragment(){
   vec2 uv=vec2(p.x+p.z*.61,p.y-p.z*.47+p.x*.15);
@@ -90,7 +90,7 @@ func bake():
   }
   ALBEDO=mix(base*(1.-.52*smoothstep(9.,11.,abs(p.x))),vec3(.29,.34,.43)*(.65+.45*b),snow);
   ROUGHNESS=.72+.18*b;
-  NORMAL=normalize(NORMAL+.19*vec3(c-.5,b-.5,a-.5));
+  NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(.19*vec3(c-.5,b-.5,a-.5)));
  }
  """
  for c in batches:
@@ -526,8 +526,12 @@ func run(dt):
   yaw=lerp_angle(yaw,atan2(pos.x-EXIT.x,pos.z-EXIT.z),dt*4.)
  var old=pos
  pos+=v*dt*speed
- pos.x=clampf(pos.x,2.52,9.11)
+ # A 29 cm body radius leaves the posts, luggage and benches outside the lane.
+ pos.x=clampf(pos.x,2.52,8.74)
  pos.z=clampf(pos.z,-19.9,20.)
+ # Climb the two boarding steps instead of walking through their faces.
+ var step_z=1.-smoothstep(.66,.93,absf(pos.z-EXIT.z))
+ pos.y=.95+step_z*(.173*(1.-smoothstep(2.94,3.31,pos.x))+.117*(1.-smoothstep(2.48,2.74,pos.x)))
  var moved=pos.distance_to(old)
  distance+=moved
  foot-=moved

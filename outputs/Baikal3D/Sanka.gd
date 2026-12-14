@@ -91,6 +91,9 @@ func setup(builder,actor):
    m.set_shader_parameter("jacket",key=="Depot jacket")
    m.set_shader_parameter("infected",actor=="Burned")
    m.set_shader_parameter("wool",key=="Oxide red wool")
+   if key=="Depot jacket":
+    var fabric_map=src.roughness_texture if src.roughness_texture else src.metallic_texture
+    if fabric_map:m.set_shader_parameter("orm",fabric_map)
    if src.normal_texture:m.set_shader_parameter("folds",src.normal_texture)
    if src.albedo_texture:m.set_shader_parameter("portrait",src.albedo_texture)
    m.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))

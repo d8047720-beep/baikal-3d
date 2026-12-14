@@ -17,7 +17,7 @@ void vertex(){
   VERTEX.y+=snow;
   world.y+=snow;
  }
- wn=normalize(mat3(MODEL_MATRIX)*NORMAL);
+ wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
  dye=COLOR.rgb;
  local=VERTEX;
 }
@@ -68,5 +68,5 @@ void fragment(){
   METALLIC=0.;
   ROUGHNESS=.92;
  }
- NORMAL=normalize(NORMAL+.31*vec3(grit2-.5,grit-.5,dust-.5));
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(.31*vec3(grit2-.5,grit-.5,dust-.5)));
 }

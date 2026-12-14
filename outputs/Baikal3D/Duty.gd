@@ -92,10 +92,10 @@ func tick(dt):
  lane=move_toward(lane,target_lane,dt*.63)
  chat=maxf(0.,chat-dt)
  wait=maxf(0.,wait-dt)
- var halt=chat>0. or wait>0. or g.tunnel>0.
+ var halt=chat>0. or wait>0. or (g.tunnel>0. and absf(position.z+9.)>.79)
  var to_end=absf((high if direction>0 else low)-position.z)
  var target_speed=minf(tempo,sqrt(3.*to_end)) if not halt else 0.
- if ahead>0. and ahead<1.38 and absf(g.player.position.x-lane)<.44:
+ if g.tunnel<=0. and ahead>0. and ahead<1.38 and absf(g.player.position.x-lane)<.44:
   target_speed*=smoothstep(.72,1.38,ahead)
  if not g.power:target_speed*=.71
  speed=move_toward(speed,target_speed,dt*2.7)

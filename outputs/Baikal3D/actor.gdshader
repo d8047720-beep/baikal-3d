@@ -12,9 +12,14 @@ uniform float stubble=0.;
 uniform float age=0.;
 uniform float reaction=0.;
 uniform bool infected;
+uniform sampler2D orm:hint_default_white,filter_linear_mipmap;
 uniform sampler2D folds:hint_normal,filter_linear_mipmap;
 varying vec3 pos;
-void vertex(){pos=VERTEX;}
+varying mat3 detail_frame;
+void vertex(){
+ detail_frame=mat3(normalize(MODELVIEW_MATRIX[0].xyz),normalize(MODELVIEW_MATRIX[1].xyz),normalize(MODELVIEW_MATRIX[2].xyz));
+ pos=VERTEX;
+}
 void fragment(){
  vec2 uv=vec2(pos.x+pos.z*.4,pos.y+pos.z*.69);
  float thread=texture(pat,uv*38.).r;
@@ -34,7 +39,10 @@ void fragment(){
    canvas=mix(canvas,pos.x>.112?vec3(.31,.078,.041):vec3(.39,.347,.24),stripe*(.74+.23*thread));
   }
   ALBEDO=canvas+patches*vec3(.06,.046,.023);
-  ROUGHNESS=.89;
+  vec3 packed=texture(orm,UV).rgb;
+  ROUGHNESS=clamp(.47+.46*packed.g+.045*(thread-.5),.51,.97);
+  METALLIC=.14*packed.b;
+  AO=mix(1.,packed.r,.48);
   NORMAL_MAP=texture(folds,UV).rgb;
   NORMAL_MAP_DEPTH=.84;
   SPECULAR=.1;
@@ -72,7 +80,7 @@ void fragment(){
   SPECULAR=.055;
   EMISSION=dye*.023;
   float tilt=(thread-.5)*.24+weave*.055;
-  NORMAL=normalize(NORMAL+vec3(tilt,tilt*.62,0.));
+  NORMAL=normalize(NORMAL+detail_frame*(vec3(tilt,tilt*.62,0.)));
  }
  if(reaction>0.){
   // Fissures are anchored to the model as it moves.

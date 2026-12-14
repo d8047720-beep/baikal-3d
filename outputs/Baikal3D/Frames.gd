@@ -207,7 +207,10 @@ func canvas():
  render_mode cull_disabled;
  uniform sampler2D pat:repeat_enable,filter_linear_mipmap;
  varying vec2 uv;
- void vertex(){uv=VERTEX.xz;}
+ varying mat3 detail_frame;
+void vertex(){
+ detail_frame=mat3(normalize(MODELVIEW_MATRIX[0].xyz),normalize(MODELVIEW_MATRIX[1].xyz),normalize(MODELVIEW_MATRIX[2].xyz));
+uv=VERTEX.xz;}
  void fragment(){
   float dirt=texture(pat,uv*.84).r;
   float fiber=texture(pat,uv*17.).r;
@@ -215,7 +218,7 @@ func canvas():
   float thread=sin(uv.x*632.)*cos(uv.y*674.);
   ALBEDO=vec3(.31,.245,.178)*(.38+dirt*.67+fiber*.3+thread*.071)*(1.-.52*seam);
   ROUGHNESS=.93;
-  NORMAL=normalize(NORMAL+vec3(.09*(fiber-.5),0.,.04*thread));
+  NORMAL=normalize(NORMAL+detail_frame*(vec3(.09*(fiber-.5),0.,.04*thread)));
  }"""
  cloth.shader=weave
  cloth.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))

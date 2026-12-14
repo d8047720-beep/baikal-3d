@@ -212,6 +212,7 @@ func _process(dt):
  clock+=dt
  for i in needles.size():needles[i].rotation.z=.66*sin(i*7.+.4*clock)+.024*sin(clock*21.+i)
  for pair in lamps:pair[0].emission_energy_multiplier=pair[1] if g.power else .06
+ if g.chapter.stopped:return
  for row in forest:row.position.z=wrapf(row.position.z-dt*13.,-2.,58.)
  for tie in track:tie.position.z=wrapf(tie.position.z-dt*13.,8.93,64.18)
 

@@ -145,7 +145,7 @@ func tick(dt):
  else:
   var env=game.cam.environment
   var in_tunnel=game.tunnel>0.
-  env.background_color=Color("060b10") if in_tunnel else sky_color
+  env.background_color=Color("060b10") if in_tunnel or not game.power else sky_color
   env.ambient_light_energy=inside_energy if game.power else .062
   env.ambient_light_color=Color("afc3da").lerp(tint,.41)
   for snow in flakes:
@@ -153,6 +153,9 @@ func tick(dt):
    snow.material_override.albedo_color=tint*(.42+.58*light)
    snow.scale_amount_max=1.5*storm
    snow.scale_amount_min=.5*storm
+   snow.direction=Vector3(0,-1.,.04) if story.stopped else Vector3(0,-.17,1.)
+   snow.initial_velocity_min=.85 if story.stopped else 10.
+   snow.initial_velocity_max=1.8 if story.stopped else 13.
    snow.gravity=Vector3(0,-.7-wind*1.4,0)
    snow.speed_scale=.4 if story.stopped else .8+wind*.54
   for room in game.loaded.values():

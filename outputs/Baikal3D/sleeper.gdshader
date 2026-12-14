@@ -21,7 +21,10 @@ void vertex(){
 }
 vec3 sheet(vec2 q,vec2 offset){
  vec2 cell=abs(fract(q*.5)*2.-1.);
- return textureGrad(atlas,offset+.009+cell*.481,dFdx(q)*.481,dFdy(q)*.481).rgb;
+ // Limit the footprint to the gutter between the four atlas regions.
+ vec2 dx=dFdx(q)*.481,dy=dFdy(q)*.481;
+ float scale=min(1.,.008/max(.000001,max(length(dx),length(dy))));
+ return textureGrad(atlas,offset+.009+cell*.481,dx*scale,dy*scale).rgb;
 }
 void fragment(){
  vec3 N=abs(normalize(world_n));

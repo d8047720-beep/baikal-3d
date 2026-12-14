@@ -365,7 +365,7 @@ func track():
    part(Vector3(s*.761,.053,z),Vector3(.154,.021,18.),BOLT)
   for s in [-1,1]:
    for i in 18:
-    var p=Vector3(s*rng.randf_range(13.9,27.),-.58,z-8.5+i)
+    var p=Vector3(s*rng.randf_range(18.6,27.),-.58,z-8.5+i)
     part(p,Vector3(7.,rng.randf_range(1.8,4.2),9.),SNOW,Y*rng.randf(),32)
   for i in 42:
    var q=Vector3(rng.randf_range(-1.6,1.6),-.062,z+rng.randf_range(-8.99,8.99))

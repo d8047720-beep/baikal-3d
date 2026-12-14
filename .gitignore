@@ -79,3 +79,7 @@
 !/outputs/Karymskaya21-*.png
 !/outputs/Shift22-*.png
 !/outputs/Shift22.mp4
+!/checks/
+/checks/*
+!/checks/world.gd
+!/outputs/Inspection23.jpg

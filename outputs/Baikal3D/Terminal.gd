@@ -47,6 +47,7 @@ func build(platform):
   var m=ShaderMaterial.new()
   m.shader=shell
   m.set_shader_parameter("pat",root.yard.pat)
+  m.set_shader_parameter("station_from_world",root.global_transform.affine_inverse())
   if kind!="plain":m.set_shader_parameter(kind,true)
   mats.append(m)
  for data in [["ffcd83",1.33],["fba75d",.47],["ff4a21",1.55],["bae2eb",.78],["ffe2ac",1.63]]:
@@ -127,7 +128,7 @@ func grounds():
  for i in range(-4,6):
   for j in 8:
    var x=i*8.+j+.5
-   for k in 15:b(x,-.027,k+.06,.984,.05,1.107,"747575",1)
+   for k in 15:b(x,-.025,k+.06,.984,.05,.996,"747575",1)
    b(x,.011,14.18,.989,.024,.107,"e1ac50")
    b(x,.026,14.625,.982,.073,.27,WHITE,1)
   bake()

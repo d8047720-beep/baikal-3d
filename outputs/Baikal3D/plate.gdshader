@@ -21,5 +21,5 @@ void fragment(){
  ALBEDO=mix(steel,vec3(.35,.323,.27),edge*smoothstep(.35,.71,grain)*.66);
  METALLIC=.28;
  ROUGHNESS=.49+.35*grain;
- NORMAL=normalize(NORMAL+vec3(grain-.5,scale-.5,.0)*.16);
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(vec3(grain-.5,scale-.5,.0)*.16));
 }

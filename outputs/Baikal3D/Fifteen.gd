@@ -58,6 +58,7 @@ func grid(nx,ny,fn):
  var uv=PackedVector2Array()
  var ix=PackedInt32Array()
  var norms=PackedVector3Array()
+ var tangents=PackedFloat32Array()
  for j in ny+1:
   for i in nx+1:
    var u=float(i)/nx
@@ -70,7 +71,11 @@ func grid(nx,ny,fn):
    var dx=v[t+int(i<nx)]-v[t-int(i>0)]
    var dy=v[t+(nx+1)*int(j<ny)]-v[t-(nx+1)*int(j>0)]
    var n=dx.cross(dy).normalized()
-   norms.append(n if n.length()>.1 else Y)
+   if n.length_squared()<.5:n=Y
+   norms.append(n)
+   var tangent=dx.slide(n).normalized()
+   if tangent.length_squared()<.5:tangent=n.cross(X if absf(n.x)<.8 else Y).normalized()
+   tangents.append_array(PackedFloat32Array([tangent.x,tangent.y,tangent.z,-1. if n.cross(tangent).dot(dy)<0. else 1.]))
    if j<ny and i<nx:
     ix.append_array(PackedInt32Array([t,t+nx+1,t+1,t+1,t+nx+1,t+nx+2]))
  var arr=[]
@@ -78,6 +83,7 @@ func grid(nx,ny,fn):
  arr[Mesh.ARRAY_VERTEX]=v
  arr[Mesh.ARRAY_TEX_UV]=uv
  arr[Mesh.ARRAY_NORMAL]=norms
+ arr[Mesh.ARRAY_TANGENT]=tangents
  arr[Mesh.ARRAY_INDEX]=ix
  var m=ArrayMesh.new()
  m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
@@ -136,6 +142,7 @@ func ring(p,r,w,c,t=4,rot=Vector3.ZERO):
 func soft(p,d,r,c,t=5,rot=Vector3.ZERO):
  var key="soft"+str(d)+str(r)
  if not geo.has(key):
+  r=minf(r,.499*d[d.min_axis_index()])
   var inner=d*.5-Vector3.ONE*r
   var data=ArrayMesh.new()
   var vs=PackedVector3Array()

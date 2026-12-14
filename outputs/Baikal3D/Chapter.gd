@@ -312,9 +312,9 @@ func route_to(car,z=0.,side=0):
 
 func objective():
  if g.tunnel>0:return ["НА КРЫШЕ","Закрой штору у двери в №16",route_to(15,-9.)]
- if not g.power:return ["АВАРИЙНОЕ ПИТАНИЕ","№25    Верни свет у щита   •   F фонарь",route_to(25,6.6)]
+ if not g.power:return ["АВАРИЙНОЕ ПИТАНИЕ","№25    Верни свет у щита   •   F фонарь",route_to(25,7.5,1)]
  if letter_car()==29:return ["КОНВЕРТ","№29    Спроси Марка про сахар",route_to(29,1.5,-1)]
- if letter_car()==27:return ["КОНВЕРТ","№27    Забери у Анны письмо Марка",route_to(27,4.5)]
+ if letter_car()==27:return ["КОНВЕРТ","№27    Забери у Анны письмо Марка",route_to(27,4.5,-1)]
  if completed():return ["КАРЫМСКАЯ","Рейс продолжается","J   итоги     •     Tab   меню"]
  if not incident:
   if g.talk_index<5:
@@ -322,9 +322,9 @@ func objective():
   return ["01   /   ДВЕ ЛОЖКИ","Вернись в середину №15 до тоннеля" if g.car!=15 or g.player.position.z< -6.9 else "Слушай, что происходит на крыше",route_to(15,1.5)]
  if heard!=3:return ["02   /   ЭФИР     •     %d / 2"%heard_count(),"№14    Настрой приёмник в столовой",route_to(14,STATION_Z,1)]
  if g.blanket==17 and g.car<=17 and (g.car<17 or g.player.position.z>18.*(15-17)-.56):
-  return ["03   /   ПО ПУТИ В №30","№17    Можно взять синий плед для Анны",route_to(17,1.5,-1)]
+  return ["03   /   ПО ПУТИ В №30","№17    Синий плед для Анны на нижней полке",route_to(17,1.5,-1)]
  if g.blanket==-1 and g.car<=27:
-  return ["03   /   ПО ПУТИ В №30","№27    Передай плед Анне в лазарете",route_to(27,4.5)]
+  return ["03   /   ПО ПУТИ В №30","№27    Передай плед Анне в лазарете",route_to(27,4.5,-1)]
  if stopped and g.car==30 and not visited and g.player.position.z> -265.:
   return ["04   /   КАРЫМСКАЯ     •     СТОЯНКА","Выйди на перрон или иди к стойке",route_to(30,7.53,1)]
  return ["04   /   КАРЫМСКАЯ","№30    Проверь людей у стойки",route_to(30,STATION_Z,1)]

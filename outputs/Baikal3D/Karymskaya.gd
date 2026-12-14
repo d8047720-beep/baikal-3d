@@ -102,7 +102,10 @@ uniform vec3 paint:source_color;
 uniform bool snow;
 varying vec3 tex;
 varying vec3 loc;
+varying mat3 detail_frame;
 void vertex(){
+ detail_frame=mat3(normalize(MODELVIEW_MATRIX[0].xyz),normalize(MODELVIEW_MATRIX[1].xyz),normalize(MODELVIEW_MATRIX[2].xyz));
+
  vec3 scale=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
  tex=VERTEX*scale;
  loc=VERTEX;
@@ -125,7 +128,7 @@ void fragment(){
   METALLIC=0.;
  }
  ROUGHNESS=.49+.46*a;
- NORMAL=normalize(NORMAL+vec3(c-.5,b-.5,0.)*.29);
+ NORMAL=normalize(NORMAL+detail_frame*(vec3(c-.5,b-.5,0.)*.29));
 }
 """
 

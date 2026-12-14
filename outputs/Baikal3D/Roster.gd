@@ -44,3 +44,23 @@ func restore(data):
   a.rotation.y=0. if a.direction>0 else PI
   a.wait=clampf(row[2],0.,10.)
   a.pace=clampf(row[3],0.,1.)
+
+func crossing(z):
+ for actor in workers:
+  if absf(actor.position.z-z)<.55:return true
+ return false
+
+# Soft separation for the shoulders. The player retains control of the camera.
+func steer(pos,motion,dt):
+ if motion.length_squared()<.001:return motion
+ for actor in workers:
+  var gap=actor.position.z-pos.z
+  if absf(gap)>1.34:continue
+  var side=-actor.turn_side
+  var space=(pos.x-actor.position.x)*side
+  if space>.52:continue
+  if absf(gap)<.46 and motion.x*side<0.:motion.x=0.
+  if motion.z*gap<=0.:continue
+  motion.x=side*maxf(motion.x*side,minf(absf(motion.z)*.73,maxf(0.,.54-space)/dt))
+  if absf(gap)<.54 and space<.43:motion.z*=smoothstep(.26,.54,absf(gap))
+ return motion
