@@ -228,6 +228,8 @@ func select(i):
  menu.queue_redraw()
 
 func leave_front():
+ menu.reel.clear()
+ menu.reel.release_cast()
  menu.hide()
  compartment.noise.stop()
  compartment.hide()
@@ -243,6 +245,7 @@ func choose(i):
   0:start()
   8:menu.open(i)
   9:menu.back()
+  12:menu.preview()
   10:
    var toggle=InputEventKey.new()
    toggle.physical_keycode=KEY_V
@@ -293,6 +296,8 @@ func build(g):
  front()
 
 func silence():
+ menu.reel.release_cast()
+ compartment.noise.stop()
  for audio in [bed,steps,fx]:
   audio.stop()
   audio.stream=null
@@ -303,8 +308,7 @@ func front():
  pause=false
  menu.show()
  menu.open(0)
- compartment.show()
- compartment.camera.make_current()
+ menu.reel.display(menu.reel.current)
  yard.sun.hide()
  game.amb.volume_db=game.vol-4.
  status.text=""
@@ -379,6 +383,9 @@ func finish(outside,story=false):
  queue_free()
 
 func input_event(e):
+ if mode=="menu" and menu.browsing:
+  menu.browse_input(e)
+  return
  if mode=="menu" and e is InputEventMouse:
   menu.pointer(e)
   return
@@ -399,6 +406,7 @@ func input_event(e):
   if k==KEY_V:
    game.amb.volume_db=game.vol-4.
    menu.queue_redraw()
+  if k==KEY_F3:menu.preview()
   if k==KEY_ESCAPE:menu.back()
   if k in [KEY_UP,KEY_W]:select(menu_order[wrapi(menu_order.find(choice)-1,0,menu_order.size())])
   if k in [KEY_DOWN,KEY_S]:select(menu_order[wrapi(menu_order.find(choice)+1,0,menu_order.size())])
@@ -538,7 +546,7 @@ func advance(dt):
  if caption_time<=0.:subtitle.text=""
  for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
  if mode=="menu":
-  compartment.animate(time,dt,menu.cursor)
+  menu.reel.animate(dt,menu.cursor)
   fade.color.a=1.-smoothstep(0.,.65,age)
   if auto and age>2.5:start()
  elif mode=="visit":
