@@ -152,14 +152,16 @@ const OLD=[0,0,0,"eeeeee","000000","e1e1d6","ed3e21",1.,0]
 
 func arrange(id):
  if logos.is_empty():return
+ var treatment=LOOKS[id] if id>=0 else OLD
+ if id in reel.DEFAULTS:id=0
  var spec=LOOKS[id] if id>=0 else OLD
  var side=spec[0] if not page else 0
  wide=side>=2
  mark=spec[1]
  accent=Color(spec[6])
- var shade=Color(spec[4])
- var high=Color(spec[3])
- for pair in [["side",side],["grade",spec[2]],["gain",spec[7]],["grain",.066 if mark==3 else .039],["letterbox",spec[8]],["tone",Vector3(shade.r,shade.g,shade.b)],["second",Vector3(high.r,high.g,high.b)]]:
+ var shade=Color(treatment[4])
+ var high=Color(treatment[3])
+ for pair in [["side",side],["grade",treatment[2]],["gain",treatment[7]],["grain",.066 if mark==3 else .039],["letterbox",spec[8]],["tone",Vector3(shade.r,shade.g,shade.b)],["second",Vector3(high.r,high.g,high.b)]]:
   vignette.set_shader_parameter(pair[0],pair[1])
  var left=890 if side==1 else 105
  base=Vector2(395,209 if side==2 else 657) if wide else Vector2(left+6,443 if page else 489)
@@ -183,7 +185,7 @@ func _draw():
  if not host:return
  var pos=base
  if not page:
-  var id0=reel.index
+  var id0=0 if reel.index in reel.DEFAULTS else reel.index
   var x0=pos.x
   if id0 in [0,10,15]:
    var start=Vector2(x0,432)

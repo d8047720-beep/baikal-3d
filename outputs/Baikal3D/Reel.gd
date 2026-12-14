@@ -1,6 +1,7 @@
 extends RefCounted
 
 # A session survives returning to the title via reload_current_scene.
+const DEFAULTS=[0,1,3,7,9]
 const PATH="user://title-reel.cfg"
 const NAMES=["Последний рейс","Корона","Две ложки","Эвакуация","За стеклом","Бронепоезд","Чужая частота","Тихий лес","Ночная смена","На крыше","Броня","Пепел","Разлом","Остывший чай","На перроне","Стая","Лихорадка","Слепой свет","Город в огне","Хвост состава"]
 # Frame of reference, camera, focus, vertical FOV, roll.
@@ -8,11 +9,11 @@ const SHOTS=[
  ["yard",Vector3(5.2,1.08,6.1),Vector3(-1.85,2.38,-1.7),48.,-.045],
  ["yard",Vector3(7.5,2.87,-19.),Vector3(5.44,4.27,-22.),32.,.09],
  ["car",Vector3(-1.42,1.23,1.991),Vector3(-2.31,1.205,.744),35.,-.032],
- ["city",Vector3(4.,1.43,19.7),Vector3(7.,2.53,1.6),59.,.046],
+ ["city",Vector3(4.,1.43,19.7),Vector3(3.1,2.53,1.6),59.,.046],
  ["glass",Vector3.ZERO,Vector3.ZERO,36.,0.],
  ["yard",Vector3(-13.,1.,-11.),Vector3(0,2.84,-5.),40.,.0],
  ["car",Vector3(-.22,1.38,13.34),Vector3(1.,1.18,13.15),41.,.102],
- ["yard",Vector3(11.,1.76,-46.),Vector3(22.,2.1,-58.),38.,-.025],
+ ["yard",Vector3(11.,1.76,-46.),Vector3(16.,2.1,-58.),38.,-.025],
  ["car",Vector3(.0,1.27,6.03),Vector3(.0,1.26,-6.8),68.,0.],
  ["yard",Vector3(5.1,3.39,-7.),Vector3(-2.42,6.98,-15.49),50.,.08],
  ["yard",Vector3(5.2,1.18,1.71),Vector3(2.6,2.67,-1.98),49.,-.14],
@@ -46,12 +47,12 @@ func setup(intro):
  view.add_child(light)
  light.position=Vector3(.3,.4,-.54)
  var config=ConfigFile.new()
- if config.load(PATH)==OK:
+ if config.load(PATH)==OK and config.get_value("reel","version",0)==2:
   for id in config.get_value("reel","ids",[]):
    if id is int and id>=0 and id<20 and id not in chosen:chosen.append(id)
  if chosen.size()!=5:
-  chosen.clear()
-  return
+  chosen=DEFAULTS.duplicate()
+  config.clear()
  var previous=config.get_value("reel","last",-1)
  if Engine.has_meta("death_train_theme") and Engine.get_meta("death_train_theme") in chosen:
   current=Engine.get_meta("death_train_theme")
@@ -62,6 +63,7 @@ func setup(intro):
 func save(ids,active):
  if ids.size()!=5 or active not in ids:return false
  var config=ConfigFile.new()
+ config.set_value("reel","version",2)
  config.set_value("reel","ids",ids)
  config.set_value("reel","last",active)
  if config.save(PATH)!=OK:return false
