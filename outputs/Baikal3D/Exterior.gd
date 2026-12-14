@@ -47,7 +47,7 @@ func finish(limit=0.):
   var obj=MultiMeshInstance3D.new()
   if wagon_index>=0:
    obj.set_meta("wagon",wagon_index)
-   obj.scale.x=1.18
+
   obj.multimesh=mm
   obj.material_override=surfaces[floori(key/10.)]
   if key>=10:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -57,6 +57,9 @@ func finish(limit=0.):
  batch.clear()
 
 func part(p,d,c=IRON,r=Vector3.ZERO,key=0):
+ if wagon_index>=0:
+  if absf(p.x)<.01 and d.x>1.3:d.x+=2.04
+  elif absf(p.x)>.52 and (p.y>.67 or absf(p.x)>1.52):p.x+=signf(p.x)*1.02
  if not batch.has(key):batch[key]=[]
  batch[key].append([Transform3D(Basis.from_euler(r).scaled_local(d),p+Z*car_z),Color(c).srgb_to_linear()])
 
@@ -70,6 +73,9 @@ func bolt(p,side=false):
 func label_at(txt,p,angle,sz):
  var sign=Label3D.new()
  sign.text=txt
+ if wagon_index>=0:
+  p.x+=signf(p.x)*1.02
+  sign.set_meta("wagon",wagon_index)
  sign.position=p+Z*car_z
  sign.rotation.y=angle
  sign.font_size=96
@@ -137,11 +143,12 @@ func make(game):
   finish(152.)
   fittings(n)
   finish(67.)
- wagon_index=-1
+ wagon_index=0
  car_z=0.
  nose()
  cab_details()
  finish()
+ wagon_index=-1
  landscape()
  flurries()
  yard_test="--yard-test" in OS.get_cmdline_user_args()
@@ -282,7 +289,7 @@ func nose():
    part(Vector3(s*1.217,y+.195,.782-j*.104),Vector3(1.052,.049,.156),RIM)
    for i in [-1,1]:bolt(Vector3(s*1.217+i*.412,y,.899-j*.104))
   for i in [-1,1]:
-   part(Vector3(s*1.226+i*.486,2.334,.71),Vector3(.088,1.242,.184),RIM,-X*.294)
+   part(Vector3(s*1.226+i*.486,3.21,.71),Vector3(.088,1.242,.184),RIM,-X*.294)
   part(Vector3(s*1.263,1.605,.869),Vector3(.592,.381,.151),DARK)
   part(Vector3(s*.421,1.59,.879),Vector3(.372,.416,.218),RIM)
   for i in [-1,1]:bolt(Vector3(s*.421+i*.131,1.59,.997))
@@ -546,8 +553,8 @@ func walk(dt):
  var next=p+step
  next.x=clampf(next.x,-13.6,13.6)
  next.z=clampf(next.z,-571.,20.)
- if next.z<2.11 and next.z> -558.41 and absf(next.x)<2.334:
-  if absf(p.x)>=2.334:next.x=signf(p.x)*2.334
+ if next.z<2.11 and next.z> -558.41 and absf(next.x)<3.21:
+  if absf(p.x)>=3.21:next.x=signf(p.x)*3.21
   else:next.z=2.11 if p.z>0 else -558.41
  bob+=step.length()*2.6
  next.y=lerpf(p.y,(.967 if Input.is_physical_key_pressed(KEY_CTRL) else 1.676)+sin(bob)*.026*v.length(),minf(1.,dt*10.))

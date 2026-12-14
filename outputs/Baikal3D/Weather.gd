@@ -31,7 +31,7 @@ func start(train):
   snow.amount=1050
   snow.lifetime=1.44
   snow.preprocess=1.3
-  snow.position=Vector3(3.43*side,2.,0)
+  snow.position=Vector3(4.53*side,2.,0)
   snow.direction=Vector3(0,-.17,1)
   snow.spread=1.5
   snow.gravity=Vector3(0,-.76,0)

@@ -9,6 +9,26 @@ func press(g,key):
  e.pressed=true
  g._input(e)
 
+func tune(g):
+ var c=g.watch.console
+ for step in 2:
+  if c.mode=="":break
+  for i in 80:
+   if absf(c.value-c.target)<.015:break
+   press(g,KEY_D if c.target>c.value else KEY_A)
+  for i in 9:g.watch.tick(.1)
+ assert(c.mode=="")
+
+func scan(g):
+ press(g,KEY_R)
+ var c=g.watch.console
+ assert(c.mode=="scan" and not g.watch.scanned)
+ for i in 25:
+  g.watch.tick(.05)
+  if absf(c.value-c.target)<.09:break
+ press(g,KEY_R)
+ assert(g.watch.scanned and c.mode=="")
+
 func run():
  var g=load("res://train.tscn").instantiate()
  root.add_child(g)
@@ -27,22 +47,23 @@ func run():
  if DisplayServer.get_name()!="headless":
   for i in 6:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../watch.jpg")
- assert(w.interval>=180 and w.interval<=300)
+ assert(w.interval>=59 and w.interval<=85)
  press(g,KEY_J)
  assert(not g.running)
  press(g,KEY_J)
  for id in ["sanka","receiver","sanka","driver","orlov"]:
   g.selected=id
   press(g,KEY_E)
+  if id=="receiver":tune(g)
  assert(w.requests.radio==3 and w.requests.ledger==0 and w.requests.repair==0)
  w.requests.quiet=0.
  w.station()
- press(g,KEY_R)
+ scan(g)
  press(g,KEY_R)
  assert(w.requests.ledger==1)
  w.queue[0][1]=true
  w.admit(true)
- press(g,KEY_R)
+ scan(g)
  assert(w.requests.ledger==2)
  while w.queue.size():w.admit(false)
  w.carriers[0][1]=0.
@@ -77,7 +98,9 @@ func run():
   for i in 4:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../watch-yard.jpg")
  g.yard.view.position=w.marker.position+Vector3.RIGHT
- w.jobs[0].work=3.
+ press(g,KEY_E)
+ assert(w.console.mode=="dial")
+ tune(g)
  w.tick(.1)
  assert(not w.outside() and w.cleared==1)
  assert(w.requests.repair==1)
@@ -91,6 +114,7 @@ func run():
  g.blanket=-1
  g.selected="doctor"
  press(g,KEY_E)
+ tune(g)
  assert(w.requests.clinic)
  w.station()
  w.queue[0][1]=true
@@ -100,10 +124,20 @@ func run():
  g.car=12
  g.player.position.z=w.center(12)
  g.stream_rooms()
- w.jobs=[{"n":12,"kind":1,"left":55.,"work":3.}]
+ w.dispatch(2,12)
  w.dispatch()
  assert(w.jobs.size()==2 and w.jobs[1].n==13)
  w.tick(.1)
+ press(g,KEY_E)
+ assert(w.console.mode=="wire")
+ var board=w.console
+ press(g,KEY_1)
+ press(g,KEY_1+(board.order.find(0)+1)%board.count)
+ assert(board.plugs.is_empty())
+ for i in board.count:
+  press(g,KEY_1+i)
+  press(g,KEY_1+board.order.find(i))
+ for i in 5:w.tick(.1)
  assert(w.cleared==2 and w.jobs.size()==1)
  w.breach(19)
  w.cut()
@@ -114,7 +148,7 @@ func run():
  w.calm=0.
  w.requests.quiet=0.
  w.tick(.1)
- assert(w.jobs.size()==1 and w.interval>=180.)
+ assert(w.jobs.size()==1 and w.interval>=105.)
  var delay=w.interval
  for i in 100:w.tick(.1)
  assert(w.interval==delay and w.jobs.size()==1)

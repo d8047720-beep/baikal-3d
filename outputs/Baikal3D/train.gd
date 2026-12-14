@@ -70,6 +70,16 @@ var heading
 var objective_line
 
 func guidance(dt,location,job=""):
+ if watch.active and not watch.outside():
+  heading.text=watch.requests.title
+  if not heading.has_meta("tracking"):
+   heading.add_theme_font_size_override("font_size",19)
+   heading.set_meta("tracking",true)
+  heading.modulate=Color("f3c27b")
+  objective_line.text=watch.requests.prompt_line
+  objective_line.modulate=Color.WHITE
+  top.visible=Input.is_key_pressed(KEY_ALT)
+  return
  if location!=place:
   place=location
   place_age=0.
@@ -89,7 +99,7 @@ func guidance(dt,location,job=""):
   objective_line.text+="    ·    "+chapter.objective()[2]
 
 func seat():
- if car!=15 or absf(player.position.z-1.96)>2.35:
+ if not seated and (car!=15 or absf(player.position.z-1.96)>2.35):
   announce("Подойди к столику в середине вагона №15.")
   return
  seated=not seated
@@ -102,7 +112,7 @@ func seat():
  else:
   yaw=saved_yaw
   pitch=saved_pitch
-  announce("Снова в проходе.",1.5)
+  if timer<=0:announce("Снова в проходе.",1.5)
 func talk():
  tea=power
  update_all()
@@ -148,6 +158,7 @@ func setup_material():
 shader_type spatial;
 render_mode cull_disabled;
 uniform float glow = 0.;
+uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D pat : repeat_enable, filter_linear_mipmap;
 varying vec3 P;
 varying vec3 tint;
@@ -168,7 +179,7 @@ void fragment(){
  float wear=smoothstep(.57,.84,stain*.45+f*.42+grit*.26);
  vec3 base=mix(tint,vec3(.23,.115,.058),wear*.47);
  ALBEDO=base*(.55+f*.56+grit*.38)*(.6+.4*smoothstep(0.,.32,P.y));
- float dist=length((P-vec3(-1.21,1.49,1.5))*vec3(1.,.75,1.));
+ float dist=length((P-vec3(-2.23,1.49,1.5))*vec3(1.,.75,1.));
  float warm=pow(max(0.,1.-dist/1.94),2.);
  EMISSION=base*vec3(2.4,1.12,.34)*glow*warm;
  ROUGHNESS=.52+.43*f;
@@ -198,6 +209,26 @@ void fragment(){
   METALLIC=.69;
   ROUGHNESS=.27+.31*f;
  }
+ // Mirror the quadrants of the train's material atlas at their seams.
+ bool cloth=surface_id>.5 && surface_id<1.5;
+ bool wood=surface_id>1.5 && surface_id<2.5;
+ vec2 frequency=wood ? vec2(.52,1.3) : (cloth ? vec2(.9,1.7) : vec2(.66));
+ vec2 cell=abs(fract(q*frequency*.5)*2.-1.);
+ vec2 quadrant=wood ? vec2(.5,0.) : (cloth ? vec2(0.,.5) : vec2(0.));
+ vec3 detail=texture(atlas,quadrant+.008+cell*.483).rgb;
+ float luma=dot(detail,vec3(.23,.66,.11));
+ vec3 worn=tint*(cloth ? (.52+1.18*luma) : (.57+3.45*luma));
+ float chips=smoothstep(.04,.137,detail.r-detail.g);
+ if(!wood && !cloth && surface_id<.5)worn=mix(worn,detail*.86,chips*.64);
+ ALBEDO=mix(ALBEDO,worn,cloth?.47:wood?.53:surface_id<.5?.6:.16);
+ if(cloth && P.y<.03){
+  float mid=1.-smoothstep(.0,.63,abs(P.x));
+  float scuff=smoothstep(.31,.77,grit*.28+f*.42+luma*.57);
+  ALBEDO=mix(ALBEDO*1.25,vec3(.26,.196,.12),mid*scuff*.26);
+ }
+ float occ=1.-.33*smoothstep(1.9,2.7,abs(P.x))*(1.-smoothstep(.01,.53,P.y));
+ ALBEDO*=occ;
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(grit-.5,luma-.18,f-.5)*(cloth?.18:.12));
 }
 """
  metal=ShaderMaterial.new()
@@ -419,6 +450,8 @@ func door(n):
  doors[n]=b
  var mat=StandardMaterial3D.new()
  mat.albedo_color=Color("385449")
+ mat.roughness=.54
+ mat.metallic=.23
  mesh(b,Vector3.ZERO,Vector3(1.16,2.16,.067),mat)
  var rim=StandardMaterial3D.new()
  rim.albedo_color=Color("142023")
@@ -427,8 +460,15 @@ func door(n):
  for k in [-1,1]:
   var t=Label3D.new()
   b.add_child(t)
+  for side in [-1,1]:
+   mesh(b,Vector3(side*.464,0,k*.041),Vector3(.034,2.11,.02),paint("273c3e"))
+   for h in [-.89,-.59,.07,.85]:
+    mesh(b,Vector3(side*.464,h,k*.061),Vector3(.044,.045,.02),paint(BRASS),2)
+   mesh(b,Vector3(0,side*.36+.4,k*.047),Vector3(.69,.027,.016),paint(BRASS))
+  for j in 4:
+   mesh(b,Vector3(0,-.8+j*.07,k*.048),Vector3(.47,.043,.027),paint(BLACK))
   t.text=pad_num(n+1 if k==1 else n)
-  t.position=Vector3(0,.4,k*.055)
+  t.position=Vector3(0,.4,k*.068)
   t.rotation.y=0 if k==1 else PI
   t.font_size=96
   t.pixel_size=.003
@@ -618,7 +658,7 @@ func stream_rooms():
  for i in range(maxi(0,car-1),mini(watch.tail+1,car+2)):
   if not loaded.has(i):
    room(i)
-   loaded[i].scale.x=1.18
+   preload("res://Carriage.gd").build(self,i)
    watch.populate(i)
 
 func label_at(x,y,w,h,fs):
@@ -679,6 +719,7 @@ func _ready():
  setup_material()
  lining=preload("res://Frames.gd").new().init(self)
  sleeper=preload("res://Fifteen.gd").new().init(self)
+ metal.set_shader_parameter("atlas",sleeper.mat.get_shader_parameter("atlas"))
  add_child(player)
  var cs=CollisionShape3D.new()
  cs.shape=CapsuleShape3D.new()
@@ -693,7 +734,7 @@ func _ready():
  cam.near=.035
  cam.position.y=1.62
  cam.add_child(aim)
- aim.target_position=Vector3(0,0,-2.35)
+ aim.target_position=Vector3(0,0,-2.78)
  aim.add_exception(player)
  cam.add_child(torch)
  torch.position=Vector3(.15,-.11,0)
@@ -894,6 +935,7 @@ func _input(e):
   yard.input_event(e)
   return
  if e is InputEventMouseMotion:
+  if e.relative.length()>550. or (watch.active and watch.draw_age<.14):return
   if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
   yaw-=e.relative.x*.0022
   pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
@@ -1053,6 +1095,7 @@ func interact():
    effect(.72)
 
 func _physics_process(dt):
+ if watch.console.mode!="":return
  if intro:
   return
  if not running:return
@@ -1093,18 +1136,20 @@ func _physics_process(dt):
   var was=b.position.x
   var left=maxf(0,door_open.get(i,0.)-dt)
   door_open[i]=left
-  var target=1.205 if distance<1.85 or left>0 else 0.
+  var target=1.81 if distance<2.26 or left>0 else 0.
   if i==15 and tunnel>0:
    # Never close the sliding panel through a crew member crossing the threshold.
-   target=1.205 if roster.crossing(b.global_position.z) else 0.
-  b.position.x=move_toward(was,target,dt*4.3)
+   target=1.81 if roster.crossing(b.global_position.z) else 0.
+  b.position.x=move_toward(was,target,dt*5.45)
   if was==0 and target>0 and distance<5.:effect(.59)
  bob+=dt*speed*3.1
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
- cam.position=center.lerp(player.to_local(Vector3(-.622,1.282,2.415)),smoothstep(0.,1.,sitmix))
+ cam.position=center.lerp(player.to_local(Vector3(-1.72,1.282,2.415)),smoothstep(0.,1.,sitmix))
  if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
- if not chapter.stopped:ride.step(self,dt)
+ if not chapter.stopped:
+  ride.step(self,dt)
+  preload("res://Carriage.gd").sway(self)
  else:cam.rotation.z=0.
  if cup:hands.advance(dt,v.length())
  hands.hold_light(dt,v.length())
@@ -1226,6 +1271,7 @@ func _process(_delta):
   intro.advance(_delta)
   return
  watch.tick(_delta)
+ if watch.console.mode!="":return
  chapter.advance(_delta)
  if chapter.mode!="":return
  if yard and yard.active:

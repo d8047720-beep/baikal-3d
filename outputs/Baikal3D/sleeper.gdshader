@@ -15,7 +15,7 @@ void vertex(){
  tint=COLOR.rgb;
  id=floor(COLOR.a*32.+.5);
  if(abs(id-2.)<.1){
-  vec3 d=(p-vec3(1.145,.84,1.84))*vec3(3.9,3.8,2.1);
+  vec3 d=(p-vec3(2.165,.84,1.84))*vec3(3.9,3.8,2.1);
   VERTEX.y+=breathing*exp(-dot(d,d));
  }
 }

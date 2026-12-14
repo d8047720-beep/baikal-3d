@@ -120,3 +120,26 @@ func solve_leg(side,ankle,roll):
  orient("Thigh"+side,Quaternion(legs[side][0],knee.normalized()))
  orient("Shin"+side,Quaternion(legs[side][1],(axis*dist-knee).normalized()))
  orient("Boot"+side,Quaternion(Vector3.RIGHT,roll))
+
+func strike_pose(lunge,recoil):
+ if lunge<=0 and recoil<=0:return
+ pose("Spine",Vector3(.26+lunge*.39-recoil*.54,-.22*lunge,.16*recoil))
+ for side in [".L",".R"]:
+  var sign_x=1 if side==".L" else -1
+  var arm=lunge if (runner_id%2==0)==(sign_x==1) else .58*lunge
+  var wrist=Vector3(sign_x*(.27-.13*arm),-.49+.28*arm-.19*recoil,.32+.44*arm-.13*recoil)
+  reach_arm(side,wrist,Vector3(.43*sign_x,-.49,-.19),Quaternion.from_euler(Vector3(-.6,.1*sign_x,0)))
+
+func passenger_pose(dt,player_pos,pleading,panic):
+ var t=clock+runner_id*1.72
+ var gap=to_local(player_pos)
+ var near=1.-smoothstep(1.,4.,gap.length())
+ var shake=sin(12.*t)*(.039 if panic else .007)
+ var shiver=.5+.5*cos(t*1.27)
+ var raise_hand=.7+.28*sin(5.*t) if pleading else .5*shiver if panic else 0.
+ var lean=.17+.069*sin(2.*t)+.19*float(panic)
+ pose("Spine",Vector3(lean,0,.055*sin(t)+shake))
+ var look=clampf(atan2(gap.x,gap.z),-.94,.94)*near
+ face(dt,Vector3(.22-.22*near+.12*sin(2.5*t)+shake,look+.14*cos(t),.063),.38 if panic else .18*shiver,.19*shiver)
+ reach_arm(".R",Vector3(-.25+.13*shiver,.68+.58*raise_hand,.235+.14*raise_hand),Vector3(-.37,.64,-.22),Quaternion.from_euler(Vector3(-.25,0,-.2)))
+ reach_arm(".L",Vector3(.18-.19*shiver,.79+.09*shiver,.3),Vector3(.39,.66,-.16),Quaternion.from_euler(Vector3(.1,-.4,0)))

@@ -127,8 +127,8 @@ func reach(node,n):
  var found=false
  for offset in [0.,-.66,.66,-1.15,1.15]:
   for height in [1.61,1.13]:
-   var start=Vector3(0,height,p.z+offset)
-   if start.distance_to(p)>2.35:continue
+   var start=Vector3(signf(p.x)*1.02,height,p.z+offset)
+   if start.distance_to(p)>g.aim.target_position.length():continue
    var h=ray(start,p)
    if h and h.collider==node:
     found=true
@@ -164,7 +164,7 @@ func focus(n,offset,point,action):
  var base=18.*(15-n)
  g.seated=false
  g.sitmix=0.
- g.player.position=Vector3(0,.01,base+offset)
+ g.player.position=Vector3(1.02*signf(point.x),.01,base+offset)
  var delta=point-Vector3(0,1.61,offset)
  g.yaw=atan2(-delta.x,-delta.z)
  g.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
@@ -233,7 +233,9 @@ func run():
   await hold(3)
   scan(room)
   visited.append(n)
-  for x in [-.27,0.,.27]:
+  var deck=ray(Vector3(0,.24,z),Vector3(0,-.2,z))
+  check(not deck.is_empty() and deck.collider.get_child(0).shape.size.x>=5.43,"deck width "+str(n))
+  for x in [-1.12,-.27,0.,.27,1.12]:
    for step in 72:
     var at=Vector3(x,.24,z-8.875+.25*step)
     var h=ray(at,at-Vector3.UP*.43)
@@ -245,9 +247,9 @@ func run():
     check(hit and absf(hit.position.z-z)>=(7.1 if n==0 and s==1 else 8.67),"aisle "+str(n))
   if n<30:
    check(g.doors.has(n),"door "+str(n))
-   g.doors[n].position.x=1.205
+   g.doors[n].position.x=1.81
    await hold(1)
-   for x in [-.29,0.,.29]:
+   for x in [-.72,-.29,0.,.29,.72]:
     var at=Vector3(x,1.1,z-8.4)
     check(ray(at,at-Vector3.BACK*1.2).is_empty(),"open door "+str(n))
   for body in room.find_children("*","StaticBody3D",true,false):reach(body,n)

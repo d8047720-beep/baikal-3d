@@ -263,6 +263,7 @@ func build(g):
    prop.hide()
  car=self
  yard.add_child(self)
+ position.x=-.71
  position.z=-558.
  rotation.y=PI
  rng.seed=3018

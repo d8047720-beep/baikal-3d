@@ -1,0 +1,87 @@
+extends SceneTree
+var g
+var w
+func _initialize():
+ run.call_deferred()
+func press(k):
+ var ev=InputEventKey.new()
+ ev.physical_keycode=k
+ ev.keycode=k
+ ev.pressed=true
+ g._input(ev)
+func snap(id):
+ for i in 6:await process_frame
+ if "--shots" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
+  await RenderingServer.frame_post_draw
+  root.get_texture().get_image().save_jpg("res://../../../ride-"+id+".jpg",.92)
+func visit(n,z):
+ g.car=n
+ g.seated=false
+ g.sitmix=0
+ g.stream_rooms()
+ g.player.position=Vector3(0,.01,w.center(n)+z)
+ g.yaw=0.
+ g.pitch=-.1
+func run():
+ g=load("res://train.tscn").instantiate()
+ root.add_child(g)
+ await process_frame
+ press(KEY_ENTER)
+ press(KEY_ENTER)
+ w=g.watch
+ visit(15,3.54)
+ await snap("start")
+ press(KEY_SPACE)
+ for i in 42:await physics_frame
+ await snap("tea")
+ assert(g.selected=="sanka")
+ press(KEY_E)
+ press(KEY_SPACE)
+ await snap("stand")
+ assert(w.requests.radio==1 and "приёмник" in w.requests.prompt_line)
+ visit(14,3.)
+ await snap("dining")
+ g.selected="receiver"
+ press(KEY_E)
+ await snap("radio")
+ press(KEY_ESCAPE)
+ w.dispatch(2,14)
+ g.player.position.z=w.center(14)
+ press(KEY_E)
+ await snap("wire")
+ press(KEY_1)
+ press(KEY_1+w.console.order.find(0))
+ await snap("wire2")
+ press(KEY_ESCAPE)
+ w.finish_job(w.jobs[0])
+ visit(17,6.)
+ await snap("berth")
+ visit(15,3.54)
+ g.timer=0.
+ w.requests.call_in=0.
+ w.tick(.1)
+ assert(w.requests.helper_state==1)
+ visit(15,-6.)
+ press(KEY_C)
+ assert(w.requests.helper_state==2)
+ visit(16,6.)
+ await snap("parcel")
+ assert(is_instance_valid(w.requests.parcel))
+ press(KEY_C)
+ assert(w.requests.helper_state==3)
+ visit(15,-6.)
+ press(KEY_C)
+ assert(w.requests.helped==1)
+ visit(15,3.54)
+ w.breach(15)
+ w.breach(15)
+ press(KEY_2)
+ await snap("rush")
+ w.attack()
+ await snap("shot")
+ for t in w.threats.duplicate():w.remove_enemy(t)
+ w.dispatch(3,18)
+ press(KEY_B)
+ await snap("yard")
+ print("PLAY PASS")
+ g.shutdown()

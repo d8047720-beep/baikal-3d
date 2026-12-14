@@ -254,6 +254,9 @@ func animate(dt):
  var alarm=tunnel and elapsed>.55
  var flinch=smoothstep(.55,.65,elapsed)*(1.-smoothstep(.68,1.36,elapsed))
  var speech=g.voice.mouth() if speaking else 0.
+ if g.watch.active and g.watch.requests.speaker=="Санька" and g.watch.requests.speaker_time>0.:
+  speaking=true
+  speech=.13+.63*absf(sin(clock*10.4)*sin(clock*6.3))
  var busy=tunnel or speaking or (g.info.text.begins_with("Дима") and g.timer>0.)
  if busy:
   routine=0.

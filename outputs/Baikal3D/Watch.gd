@@ -1,4 +1,13 @@
 extends Node
+var console=preload("res://Instruments.gd").new()
+var mood=preload("res://Atmosphere.gd").new()
+var hurt_lock=0.
+var serial=0
+var windup=0.
+var draw_age=0.
+var finishes={}
+var zoom=0.
+var switch_age=0.
 var requests=preload("res://Requests.gd").new()
 var calm=0.
 const TASKS=["Привод шлюза","Фильтр вентиляции","Реле освещения","Заряд генератора","Наружный уплотнитель"]
@@ -15,8 +24,8 @@ var threats=[]
 var carriers=[]
 var caches={}
 var stage=0
-var arrival=370.
-var interval=randf_range(180.,300.)
+var arrival=215.
+var interval=randf_range(60.,85.)
 var exposure=0.
 var cut_from=0
 var health=100
@@ -35,7 +44,7 @@ var murmur=4.
 var cries=[]
 var voices=AudioStreamPlayer.new()
 var warning=false
-var next_intrusion=randf_range(105.,145.)
+var next_intrusion=randf_range(100.,135.)
 var marker
 var walkers=[]
 var cleared=0
@@ -48,6 +57,8 @@ func surface(c):
  return game.paint(c)
 
 func _ready():
+ add_child(console)
+ add_child(mood)
  add_child(audio)
  add_child(voices)
 
@@ -73,8 +84,11 @@ func start(g):
  sheet.hide()
  cries=[lament(132.,false),lament(265.,true)]
  equip()
+ mood.reparent(layer)
+ mood.setup(self)
  requests.setup(self)
- tell("J   просьбы экипажа     •     F1   управление",9.)
+ console.reparent(layer)
+ console.setup(self)
  for n in g.loaded:populate(n)
 
 func panel(parent,x,y,w,h,fs):
@@ -128,7 +142,50 @@ func sound(id,p=1.):
  audio.stream=game.voice.clip(id)
  if DisplayServer.get_name()!="headless":audio.play()
 
+func finish_material(tint,timber=false):
+ if not finishes.has(tint):
+  var sh=Shader.new()
+  sh.code="""
+shader_type spatial;
+uniform sampler2D pat : repeat_enable, filter_linear_mipmap;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 dye : source_color;
+uniform bool wood;
+varying vec3 local;
+void vertex(){local=VERTEX;}
+void fragment(){
+ vec2 uv=UV;
+ float streak=texture(pat,uv*vec2(4.,.78)).r;
+ float grit=texture(pat,uv*7.).r;
+ float grain=texture(pat,vec2(uv.x*11.+streak*.67,uv.y*.73)).r;
+ vec3 detail=texture(atlas,vec2(.01,.01)+(wood?vec2(.5,.0):vec2(.0))+.48*uv).rgb;
+ float worn=smoothstep(.57,.74,.38*grit+.29*streak+.38*grain);
+ vec3 d=abs(.5-abs(local));
+ float edge=1.-smoothstep(.0,.053,min(max(d.x,d.y),min(max(d.x,d.z),max(d.y,d.z))));
+ if(wood){
+  ALBEDO=dye*(.3+grain*.92+detail.g*3.1)+vec3(.081,.037,.011)*worn;
+  ROUGHNESS=.52+.3*grit;
+ } else {
+  vec3 base=dye*(.42+.47*grain+detail.g*4.);
+  ALBEDO=mix(base,vec3(.24,.193,.13),.45*worn+.32*edge);
+  ROUGHNESS=.32+.4*grit;
+  METALLIC=.51;
+ }
+ NORMAL=normalize(NORMAL+.135*vec3(grit-.5,grain-.5,streak-.5));
+}
+"""
+  var mat=ShaderMaterial.new()
+  mat.shader=sh
+  mat.set_shader_parameter("pat",game.metal.get_shader_parameter("pat"))
+  mat.set_shader_parameter("atlas",game.metal.get_shader_parameter("atlas"))
+  mat.set_shader_parameter("wood",timber)
+  mat.set_shader_parameter("dye",Color(tint))
+  finishes[tint]=mat
+ return finishes[tint]
+
 func equip():
+ switch_age=.32
+ windup=0.
  if viewmodel:viewmodel.queue_free()
  viewmodel=Node3D.new()
  game.cam.add_child(viewmodel)
@@ -142,22 +199,43 @@ func equip():
   var bat=MeshInstance3D.new()
   viewmodel.add_child(bat)
   bat.mesh=wood
-  bat.material_override=surface("794731")
+  bat.material_override=finish_material("794731",true)
   bat.rotation.x=-PI/2
   for i in 3:
-   game.mesh(viewmodel,Vector3(0,0,-.26+i*.026),Vector3(.084,.013,.084),surface("3b3028"),1).rotation.x=-PI/2
+   game.mesh(viewmodel,Vector3(0,0,-.26+i*.026),Vector3(.084,.013,.084),game.hands.leather,1).rotation.x=-PI/2
  else:
-  game.mesh(viewmodel,Vector3.ZERO,Vector3(.052,.058,length),surface("313738"))
-  game.mesh(viewmodel,Vector3(0,-.066,length*.36),Vector3(.046,.13,.07),surface("503628"))
+  game.mesh(viewmodel,Vector3.ZERO,Vector3(.052,.058,length),finish_material("353f40"))
+  game.mesh(viewmodel,Vector3(0,-.066,length*.36),Vector3(.046,.13,.07),finish_material("503628",true))
   game.mesh(viewmodel,Vector3(0,.034,-length*.42),Vector3(.008,.015,.013),surface("ba995b"))
-  if weapon==2:game.mesh(viewmodel,Vector3(0,-.038,-.055),Vector3(.063,.05,.22),surface("785038"))
+  if weapon==2:game.mesh(viewmodel,Vector3(0,-.038,-.055),Vector3(.063,.05,.22),finish_material("785038",true))
+  var trim=finish_material("82705a")
+  for i in 6:
+   game.mesh(viewmodel,Vector3(0,.002,length*.43-.009*i),Vector3(.053,.056,.003),trim)
+  game.mesh(viewmodel,Vector3(0,.028,0),Vector3(.042,.012,length*.95),finish_material("222f30"))
+  game.mesh(viewmodel,Vector3(0,.031,length*.46),Vector3(.043,.008,.009),surface("78d697"))
+ var glove=game.hands.right.duplicate()
+ viewmodel.add_child(glove)
+ glove.position=Vector3(-.092,-.069,length*.36) if weapon else Vector3(-.092,0,.20)
+ glove.rotation.x=.17 if weapon else .8
+ glove.scale=Vector3.ONE*.93
+ if weapon==2:
+  var left=game.hands.left.duplicate()
+  viewmodel.add_child(left)
+  left.position=Vector3(.046,-.06,-.095)
  pose()
 
 func pose():
- var kick=sin(PI*clampf(delay/[.65,.32,1.05][weapon],0,1))
- viewmodel.position=Vector3(.25-kick*(.32 if weapon==0 else 0.),-.24+.05*kick,-.50+.09*kick)
- viewmodel.rotation=Vector3(.64-kick if weapon==0 else kick*.19,.16,.09)
- viewmodel.visible=not game.cup and not outside() and queue.is_empty() and lost=="" and not game.seated
+ var cycle=[.65,.32,1.05][weapon]
+ var u=clampf(1.-delay/cycle,0.,1.)
+ var kick=sin(PI*sqrt(u))*(1.-u) if weapon else 0.
+ var swing=smoothstep(.04,.31,u)*(1.-smoothstep(.42,.95,u)) if not weapon else 0.
+ var walk=minf(1.,Vector2(game.player.velocity.x,game.player.velocity.z).length()*.29)
+ var breath=.004*sin(draw_age*2.7)+walk*.013*sin(game.bob*1.35)
+ var lift=switch_age/.32
+ var aim=zoom
+ viewmodel.position=Vector3(.235*(1.-aim)-swing*.45+walk*.011*cos(game.bob*.63),-.168+breath+kick*.069-lift*.305-swing*.035,-.46+kick*.14-.08*swing)
+ viewmodel.rotation=Vector3(.64-swing*.82 if weapon==0 else .085+kick*(.23 if weapon==1 else .41) ,lerpf(.28,.11,aim)+.57*swing,-.07-.14*lift+swing*1.04+kick*.065)
+ viewmodel.visible=not game.cup and not outside() and queue.is_empty() and lost=="" and not game.seated and console.mode==""
 
 func outside():
  return active and game.yard and game.yard.active
@@ -178,12 +256,12 @@ func populate(n):
  for i in mini(people[n],6):
   var a=person(group,n+i,false)
   var side=1 if i%2 else -1
-  var p=Vector3(side*.69,0,[-6.85,6.85,-5.7,5.7,-4.55,4.55][i])
+  var p=Vector3(side*1.25,0,[-6.85,6.85,-5.7,5.7,-4.55,4.55][i])
   a.scale.x/=room.scale.x
   a.move_runner(0.,p,Vector3(-side,0,.4),Vector3.ONE*100,false)
  if caches.has(n):
-  game.mesh(group,Vector3(.55,.17,3.),Vector3(.38,.34,.45),surface("65532f"))
-  game.mesh(group,Vector3(.55,.35,3.),Vector3(.09,.025,.44),surface("e3b75b"))
+  game.mesh(group,Vector3(1.24,.17,3.),Vector3(.38,.34,.45),surface("65532f"))
+  game.mesh(group,Vector3(1.24,.35,3.),Vector3(.09,.025,.44),surface("e3b75b"))
  if n==tail:
   game.mesh(group,Vector3(0,1.25,-8.88),Vector3(2.,2.5,.1),surface("343e3b"))
 
@@ -200,9 +278,14 @@ func center(n):
 
 func breach(n):
  if n>tail:return
- threats.append({"n":n,"z":center(n)-5.,"hp":100,"bite":1.5,"spread":27.,"actor":null})
+ serial+=1
+ var side=[0.,.78,-.78][(serial-1)%3]
+ var row=threats.filter(func(t):return t.n==n).size()
+ var z=center(n)-5.+minf(4.,row*.83)
+ if absf(z-game.player.position.z)<2.8:z=center(n)+4.
+ threats.append({"n":n,"z":z,"x":side,"hp":100,"bite":1.+.27*(serial%3),"spread":27.,"actor":null,"id":serial,"stun":0.,"phase":randf()*3.,"chasing":false})
  sound("growl")
- tell("Прорыв в №%02d    /    Доберись до вагона или отцепи хвост"%n)
+ tell("Прорыв в №%02d    /    Защити людей"%n if game.car==n else "Прорыв в №%02d    /    Доберись до вагона или отцепи хвост"%n)
 
 func next_stop():
  return STOPS[stage%STOPS.size()]
@@ -216,13 +299,13 @@ func dispatch(kind=randi_range(0,4),n=0):
   if n==jobs[0].n:return
   kind=randi_range(0,2)
   jobs[0].left+=12.
- jobs.append({"n":n,"kind":kind,"left":maxf(75.,100.-stage*3.)+(20. if requests.repair==2 else 0.)+absf(game.player.position.z-center(n))/3.5,"work":0.})
+ jobs.append({"n":n,"kind":kind,"left":maxf(75.,100.-stage*3.)+(20. if requests.repair==2 else 0.)+absf(game.player.position.z-center(n))/3.5})
  sound("alert")
  if kind>=3:
   exposure=24.
   marker=Node3D.new()
   game.yard.add_child(marker)
-  marker.position=Vector3(2.22,1.4,-18*n-9)
+  marker.position=Vector3(2.91,1.4,-18*n-9)
   game.mesh(marker,Vector3.ZERO,Vector3(.4,.96,.8),surface("343c38"))
   game.mesh(marker,Vector3(.22,.15,0),Vector3(.05,.12,.58),surface("ffbb65"))
   var lamp=OmniLight3D.new()
@@ -262,6 +345,7 @@ func enter_yard():
   walkers.append(a)
 
 func fail(reason):
+ if console.mode!="":console.close()
  lost=reason
  sheet.show()
  sheet.text="АС–001     /     СВЯЗЬ ПОТЕРЯНА\n\n"+reason+"\n\nОстановок  %d     •     Ремонтов  %d\n\nTab    главное меню"%[stage,cleared]
@@ -271,7 +355,7 @@ func fail(reason):
 
 func station():
  stage+=1
- arrival=maxf(285.,390.-stage*12.)
+ arrival=randf_range(210.,260.)
  requests.isolation=requests.clinic and tail>=27
  var names=NAMES.duplicate()
  names.shuffle()
@@ -306,7 +390,7 @@ func admit(yes,isolated=false):
  if queue.is_empty():
   sheet.hide()
   game.running=true
-  calm=60.
+  calm=35.
   tell("Отправление   /   Пассажиров  %d"%population())
  else:manifest()
 
@@ -361,40 +445,61 @@ func remove_enemy(t):
  threats.erase(t)
 
 func attack():
- if delay>0 or game.cup or game.seated:return
+ if delay>0 or windup>0:return
+ if game.cup or game.seated:
+  tell("R   поставь кружку" if game.cup else "Пробел   сначала встань")
+  return
  if stock[weapon]<=0:
-  tell("Бита сломана   /   M   найти мастерскую" if weapon==0 else "Нет патронов")
+  tell("Бита сломана   /   M   найти мастерскую" if weapon==0 else "Нет патронов   /   M   тайники")
+  sound("relay",.7)
   return
  delay=[.65,.32,1.05][weapon]
  stock[weapon]-=1
- sound("slam" if weapon else "step",[.74,1.58,.88][weapon])
+ mood.report(weapon)
  if weapon==0:
   hits+=1
   if randf()<.07/(1.+.32*hits):stock[0]=0
+  windup=.145
+ else:resolve_attack()
+
+func resolve_attack():
  var best=null
  var range_left=[2.45,15.,10.][weapon]
  var part=""
+ var origin=game.cam.global_position
+ var aim=-game.cam.global_basis.z
+ var horizontal=Vector3(aim.x,0,aim.z)
+ if horizontal.length_squared()<.005:return
  for t in threats:
-  if t.n!=game.car:continue
-  var offset=Vector3(0,0,t.z)-game.cam.global_position
-  var aim=-game.cam.global_basis.z
-  var d=offset.dot(Vector3(aim.x,0,aim.z))/maxf(.01,1.-aim.y*aim.y)
+  if not game.loaded.has(t.n):continue
+  var offset=Vector3(t.x,0,t.z)-origin
+  var d=offset.dot(horizontal)/horizontal.length_squared()
+  if d<0 or d>range_left:continue
   var miss=aim*d-offset
-  if d<0 or d>range_left or absf(miss.x)>(.55 if weapon!=1 else .37) or miss.y<.05 or miss.y>2.:continue
+  var lateral=miss.dot(Vector3(-aim.z,0,aim.x).normalized())
+  if absf(lateral)>(.59 if weapon==0 else .36 if weapon==1 else .48) or miss.y<.05 or miss.y>2.05:continue
+  var line=PhysicsRayQueryParameters3D.create(origin,origin+aim*d,1,[game.player.get_rid()])
+  if not game.get_world_3d().direct_space_state.intersect_ray(line).is_empty():continue
   best=t
   range_left=d
-  part="Head" if miss.y>1.47 else ("UpperArm.L" if miss.x>0 else "UpperArm.R") if absf(miss.x)>.23 else ""
+  part="Head" if miss.y>1.47 and absf(lateral)<.24 else ("UpperArm.L" if lateral>0 else "UpperArm.R") if absf(lateral)>.23 else ""
  if best==null:return
  best.hp-=[35,52,115][weapon]*(2 if part=="Head" else 1)
- best.bite+=.35
+ best.bite=maxf(.86,best.bite)
+ best.stun=.38
+ mood.response(best.hp<=0)
+ mood.nearby("growl",Vector3(best.x,1.2,best.z),-4.,1.35)
  if best.hp<=0:
   if is_instance_valid(best.actor):
    var a=best.actor
    best.actor=null
    if weapon==2 and part!="":fragment(a,part)
    var tween=a.create_tween()
-   tween.tween_property(a,"rotation:x",-1.48,.35)
-   tween.parallel().tween_property(a,"position:y",.15,.35)
+   tween.tween_property(a,"rotation:x",-.24,.09)
+   tween.parallel().tween_property(a,"position",a.position+horizontal*.26,.09)
+   tween.tween_property(a,"rotation:x",-1.48,.41).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+   tween.parallel().tween_property(a,"position:y",.15,.41).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+   tween.tween_interval(1.6)
    tween.tween_callback(a.queue_free)
   threats.erase(best)
   tell("Сектор чист" if threats.is_empty() else "Осталось заражённых  %d"%threats.size())
@@ -419,20 +524,30 @@ func command(e):
  if lost:
   if key==KEY_TAB:game.main_menu()
   return true
+ if console.mode!="":
+  console.action(e)
+  return true
  if queue.size():
-  if key==KEY_R:
-   if not scanned and requests.ledger in [0,1]:requests.ledger+=1
-   scanned=true
-   manifest()
+  if key==KEY_R and not scanned:console.open("scan")
   if key==KEY_Q and requests.isolation:admit(true,true)
   elif key in [KEY_E,KEY_X]:admit(key==KEY_E)
   return true
  if not game.running or game.chapter.mode!="":return false
+ if key==KEY_E and near_job()!=null:
+  var job=near_job()
+  console.open("wire" if job.kind in [0,2] else "dial",job)
+  return true
  if key in [KEY_B,KEY_F2]:
   try_exit()
   return true
  if outside():
   return key!=0 and key not in [KEY_ESCAPE,KEY_F]
+ if key==KEY_C:
+  requests.assist()
+  return true
+ if key==KEY_Q:
+  requests.cycle()
+  return true
  if key==KEY_J:
   requests.journal()
   return true
@@ -446,10 +561,11 @@ func command(e):
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
  if key in [KEY_ESCAPE,KEY_F1]:
-  game.pause_page("БАЙКАЛ    /    "+str(population())+" пассажиров\n\nShift   бег     •     E удерживать у метки ремонта\nB или F2   наружная авария / возврат     •     J   просьбы\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nR   тайник в каждом третьем вагоне, M   список тайников и мастерская\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
+  game.pause_page("БАЙКАЛ    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nB или F2   наружная авария / возврат     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   схема\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
   return true
  if key==KEY_X:cut()
  elif key in [KEY_1,KEY_2,KEY_3]:
+  if windup>0:return true
   weapon=key-KEY_1
   equip()
  elif key==KEY_R:
@@ -467,7 +583,6 @@ func command(e):
    hits=0
    tell("Бита восстановлена")
   else:tell("Ищи ящик с латунной полосой в каждом третьем вагоне")
- elif key==KEY_E and near_job()!=null:return true
  elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not game.cup:
   attack()
  elif key==KEY_G:return true
@@ -475,7 +590,7 @@ func command(e):
  return true
 
 func near_cache():
- return caches.has(game.car) and absf(game.player.position.z-center(game.car)-3.)<1.6
+ return caches.has(game.car) and game.player.position.distance_to(Vector3(1.24,0,center(game.car)+3.))<1.45
 
 func near_job():
  for j in jobs:
@@ -485,6 +600,7 @@ func near_job():
  return null
 
 func advance_enemies(dt):
+ hurt_lock=maxf(0.,hurt_lock-dt)
  for t in threats.duplicate():
   t.spread-=dt
   if t.spread<=0:
@@ -504,26 +620,101 @@ func advance_enemies(dt):
    if is_instance_valid(t.actor):t.actor.queue_free()
    t.actor=null
    continue
-  var here=game.car==t.n and not outside()
+  var gap=game.player.position.z-t.z
+  var side=game.player.position.x-t.x
+  var distance=Vector2(side,gap).length()
+  t.stun=maxf(0.,t.stun-dt)
+  t.phase+=dt
+  if not outside() and (game.car==t.n or absf(gap)<12.):t.chasing=true
+  var here=t.chasing and not outside()
   var target=game.player.position if here else Vector3(0,0,center(t.n))
-  var z=target.z
-  if here and absf(z-t.z)<1.15:
+  var heading=Vector3(target.x-t.x,0,target.z-t.z)
+  var step=dt*minf(2.62,1.46+stage*.13+.11*(t.id%3))
+  var z=t.z
+  var x=t.x
+  if t.stun>0:
+   z-=signf(gap)*dt*.89
+  elif here and distance<1.26:
    t.bite-=dt
-   if t.bite<=0:
-    t.bite=1.6
+   if t.bite<=0 and hurt_lock<=0:
+    t.bite=1.85
+    hurt_lock=.88
+    mood.wound=.52
     health-=14
     sound("growl")
     if health<=0:
      fail("Дежурный не вышел на связь")
      return
-  else:t.z=move_toward(t.z,z,dt*minf(2.6,1.3+stage*.12))
-  var p=Vector3(0,0,t.z)
+  else:
+   t.bite=maxf(.72,t.bite)
+   z=move_toward(z,target.z,step)
+   var lane=0.
+   if threats.size()>1:
+    lane=[0.,.78,-.78][(t.id-1)%3]*smoothstep(.75,2.,absf(heading.z))
+   x=move_toward(x,clampf(target.x+lane,-1.27,1.27),step*.84)
+  # Local separation keeps individual silhouettes even in the gangway.
+  for other in threats:
+   if other==t:continue
+   var away=Vector2(x-other.x,z-other.z)
+   var width=away.length()
+   if width>=.87:continue
+   var push=(away.normalized() if width>.01 else Vector2(1 if t.id>other.id else -1,0))*minf(.87-width,dt*1.96)
+   x+=push.x
+   z+=push.y
+  var mouth=absf(wrapf(z,-9.,9.))
+  var limit=lerpf(1.31,.49,smoothstep(7.25,8.48,mouth))
+  t.x=clampf(x,-limit,limit)
+  t.z=clampf(z,center(tail)-8.22,center(0)+7.1)
+  t.n=clampi(roundi(15.-t.z/18.),1,tail)
+  if mouth>6.8:game.door_open[floori(15.-t.z/18.)]=.66
+  var p=Vector3(t.x,0,t.z)
   var fresh=not is_instance_valid(t.actor)
-  if fresh:t.actor=person(game,t.n,true)
-  t.actor.move_runner(0. if fresh else dt,p,Vector3(0,0,1 if z>=p.z else -1),target,false)
+  if fresh:
+   t.actor=person(game,t.id,true)
+   t.actor.clock=t.phase
+  if here and distance>1.4 and mood.close_sound<=0:
+   mood.nearby("step",p+Vector3.UP*.3,1.,.75)
+   mood.close_sound=.47
+  t.actor.move_runner(0. if fresh else dt,p,heading,target,false)
+  var lunge=0.
+  if here and distance<1.4:
+   lunge=1.-smoothstep(.25,.62,t.bite) if t.bite>.25 else 1.-smoothstep(.0,.25,.25-t.bite)
+  t.actor.strike_pose(lunge,t.stun/.38)
+
+func finish_job(j):
+ if j not in jobs:return
+ if j.kind<3 and game.loaded.has(j.n):
+  var lamp=game.loaded[j.n].get_node_or_null("Fault")
+  if lamp:lamp.queue_free()
+ jobs.erase(j)
+ cleared+=1
+ if requests.repair==0:requests.repair=1
+ if outside():
+  exit_yard()
+  marker.queue_free()
+  stock[1]+=3
+  if randf()<.42:stock[2]+=1
+ calm=35.
+ sound("relay")
+ tell("Контур восстановлен   /   №%02d"%j.n)
 
 func tick(dt):
  if not active:return
+ mood.tick(minf(dt,.15))
+ if console.mode!="":
+  var task=console.job
+  if task!=null:
+   for j in jobs:
+    j.left-=minf(dt,.15)
+    if j.left<=0:
+     fail("Аварийный контур отказал")
+     return
+   if outside():
+    move_walkers(minf(dt,.15)*.64)
+    if lost:return
+  console.tick(minf(dt,.15))
+  return
+ requests.track(dt)
  voices.stream_paused=not game.running
  voices.volume_db=game.vol-12
  status.visible=game.running and game.chapter.mode=="" and game.ui_on
@@ -534,18 +725,24 @@ func tick(dt):
   viewmodel.hide()
   return
  dt=minf(dt,.15)
+ requests.passengers(dt)
  requests.quiet=maxf(0.,requests.quiet-dt)
- var free=jobs.is_empty() and threats.is_empty() and not outside() and requests.quiet<=0. and not game.seated
- if free:
-  arrival-=dt
-  calm=maxf(0.,calm-dt)
-  if calm<=0.:
-   interval-=dt
-   next_intrusion-=dt
- else:calm=maxf(calm,40.)
+ # Conversations can postpone an alarm, never restart its countdown.
+ var free=jobs.is_empty() and threats.is_empty() and not outside()
+ arrival-=dt
+ calm=maxf(0.,calm-dt) if free else 35.
+ if jobs.is_empty():interval-=dt
+ if threats.is_empty():next_intrusion-=dt
+ var ready=free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
  ttl-=dt
  confirm-=dt
  delay=maxf(0.,delay-dt)
+ draw_age+=dt
+ zoom=move_toward(zoom,.76 if game.cam.fov==49 and weapon>0 else 0.,dt*5.7)
+ switch_age=maxf(0.,switch_age-dt)
+ if windup>0.:
+  windup=maxf(0.,windup-dt)
+  if windup==0.:resolve_attack()
  pose()
  murmur-=dt
  if murmur<=0:
@@ -560,20 +757,20 @@ func tick(dt):
   if group:
    for actor in group.get_children():
     if actor.has_method("move_runner"):
-     actor.clock+=dt
-     var phase=actor.clock+actor.runner_id*1.7
-     actor.pose("Spine",Vector3(.17+.07*sin(2.*phase),0,.05*sin(phase)))
-     actor.face(dt,Vector3(.24+.08*sin(phase*3.),.14*cos(phase),.06),.25,0.)
- if free and calm<=0. and next_intrusion<15. and not warning and arrival>35.:
+     var pleading=requests.helper_state in [1,3] and requests.neighbor==game.car and actor.get_index()==0
+     actor.passenger_pose(dt,game.player.position,pleading,warning or threats.size()>0)
+ if ready and next_intrusion<15. and next_intrusion<=interval and not warning and arrival>20.:
   warning=true
+  next_intrusion=maxf(next_intrusion,6.)
+  interval=maxf(interval,next_intrusion+1.)
   sound("roof",.82)
   tell("Над головой скребёт металл. Шаги останавливаются.",5.)
- if free and calm<=0. and next_intrusion<=0 and arrival>35.:
+ if ready and next_intrusion<=0 and next_intrusion<=interval and arrival>20.:
   warning=false
   breach(clampi(game.car+randi_range(-1,1),1,tail))
-  next_intrusion=maxf(130.,210.-stage*10.)+randf_range(0.,45.)
+  next_intrusion=randf_range(maxf(100.,120.-stage*3.),165.)
  for c in carriers.duplicate():
-  if jobs.size() or outside() or requests.quiet>0.:continue
+  if jobs.size() or outside():continue
   c[1]-=dt
   if c[1]<=0:
    carriers.erase(c)
@@ -582,30 +779,26 @@ func tick(dt):
    breach(c[0])
  advance_enemies(dt)
  if lost:return
- if arrival<=0 and free and threats.is_empty():
+ if arrival<=0 and free and threats.is_empty() and (calm<18. or arrival<=-35.):
   station()
   return
- if free and calm<=0. and interval<=0 and arrival>35. and threats.is_empty():
-  dispatch()
+ if ready and interval<=0 and arrival>20. and threats.is_empty():
+  if cleared==0 and stage==0:dispatch(2,clampi(game.car+1,1,tail))
+  else:dispatch()
   if stage>=3 and randf()<.12:dispatch()
-  interval=randf_range(maxf(180.,240.-stage*6.),maxf(270.,360.-stage*9.))
+  interval=randf_range(maxf(105.,120.-stage*3.),165.)
  var msg=note if ttl>0 else ""
+ if game.seated and not threats.is_empty():msg="Пробел   встань из-за стола!"
  var lines=["♥ %d    /    %s  %d    /    №01–%02d    /    F1"%[health,ARMS[weapon],stock[weapon],tail]]
+ if requests.in_reach() and jobs.is_empty() and threats.is_empty():
+  msg=["","C   выслушать пассажира","C   забрать сумку","C   передать припасы"][requests.helper_state]
  if outside():
-  exposure-=dt
+  move_walkers(dt)
+  if lost:return
   var eye=game.yard.view.position
-  for a in walkers:
-   var p=a.position
-   p.y=0
-   var dest=Vector3(eye.x,0,eye.z)
-   a.move_runner(dt,p.move_toward(dest,dt*1.52),dest-p,eye,false)
-   if p.distance_to(dest)<1.1:exposure-=dt*4.
-  if exposure<=0:
-   fail("Бригада не вернулась с перегона")
-   return
   game.tip.text=""
   msg="К щиту   •   %d м     /     B   обратно   %d с"%[ceili(eye.distance_to(marker.position)),ceili(exposure)]
- elif near_cache() and ttl<=0:msg="R    /    Открыть тайник"
+ elif not requests.in_reach() and near_cache() and ttl<=0 and not game.seated and requests.speaker_time<=0 and game.timer<=0 and jobs.is_empty() and threats.is_empty():msg="R    /    Открыть тайник"
  for j in jobs.duplicate():
   j.left-=dt
   if j.left<=0:
@@ -615,7 +808,7 @@ func tick(dt):
   var direction="к хвосту" if distance<0 else "к носу"
   if j.kind>=3:direction="B / F2 наружу" if not outside() else "%d с снаружи"%ceili(exposure)
   elif j.n==game.car:direction+=" %d м"%ceili(absf(distance))
-  if not outside() and ttl<=0:
+  if not outside() and ttl<=0 and near_job()==null:
    msg="Снаружи   •   B или F2   выйти к №%02d"%j.n if j.kind>=3 else "Внутри №%02d   •   Красная лампа в центре   /   E"%j.n
   lines.append("№%02d   %s   %d с   %s"%[j.n,TASKS[j.kind],ceili(j.left),direction])
   if j.kind<3 and game.loaded.has(j.n):
@@ -634,26 +827,26 @@ func tick(dt):
     red.omni_range=2.2
    room.get_node("Fault").get_child(3).light_energy=1.+.68*sin(j.left*6.)
   if near_job()==j:
-   if Input.is_physical_key_pressed(KEY_E):j.work+=dt
-   msg="Удерживай E   /   %s   %d %%"%[TASKS[j.kind],mini(100,int(100*j.work/3.))]
-   if j.work>=3.:
-    if j.kind<3:game.loaded[j.n].get_node("Fault").queue_free()
-    jobs.erase(j)
-    cleared+=1
-    if requests.repair==0:requests.repair=1
-    if outside():
-     exit_yard()
-     marker.queue_free()
-     stock[1]+=3
-     if randf()<.42:stock[2]+=1
-    sound("relay")
-    tell("Контур восстановлен")
+   msg="E   открыть щит    /    "+TASKS[j.kind]
  if threats.size():
   var sectors=[]
   for t in threats:
    if not sectors.has(str(t.n)):sectors.append(str(t.n))
   lines.append("ЗАРАЖЕНИЕ   № "+", ".join(sectors)+"   /   %d из 8"%threats.size())
- elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы"%[next_stop(),population()])
+ elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы   •   Q   цель"%[next_stop(),population()])
  status.text="\n".join(lines)
  hint.text=msg
  hint.visible=hint.visible and msg!=""
+
+func move_walkers(dt):
+ exposure-=dt
+ var eye=game.yard.view.position
+ for a in walkers:
+  var p=a.position
+  p.y=0
+  var dest=Vector3(eye.x,0,eye.z)
+  a.move_runner(dt,p.move_toward(dest,dt*1.52),dest-p,eye,false)
+  if p.distance_to(dest)<1.1:exposure-=dt*4.
+ if exposure<=0:
+  fail("Бригада не вернулась с перегона")
+  return

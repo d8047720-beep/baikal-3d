@@ -86,10 +86,10 @@ func tick(dt):
  var side=1. if g.player.position.x<0. else -1.
  if gap>1.3:turn_side=side
  var squeeze=smoothstep(.0,1.05,1.91-gap)*(1.-smoothstep(7.46,8.35,absf(wrapf(position.z,-9.,9.))))
- var target_lane=turn_side*(.302+.19*squeeze) if gap<2.2 else .036*direction
+ var target_lane=turn_side*(.64+.31*squeeze) if gap<3.6 else .42*direction
  var doorway=absf(wrapf(position.z,-9.,9.))
- target_lane*=1.-.29*smoothstep(7.7,8.52,doorway)
- lane=move_toward(lane,target_lane,dt*.63)
+ target_lane*=1.-.54*smoothstep(7.2,8.42,doorway)
+ lane=move_toward(lane,target_lane,dt*1.16)
  chat=maxf(0.,chat-dt)
  wait=maxf(0.,wait-dt)
  var halt=chat>0. or wait>0. or (g.tunnel>0. and absf(position.z+9.)>.79)

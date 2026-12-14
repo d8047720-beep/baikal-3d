@@ -30,7 +30,7 @@ func animate(dt):
   breath_time=0.
   return
  var drop=smoothstep(.35,1.66,t)*(1.-smoothstep(4.78,5.19,t))
- position=Vector3(-1.925,2.24-.969*drop+.013*sin(5*t),1.436+.042*sin(t*2.))
+ position=Vector3(-2.945,2.24-.969*drop+.013*sin(5*t),1.436+.042*sin(t*2.))
  face(dt,Vector3(.15*cos(t*3.),-.43+.41*smoothstep(1.5,2.46,t)-.53*smoothstep(4.14,4.54,t),-.15+.15*sin(t*3.7)),.58+.39*sin(11*t))
  glow.light_energy=.39+.09*sin(t*4.)
 
