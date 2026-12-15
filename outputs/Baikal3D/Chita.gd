@@ -323,6 +323,11 @@ func front():
  for actor in crowd:actor.hide()
 
 func prologue():
+ # The scene reloads on return to the title. SceneTree survives until quit.
+ if get_tree().has_meta("bulletin_seen"):
+  start()
+  return
+ get_tree().set_meta("bulletin_seen",true)
  mode="news"
  menu.hide()
  fade.color.a=0.

@@ -46,7 +46,29 @@ func run():
  g.selected="receiver"
  press(KEY_E)
  await snap("radio")
+ for step in 2:
+  w.console.value=w.console.target
+  for i in 9:w.tick(.1)
+ assert(w.requests.radio==2)
+ visit(15,3.54)
+ g.selected="sanka"
+ press(KEY_E)
+ visit(1,1.58)
+ g.selected="orlov"
+ press(KEY_E)
+ g.player.position.x=-1.05
+ var target=w.requests.locate("route",1)
+ var diff=target-g.cam.global_position
+ g.yaw=atan2(-diff.x,-diff.z)
+ g.pitch=asin(diff.normalized().y)
+ for i in 6:await physics_frame
+ print("MAP TARGET ",g.selected)
+ assert(g.selected=="route")
+ press(KEY_E)
+ await snap("chart")
+ assert(w.chart.visible and w.requests.on_duty())
  press(KEY_ESCAPE)
+ visit(14,3.)
  w.dispatch(2,14)
  g.player.position.z=w.center(14)
  press(KEY_E)

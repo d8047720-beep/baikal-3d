@@ -12,30 +12,28 @@ var requests=preload("res://Requests.gd").new()
 var calm=0.
 const TASKS=["Привод шлюза","Фильтр вентиляции","Реле освещения","Заряд генератора","Наружный уплотнитель"]
 const ARMS=["Бита","Пистолет","Дробовик"]
-const STOPS=["Карымская","Дарасун","Могойтуй","Агинская","Оловянная","Борзя"]
-const NAMES=["Лида","Артём","Вера","Максим","Глеб","Майя","Полина","Юрий"]
+var chart
+var distance_run=0.
+var alarm=AudioStreamPlayer.new()
+var alarm_time=0.
+var finished=false
 var game
 var car
 var active=false
-var tail=30
+const tail=30
 var people={}
 var jobs=[]
 var threats=[]
-var carriers=[]
 var caches={}
 var stage=0
-var arrival=215.
 var interval=randf_range(60.,85.)
 var exposure=0.
-var cut_from=0
 var health=100
 var weapon=0
 var stock=[24,14,4]
 var hits=0
 var delay=0.
-var confirm=0.
 var lost=""
-var queue=[]
 var status
 var sheet
 var hint
@@ -49,7 +47,6 @@ var marker
 var walkers=[]
 var cleared=0
 var viewmodel
-var scanned=false
 var note=""
 var ttl=0.
 
@@ -57,6 +54,8 @@ func surface(c):
  return game.paint(c)
 
 func _ready():
+ add_child(alarm)
+ alarm.stream=siren()
  add_child(console)
  add_child(mood)
  add_child(audio)
@@ -89,6 +88,8 @@ func start(g):
  requests.setup(self)
  console.reparent(layer)
  console.setup(self)
+ chart=preload("res://RouteChart.gd").new()
+ layer.add_child(chart)
  for n in g.loaded:populate(n)
 
 func panel(parent,x,y,w,h,fs):
@@ -115,6 +116,21 @@ func tell(t,d=3.):
  ttl=d
 
 # A pair of quiet, breathy voices, synthesized once per watch.
+func siren():
+ var wave=AudioStreamWAV.new()
+ wave.mix_rate=16000
+ wave.format=AudioStreamWAV.FORMAT_16_BITS
+ var data=PackedByteArray()
+ data.resize(64000)
+ for i in 32000:
+  var t=i/16000.
+  var u=fmod(t,.5)
+  var phase=TAU*(440. if int(t*2)%2 else 660.)*u
+  var env=smoothstep(0.,.04,u)*(1.-smoothstep(.33,.49,u))
+  data.encode_s16(i*2,int(14500.*env*(sin(phase)+.22*sin(phase*3.))))
+ wave.data=data
+ return wave
+
 func lament(hz,sobs):
  var wave=AudioStreamWAV.new()
  wave.mix_rate=11025
@@ -235,7 +251,7 @@ func pose():
  var aim=zoom
  viewmodel.position=Vector3(.235*(1.-aim)-swing*.45+walk*.011*cos(game.bob*.63),-.168+breath+kick*.069-lift*.305-swing*.035,-.46+kick*.14-.08*swing)
  viewmodel.rotation=Vector3(.64-swing*.82 if weapon==0 else .085+kick*(.23 if weapon==1 else .41) ,lerpf(.28,.11,aim)+.57*swing,-.07-.14*lift+swing*1.04+kick*.065)
- viewmodel.visible=not game.cup and not outside() and queue.is_empty() and lost=="" and not game.seated and console.mode==""
+ viewmodel.visible=not game.cup and not outside() and lost=="" and not game.seated and console.mode==""
 
 func outside():
  return active and game.yard and game.yard.active
@@ -284,13 +300,28 @@ func breach(n):
  var z=center(n)-5.+minf(4.,row*.83)
  if absf(z-game.player.position.z)<2.8:z=center(n)+4.
  threats.append({"n":n,"z":z,"x":side,"hp":100,"bite":1.+.27*(serial%3),"spread":27.,"actor":null,"id":serial,"stun":0.,"phase":randf()*3.,"chasing":false})
- sound("growl")
- tell("Прорыв в №%02d    /    Защити людей"%n if game.car==n else "Прорыв в №%02d    /    Доберись до вагона или отцепи хвост"%n)
+ if threats.size()==1:alarm_time=0.
+ tell("ТРЕВОГА   /   Вагон №%02d   •   Устрани заражённых"%n)
 
 func next_stop():
- return STOPS[stage%STOPS.size()]
+ return "Карымская" if distance_run>=4. else chart.places[int(distance_run)+2]
 
-func dispatch(kind=randi_range(0,4),n=0):
+func journey(dt):
+ if not requests.on_duty():
+  distance_run=minf(.9,distance_run+dt/120.)
+  return
+ var last=int(distance_run)
+ distance_run=minf(5.,distance_run+dt/120.)
+ stage=int(distance_run)
+ if stage>last and stage<5:tell("Проходим   /   "+chart.places[stage+1],4.)
+ if distance_run>=5. and jobs.is_empty() and threats.is_empty():
+  finished=true
+  game.running=false
+  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\nОрлов   /   Дальше Кайдалово. Держим курс на Урульгу.\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     Tab    главное меню"%[population(),cleared]
+  sheet.show()
+
+func dispatch(kind=randi_range(0,2),n=0):
  if n==0:n=clampi(game.car+randi_range(-3,3),1,tail)
  if jobs.size()>=2:return
  if jobs.size():
@@ -339,7 +370,7 @@ func try_exit():
    enter_yard()
    return
  if jobs.size():tell("Ремонт внутри №%02d   /   Ищи красную лампу"%jobs[0].n,5.)
- else:tell("Поезд на ходу. Выход откроется при наружной аварии.")
+ else:tell("Идём без остановок. Наружные двери заперты.")
 
 func enter_yard():
  game.yard.show_yard(true)
@@ -360,97 +391,15 @@ func fail(reason):
  if console.mode!="":console.close()
  lost=reason
  sheet.show()
- sheet.text="АС–001     /     СВЯЗЬ ПОТЕРЯНА\n\n"+reason+"\n\nОстановок  %d     •     Ремонтов  %d\n\nTab    главное меню"%[stage,cleared]
+ sheet.text="АС–001     /     СВЯЗЬ ПОТЕРЯНА\n\n"+reason+"\n\nВ живых  %d     •     Ремонтов  %d\n\nTab    главное меню"%[population(),cleared]
  sound("growl",.74)
  game.running=false
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-
-func station():
- stage+=1
- arrival=randf_range(210.,260.)
- requests.isolation=requests.clinic and tail>=27
- var names=NAMES.duplicate()
- names.shuffle()
- for i in mini(5,2+stage):
-  var ill=randf()<minf(.52,.14+.045*stage)
-  queue.append([names[i],ill,randf() < (.86 if ill else .12)])
- scanned=false
- game.running=false
- stock[1]+=4
- if stage%2:stock[2]+=1
- health=mini(100,health+18)
- manifest()
-
-func manifest():
- var who=queue.front()
- sheet.show()
- sheet.text="СТОЯНКА  %02d    /    %s\n\n%s    •    В очереди  %d\n%s\n\nR   сканировать     •     Точность ≈ 87 %%\nE   впустить в №%02d       X   отказать\n\nПеревязка  •  +4 патрона, ещё +1 за посадку"%[stage,STOPS[(stage-1)%STOPS.size()],who[0],queue.size(),("Высокий риск" if who[2] else "Признаков нет") if scanned else "Проба не взята",maxi(1,game.car)]
-
- if requests.isolation:sheet.text+="\nQ    отправить в изолятор Анны"
-
-func admit(yes,isolated=false):
- var who=queue.pop_front()
- if yes:
-  var n=27 if isolated else maxi(1,game.car)
-  people[n]+=1
-  health=mini(100,health+4)
-  stock[1]+=1
-  if isolated:requests.isolation=false
-  elif who[1]:carriers.append([n,randf_range(14.,42.)])
-  refresh(n)
- scanned=false
- if queue.is_empty():
-  sheet.hide()
-  game.running=true
-  calm=35.
-  tell("Отправление   /   Пассажиров  %d"%population())
- else:manifest()
 
 func population():
  var count=0
  for n in people:count+=people[n]
  return count
-
-func cut():
- var n=game.car
- if n<1 or n>=tail:
-  tell("Для отцепки встань в последнем сохраняемом вагоне")
-  return
- if confirm<=0.:
-  confirm=4.
-  cut_from=n
-  tell("Повтори X   /   Оставить №%02d–%02d вместе с людьми?"%[n+1,tail],4.)
-  return
- if cut_from!=n:
-  confirm=0.
-  return
- confirm=0.
- tail=n
- if tail<27:requests.isolation=false
- if tail<25 and not game.power:
-  game.power=true
-  game.update_all()
- for i in people.keys():
-  if i>tail:people.erase(i)
- for t in threats.duplicate():
-  if t.n>tail:remove_enemy(t)
- for j in jobs.duplicate():
-  if j.n>tail:
-   if j.kind>=3:marker.queue_free()
-   jobs.erase(j)
- carriers=carriers.filter(func(c):return c[0]<=tail)
- for obj in game.yard.get_children():
-  if obj.get_meta("wagon",-1)>tail:obj.hide()
- for worker in game.roster.workers:
-  worker.low=maxf(worker.low,center(tail)-4.)
-  if worker.high<worker.low:
-   worker.hide()
-   worker.footfall.stop()
-  else:worker.position.z=maxf(worker.position.z,worker.low)
- game.stream_rooms()
- refresh(n)
- sound("slam")
- tell("Расцепка   /   Осталось людей  %d"%population())
 
 func remove_enemy(t):
  if is_instance_valid(t.actor):t.actor.queue_free()
@@ -533,16 +482,17 @@ func fragment(a,part):
 func command(e):
  if not active:return false
  var key=e.physical_keycode if e is InputEventKey and e.pressed and not e.echo else 0
- if lost:
+ if chart.visible:
+  chart.action(e,key)
+  return true
+ if finished and key==KEY_M:
+  chart.open(distance_run)
+  return true
+ if lost or finished:
   if key==KEY_TAB:game.main_menu()
   return true
  if console.mode!="":
   console.action(e)
-  return true
- if queue.size():
-  if key==KEY_R and not scanned:console.open("scan")
-  if key==KEY_Q and requests.isolation:admit(true,true)
-  elif key in [KEY_E,KEY_X]:admit(key==KEY_E)
   return true
  if not game.running or game.chapter.mode!="":return false
  if key==KEY_E and near_job()!=null:
@@ -563,20 +513,19 @@ func command(e):
  if key==KEY_J:
   requests.journal()
   return true
- if key==KEY_T and tail<25:
-  tell("Щит отцеплен. Работает резервная сеть.")
-  return true
  if key==KEY_M:
+  chart.open(distance_run)
+  return true
+ if key==KEY_N:
   var places=[]
   for i in range(1,tail+1):
    if caches.has(i):places.append("%02d"%i)
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
  if key in [KEY_ESCAPE,KEY_F1]:
-  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nB или F2   наружная авария / возврат     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   схема\nX дважды    отцепить всё позади текущего вагона\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
+  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nПри тревоге проверь номер вагона     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   маршрут\nN   тайники    •    При тревоге устрани всех заражённых\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
   return true
- if key==KEY_X:cut()
- elif key in [KEY_1,KEY_2,KEY_3]:
+ if key in [KEY_1,KEY_2,KEY_3]:
   if windup>0:return true
   weapon=key-KEY_1
   equip()
@@ -616,18 +565,21 @@ func advance_enemies(dt):
  for t in threats.duplicate():
   t.spread-=dt
   if t.spread<=0:
-   if people[t.n]>0:
-    people[t.n]-=1
-    refresh(t.n)
-    breach(t.n)
-   elif t.n>1:breach(t.n-1)
-   else:
-    fail("Заражённые добрались до кабины")
+   # Spread from the nearest occupied compartment, including unloaded cars.
+   for offset in range(tail):
+    var victim=false
+    for n in [t.n-offset,t.n+offset]:
+     if people.get(n,0)<=0:continue
+     people[n]-=1
+     refresh(n)
+     breach(n)
+     victim=true
+     break
+    if victim:break
+   t.spread=35. if not requests.clinic else 48.
+   if population()==0:
+    fail("Весь поезд заражён")
     return
-   t.spread=35.
-  if threats.size()>=8:
-   fail("Восемь заражённых прорвали оцепление")
-   return
   if not game.loaded.has(t.n):
    if is_instance_valid(t.actor):t.actor.queue_free()
    t.actor=null
@@ -712,6 +664,11 @@ func finish_job(j):
 
 func tick(dt):
  if not active:return
+ if chart.visible:
+  alarm.stream_paused=true
+  return
+ alarm.stream_paused=not game.running
+ if lost or finished:alarm.stop()
  mood.tick(minf(dt,.15))
  if console.mode!="":
   var task=console.job
@@ -741,13 +698,13 @@ func tick(dt):
  requests.quiet=maxf(0.,requests.quiet-dt)
  # Conversations can postpone an alarm, never restart its countdown.
  var free=jobs.is_empty() and threats.is_empty() and not outside()
- arrival-=dt
+ journey(dt)
+ if finished:return
  calm=maxf(0.,calm-dt) if free else 35.
- if jobs.is_empty():interval-=dt
- if threats.is_empty():next_intrusion-=dt
- var ready=free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
+ if requests.on_duty() and jobs.is_empty():interval-=dt
+ if requests.on_duty() and threats.is_empty():next_intrusion-=dt
+ var ready=requests.on_duty() and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
  ttl-=dt
- confirm-=dt
  delay=maxf(0.,delay-dt)
  draw_age+=dt
  zoom=move_toward(zoom,.76 if game.cam.fov==49 and weapon>0 else 0.,dt*5.7)
@@ -771,31 +728,27 @@ func tick(dt):
     if actor.has_method("move_runner"):
      var pleading=requests.helper_state in [1,3] and requests.neighbor==game.car and actor.get_index()==0
      actor.passenger_pose(dt,game.player.position,pleading,warning or threats.size()>0)
- if ready and next_intrusion<15. and next_intrusion<=interval and not warning and arrival>20.:
+ if ready and next_intrusion<15. and next_intrusion<=interval and not warning:
   warning=true
   next_intrusion=maxf(next_intrusion,6.)
   interval=maxf(interval,next_intrusion+1.)
   sound("roof",.82)
   tell("Над головой скребёт металл. Шаги останавливаются.",5.)
- if ready and next_intrusion<=0 and next_intrusion<=interval and arrival>20.:
+ if ready and next_intrusion<=0 and next_intrusion<=interval:
   warning=false
   breach(clampi(game.car+randi_range(-1,1),1,tail))
   next_intrusion=randf_range(maxf(100.,120.-stage*3.),165.)
- for c in carriers.duplicate():
-  if jobs.size() or outside():continue
-  c[1]-=dt
-  if c[1]<=0:
-   carriers.erase(c)
-   people[c[0]]-=1
-   refresh(c[0])
-   breach(c[0])
  advance_enemies(dt)
  if lost:return
- if arrival<=0 and free and threats.is_empty() and (calm<18. or arrival<=-35.):
-  station()
-  return
- if ready and interval<=0 and arrival>20. and threats.is_empty():
-  if cleared==0 and stage==0:dispatch(2,clampi(game.car+1,1,tail))
+ if not threats.is_empty():
+  alarm_time-=dt
+  if alarm_time<=0:
+   alarm_time=9.
+   alarm.volume_db=game.vol-4.
+   if DisplayServer.get_name()!="headless":alarm.play()
+ elif alarm.playing:alarm.stop()
+ if ready and interval<=0 and threats.is_empty():
+  if cleared==0:dispatch(2,clampi(game.car+1,1,tail))
   else:dispatch()
   if stage>=3 and randf()<.12:dispatch()
   interval=randf_range(maxf(105.,120.-stage*3.),165.)
@@ -844,8 +797,9 @@ func tick(dt):
   var sectors=[]
   for t in threats:
    if not sectors.has(str(t.n)):sectors.append(str(t.n))
-  lines.append("ЗАРАЖЕНИЕ   № "+", ".join(sectors)+"   /   %d из 8"%threats.size())
+  lines.append("ТРЕВОГА   /   Угроз %d   •   Живых %d   •   №%s"%[threats.size(),population(),", ".join(sectors.slice(0,2))])
  elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы   •   Q   цель"%[next_stop(),population()])
+ status.modulate=Color(1.,.58+.18*sin(draw_age*5.),.5) if threats.size() else Color.WHITE
  status.text="\n".join(lines)
  hint.text=msg
  hint.visible=hint.visible and msg!=""

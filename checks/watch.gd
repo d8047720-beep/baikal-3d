@@ -19,16 +19,6 @@ func tune(g):
   for i in 9:g.watch.tick(.1)
  assert(c.mode=="")
 
-func scan(g):
- press(g,KEY_R)
- var c=g.watch.console
- assert(c.mode=="scan" and not g.watch.scanned)
- for i in 25:
-  g.watch.tick(.05)
-  if absf(c.value-c.target)<.09:break
- press(g,KEY_R)
- assert(g.watch.scanned and c.mode=="")
-
 func run():
  var g=load("res://train.tscn").instantiate()
  root.add_child(g)
@@ -53,22 +43,23 @@ func run():
  press(g,KEY_J)
  assert(not g.running)
  press(g,KEY_J)
- for id in ["sanka","receiver","sanka","driver","orlov"]:
+ var start_delay=w.interval
+ for i in 2000:w.tick(.1)
+ assert(w.interval==start_delay and w.threats.is_empty() and w.jobs.is_empty() and w.requests.helper_state==0)
+ press(g,KEY_M)
+ assert(w.chart.visible and not w.requests.on_duty())
+ press(g,KEY_ESCAPE)
+ for id in ["sanka","receiver","sanka","orlov","route"]:
   g.selected=id
   press(g,KEY_E)
   if id=="receiver":tune(g)
- assert(w.requests.radio==3 and w.requests.ledger==0 and w.requests.repair==0)
+ assert(w.chart.visible and w.requests.on_duty())
+ press(g,KEY_ESCAPE)
+ g.selected="driver"
+ press(g,KEY_E)
+ assert(w.requests.repair==0)
  w.requests.quiet=0.
- w.station()
- scan(g)
- press(g,KEY_R)
- assert(w.requests.ledger==1)
- w.queue[0][1]=true
- w.admit(true)
- scan(g)
- assert(w.requests.ledger==2)
- while w.queue.size():w.admit(false)
- w.carriers[0][1]=0.
+ w.breach(15)
  w.tick(.1)
  assert(w.threats.size()==1)
  w.threats[0].spread=0
@@ -110,9 +101,8 @@ func run():
  w.tick(.1)
  assert(not w.outside() and w.cleared==1)
  assert(w.requests.repair==1)
- for id in ["driver","orlov"]:
-  g.selected=id
-  press(g,KEY_E)
+ g.selected="driver"
+ press(g,KEY_E)
  assert(w.requests.repair==2 and w.requests.ledger==3)
  g.car=27
  g.player.position.z=w.center(27)
@@ -122,11 +112,6 @@ func run():
  press(g,KEY_E)
  tune(g)
  assert(w.requests.clinic)
- w.station()
- w.queue[0][1]=true
- press(g,KEY_Q)
- assert(w.carriers.is_empty() and not w.requests.isolation)
- while w.queue.size():w.admit(false)
  g.car=12
  g.player.position.z=w.center(12)
  g.stream_rooms()
@@ -145,11 +130,13 @@ func run():
   press(g,KEY_1+board.order.find(i))
  for i in 5:w.tick(.1)
  assert(w.cleared==2 and w.jobs.size()==1)
- w.breach(19)
- w.cut()
- assert(w.tail==30)
- w.cut()
- assert(w.tail==12 and w.threats.is_empty() and not g.loaded.has(13) and w.jobs.is_empty())
+ w.finish_job(w.jobs[0])
+ for i in 9:w.breach(19)
+ press(g,KEY_X)
+ press(g,KEY_X)
+ w.tick(.1)
+ assert(w.tail==30 and w.threats.size()==9 and not w.lost)
+ for t in w.threats.duplicate():w.remove_enemy(t)
  w.interval=.01
  w.calm=0.
  w.requests.quiet=0.
@@ -158,9 +145,21 @@ func run():
  var delay=w.interval
  for i in 100:w.tick(.1)
  assert(w.interval==delay and w.jobs.size()==1)
- w.jobs[0].left=0
+ for job in w.jobs.duplicate():w.finish_job(job)
+ w.distance_run=4.9999
  w.tick(.1)
- assert(w.lost!="" and not g.running)
+ assert(w.finished and not g.running and not w.lost and "Урульгу" in w.sheet.text)
+ press(g,KEY_M)
+ assert(w.chart.visible and w.chart.progress==5.)
+ press(g,KEY_ESCAPE)
  for i in 3:await process_frame
+ w.finished=false
+ g.running=true
+ for n in w.people:w.people[n]=0
+ w.people[30]=1
+ w.breach(1)
+ w.threats[0].spread=0
+ w.tick(.1)
+ assert(w.population()==0 and w.lost=="Весь поезд заражён")
  print("WATCH PASS")
  g.shutdown()

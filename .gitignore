@@ -100,3 +100,6 @@
 !/outputs/voiceover/broadcast.txt
 !/outputs/voiceover/bulletin.py
 !/checks/bulletin.gd
+
+!/outputs/Baikal3D/rail.json
+!/checks/chart.gd

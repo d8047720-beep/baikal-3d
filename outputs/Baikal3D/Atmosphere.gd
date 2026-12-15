@@ -113,10 +113,10 @@ func nearby(id,where,gain,pitch):
 
 func tick(dt):
  clock+=dt
- var suspended=not g.running and w.queue.is_empty()
+ var suspended=not g.running
  var mute=g.vol< -50
  for stream in [bed,impact,pulse,knock]:stream.stream_paused=suspended or mute
- visible=not suspended and w.queue.is_empty() and w.console.mode==""
+ visible=not suspended and w.console.mode==""
  if suspended:
   flash.light_energy=0
   return

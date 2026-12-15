@@ -1,6 +1,6 @@
 extends Control
 
-# Shared controls for the receiver, field panel, isolation blower and passenger scanner.
+# Shared controls for the receiver, field panel, infirmary ventilation.
 const GOLD=Color("dfaf6c")
 const PAPER=Color("f4e3ba")
 const BLUE=Color("8fded4")
@@ -75,6 +75,7 @@ func open(kind,task=null):
    if new_order==range(count):new_order.reverse()
    job.order=new_order
    job.plugs=[]
+  count=job.order.size()
   order=job.order
   plugs=job.plugs
  value=.14
@@ -98,11 +99,6 @@ func close(success=false):
  Input.mouse_mode=old_mouse
  g.hud.visible=g.ui_on
  hide()
- if kind=="scan":
-  if success:
-   w.scanned=true
-   if w.requests.ledger in [0,1]:w.requests.ledger+=1
-  w.manifest()
  if not success:return
  w.sound("relay",1.3)
  if task!=null:w.finish_job(task)
@@ -134,21 +130,18 @@ func action(e):
     if chosen>=0:attach(idx)
     elif idx<count and idx not in plugs:chosen=idx
    return
-  if mode=="scan":
-   if k in [KEY_R,KEY_SPACE,KEY_E]:sample()
-   return
   if k in [KEY_A,KEY_LEFT]:value=maxf(0.,value-.015)
   if k in [KEY_D,KEY_RIGHT]:value=minf(1.,value+.015)
  if e is InputEventMouseMotion or e is InputEventMouseButton:pointer=e.position
  if e is InputEventMouseMotion:
-  if dragging and mode not in ["wire","scan"]:value=clampf(value+e.relative.x/560.,0.,1.)
+  if dragging and mode!="wire":value=clampf(value+e.relative.x/560.,0.,1.)
   return
  if not e is InputEventMouseButton:return
  if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
   chosen=-1
   return
  if e.button_index!=MOUSE_BUTTON_LEFT:
-  if e.pressed and mode not in ["scan","wire"]:
+  if e.pressed and mode!="wire":
    value=clampf(value+(.022 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -.022),0.,1.)
   return
  dragging=e.pressed
@@ -161,14 +154,6 @@ func action(e):
   elif chosen>=0 and pointer.distance_to(click_start)>24.:
    for i in count:
     if pointer.distance_to(socket(i,true))<43:attach(i)
- elif mode=="scan" and e.pressed:sample()
-
-func sample():
- if absf(value-target)<.115:
-  close(true)
- else:
-  error=.4
-  w.sound("hiss",1.6)
 
 func tolerance():
  return .038 if mode=="radio" else .09
@@ -181,7 +166,6 @@ func tick(dt):
   if plugs.size()==count:
    progress+=dt
    if progress>=.45:close(true)
- elif mode=="scan":value=.5-.48*cos(time*2.15)
  else:
   var move=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
   value=clampf(value+move*dt*.36,0.,1.)
@@ -258,9 +242,8 @@ func wires():
  text_line(240,633,"ЛКМ   тянуть     /     1–%d   слева, затем справа     /     Esc   отойти"%count,17,PAPER,960)
 
 func meter(y):
- var scan=mode=="scan"
  var radio=mode=="radio"
- var tol=.115 if scan else tolerance()
+ var tol=tolerance()
  var ok=absf(target-value)<tol
  rect(314,y,812,99,INK)
  var x=340+760*value
@@ -271,15 +254,15 @@ func meter(y):
   if j%10==0:text_line(at-15,y+80,str(500+5*j if radio else j*2),14,PAPER)
  for i in 190:
   var t=i*.04
-  var amp=6. if not scan else 24.*pow(maxf(0.,sin(t*3.-time*6.)),12.)
+  var amp=6.
   rect(340+i*4,y+43+amp*sin(i*.36-time*8.),4,2,BLUE)
  rect(x-2,y+4,4,91,PAPER if ok else COLOR[0])
- if not scan:rect(314,y+97,812*progress/.8,4,BLUE)
- var msg="Сними пробу внутри зелёной зоны   ·   R или ЛКМ" if scan else "Вращай ручку, удержи стрелку в зелёной зоне"
+ rect(314,y+97,812*progress/.8,4,BLUE)
+ var msg="Вращай ручку, удержи стрелку в зелёной зоне"
  if error>0:msg="Сигнал сорвался. Попробуй на обратном ходе."
- if ok and not scan:msg="Сигнал устойчив   ·   удерживай" if radio else "Стабилизация…"
+ if ok:msg="Сигнал устойчив   ·   удерживай" if radio else "Стабилизация…"
  text_line(240,y+134,msg,21,BLUE if error<=0 else COLOR[0],960)
- text_line(240,y+168,"Esc   назад" if scan else "A / D   или   тяни мышью влево и вправо     ·     Esc   назад",17,PAPER,960)
+ text_line(240,y+168,"A / D   или   тяни мышью влево и вправо     ·     Esc   назад",17,PAPER,960)
 
 func _draw():
  if mode=="":return
@@ -288,12 +271,11 @@ func _draw():
  var top=98 if wire else 510 if radio else 260
  if not radio:rect(0,0,1440,810,Color("04090baa"))
  bezel(top,582 if wire else 272)
- var title="ИЗОЛЯТОР    /    ДАВЛЕНИЕ"
+ var label="%d / %d"%[plugs.size(),count] if wire else "ШКАЛА  %d / %d"%[pass_no+1,1 if job!=null and job.kind>=3 else 2]
+ var title="ЛАЗАРЕТ    /    ДАВЛЕНИЕ"
  if radio:title="СТОЛОВАЯ   /   %d кГц"%roundi(500+value*250)
- if mode=="scan":title="КОНТРОЛЬ    /    "+w.queue[0][0].to_upper()
  if job!=null:title="%02d    /    "%job.n+w.TASKS[job.kind].to_upper()
  text_line(303,top+43,title,22,GOLD)
- var label="%d / %d"%[plugs.size(),count] if wire else "ПРОБА" if mode=="scan" else "ШКАЛА  %d / %d"%[pass_no+1,1 if job!=null and job.kind>=3 else 2]
  if job!=null:label+="     %d с"%ceili(minf(job.left,w.exposure) if w.outside() else job.left)
  text_line(766,top+43,label,17,PAPER)
  if wire:

@@ -35,5 +35,8 @@ func go():
  intro.bulletin.t=intro.bulletin.END-.01
  await hold(4)
  assert(intro.mode=="run" and intro.remaining>25.)
+ intro.front()
+ key(KEY_ENTER)
+ assert(intro.mode=="run" and intro.bulletin==null)
  print("REPORT_OK")
  g.shutdown()

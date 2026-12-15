@@ -7,7 +7,9 @@ var radio=0
 var clinic=false
 var ledger=-1
 var repair=-1
-var isolation=false
+func on_duty():
+ return radio==3 and ledger==3
+
 var quiet=0.
 var gossip={}
 var focus=0
@@ -50,11 +52,11 @@ func tasks():
  if w.tail>=15 and radio<3:
   if radio==1:cards.append([0,14,"receiver","Голос в эфире","Настрой приёмник у окна"])
   else:cards.append([0,15,"sanka","Две ложки" if radio==0 else "Голос в эфире","Сядь с Санькой за стол" if radio==0 else "Расскажи Саньке о записи"])
- if w.tail>=27 and not clinic:
-  cards.append([1,17,"blanket","Лазарет","Забери синий плед с нижней полки"] if g.blanket==17 else [1,27,"doctor","Лазарет","Позвони Анне и запусти изолятор"])
- if ledger!=3:
-  if ledger in [0,1]:cards.append([2,-1,"","Журнал Орлова","Сними пробы при посадке   %d / 2"%ledger])
-  else:cards.append([2,1,"orlov","Журнал Орлова","Поговори с капитаном" if ledger<0 else "Сдай образцы Орлову"])
+ if radio<3:return cards
+ if ledger<0:return [[2,1,"orlov","Приказ капитана","Передай Орлову слова Кристины"]]
+ if ledger==0:return [[2,1,"route","Курс на восток","Открой карту на столе Орлова"]]
+ if not clinic:
+  cards.append([1,17,"blanket","Лазарет","Забери синий плед с нижней полки"] if g.blanket==17 else [1,27,"doctor","Лазарет","Позвони Анне и запусти вентиляцию"])
  if repair!=2:
   if repair==0:cards.append([3,-1,"","Резерв","Дождись аварии и восстанови узел"])
   else:cards.append([3,0,"driver","Резерв","Поговори с Михалычем" if repair<0 else "Доложи о починке"])
@@ -93,14 +95,14 @@ func track(dt):
   var nearest=w.threats[0]
   for t in w.threats:
    if absf(t.z-g.player.position.z)<absf(nearest.z-g.player.position.z):nearest=t
-  title="ПРОРЫВ   /   №%02d"%nearest.n
+  title="ТРЕВОГА   /   №%02d"%nearest.n
   var enemy=Vector3(nearest.x,1.35,nearest.z)
   var rel=g.cam.to_local(enemy)
   var side="за спиной" if rel.z>.1 else ("справа" if rel.x>0 else "слева") if absf(rel.x)>absf(rel.z)*.62 else "впереди"
-  prompt_line="Заражённый %s   ·   %d м   ·   ЛКМ"%[side,ceili(g.cam.global_position.distance_to(enemy))]
+  prompt_line="Устрани угрозу   ·   %s   ·   %d м   ·   ЛКМ"%[side,ceili(g.cam.global_position.distance_to(enemy))]
   return
  var list=tasks()
- var card=[4,-1,"","До станции "+w.next_stop(),"Помогай пассажирам и ищи припасы"]
+ var card=[4,-1,"","В пути   /   "+w.next_stop(),"Помогай пассажирам и ищи припасы"]
  if list.size():
   card=list.front()
   for c in list:
@@ -152,18 +154,23 @@ func say(text):
  g.announce(text,9.)
 
 func journal():
- var rows=["АС–001    /    ПРОСЬБЫ ЭКИПАЖА","Никаких сроков. Сначала спаси поезд.",""]
- if w.tail>=15:
-  rows.append("Санька    /    "+["Поговорить у стола в №15","Послушать приёмник в №14","Вернуться к Саньке в №15","Запись опознана. Санька поделился припасами."][radio])
- if w.tail>=27:
-  rows.append("Анна    /    "+("Изолятор готов. Q при досмотре." if clinic else "Передать плед в лазарет №27" if g.blanket==-1 else "Забрать синий плед в №17 для лазарета №27"))
- rows.append("Орлов    /    "+("Заглянуть в командный вагон №01" if ledger<0 else "Сводка сдана" if ledger==3 else "Сканировать на остановках   %d / 2"%ledger if ledger<2 else "Доложить в №01"))
+ var rows=["АС–001    /    ПУТЕВОЙ ЖУРНАЛ","Чита   —   Карымская    •    Идём без остановок",""]
+ rows.append("Санька    /    "+["Поговорить у стола в №15","Настроить приёмник в №14","Вернуться к Саньке в №15","Запись опознана"][radio])
+ if radio==3:rows.append("Орлов    /    "+("Передать сообщение в №01" if ledger<0 else "Изучить карту на столе" if ledger==0 else "Маршрут принят   •   M   карта"))
+ if not on_duty():
+  rows.append("\nДежурство начнётся после инструктажа у капитана.\n\nJ   закрыть")
+  g.pause_page("\n".join(rows))
+  return
+ rows.append("Анна    /    "+("Вентиляция работает" if clinic else "Передать плед в лазарет №27" if g.blanket==-1 else "Забрать синий плед в №17 для лазарета №27"))
  rows.append("Михалыч    /    "+("Зайти в кабину №00" if repair<0 else "Резерв подключён" if repair==2 else "Доложить в кабине №00" if repair==1 else "Устранить любую неисправность"))
  if helper_state>=2:rows.append(NEEDS[voice_id][0]+"   /   "+("Красная сумка в №%02d"%parcel_car if helper_state==2 else "Вернись в №%02d"%neighbor))
  rows.append("\nJ    закрыть     •     F1    управление в рейсе")
  g.pause_page("\n".join(rows))
 
 func use(id):
+ if not on_duty() and id in ["doctor","blanket","driver","panel"]:
+  say("Сначала разберись с сообщением из эфира и получи приказ капитана.")
+  return true
  match id:
   "sanka":
    focus=0
@@ -173,12 +180,14 @@ func use(id):
    elif radio==1:say("Санька   /   Приёмник на столе в №14. Я бы сходил сам, да нога…")
    elif radio==2:
     radio=3
+    focus=2
     w.stock[1]+=6
-    say("Санька   /   Голос Кристины? Эту запись я слышал ещё до пожара. Держи шесть патронов.")
+    say("Санька   /   Голос Кристины? Эту запись я слышал ещё до пожара. Передай Орлову в №01.")
    else:say("Санька   /   В Чите я видел, как они ждали зелёного сигнала. Помнят дорогу домой.")
   "receiver":
    focus=0
-   w.console.open("radio")
+   if radio==1:w.console.open("radio")
+   else:say("Сначала поговори с Санькой в №15." if radio==0 else "Частота пуста. Остался только шум.")
   "doctor":
    focus=1
    if g.blanket==-1:
@@ -188,15 +197,19 @@ func use(id):
     g.voice.say("berth")
     say("Анна   /   Принеси синий плед из №17. Закроем койку под изолятор, как в Чите.")
   "orlov":
-   focus=2
-   if ledger==2:
-    ledger=3
-    w.stock[2]+=3
-    say("Орлов   /   Две пробы. Та же картина, что в Чите. Вот три патрона из резерва.")
-   elif ledger==3:say("Орлов   /   На карте ещё есть станции, откуда уже месяц никто не отвечает.")
+   if radio<3:say("Орлов   /   Санька в пятнадцатом поймал передачу. Выясни, кто вышел в эфир.")
+   elif ledger==3:w.chart.open(w.distance_run)
    else:
-    ledger=maxi(ledger,0)
-    say("Орлов   /   В Чите пропустили целую семью. Сними две разные пробы на остановках и вернись ко мне.")
+    focus=2
+    ledger=0
+    say("Орлов   /   Карымскую проходим с ходу. Сверься с картой на столе и принимай дежурство.")
+  "route":
+   if ledger==0:
+    ledger=3
+    focus=3
+    w.stock[2]+=3
+    say("Орлов   /   Ты на дежурстве. Если услышишь тревогу, сразу к месту прорыва.")
+   w.chart.open(w.distance_run)
   "driver":
    focus=3
    if repair==1:
@@ -209,7 +222,7 @@ func use(id):
   "kolya","semen":
    if gossip.has(id):return false
    gossip[id]=true
-   say("Коля   /   В Чите у них кровь была холодная, а прибор молчал. Спроси у Анны про изолятор." if id=="kolya" else "Семён   /   Когда стучат в три окна разом, не отвечай. Михалыч знает почему.")
+   say("Коля   /   В Чите они шли по рельсам. Спроси Анну, что она видела." if id=="kolya" else "Семён   /   Когда стучат в три окна разом, не отвечай. Михалыч знает почему.")
   "blanket":
    focus=1
    return false
@@ -225,11 +238,11 @@ func completed(mode):
   say("Кристина   /   Димка, я жива! Передала конверт в Карымской. Расскажи об этом Саньке.")
  elif mode=="clinic":
   clinic=true
-  isolation=true
+  w.health=mini(100,w.health+30)
   g.blanket=27
   g.update_room(27)
   g.voice.say("warm")
-  say("Анна   /   Воздух пошёл. Теперь на каждой остановке могу изолировать одного. При досмотре нажми Q.")
+  say("Анна   /   Воздух пошёл. Давай перевяжу раны. Теперь здесь можно дышать.")
 
 func in_reach():
  if not helper_state or g.seated or w.outside():return false
@@ -259,6 +272,7 @@ func assist():
   w.tell("За помощь    /    +3 патрона    •    Перевязка",4.)
 
 func passengers(dt):
+ if not on_duty():return
  if helper_state and (neighbor>w.tail or (parcel_car>w.tail and helper_state<3) or w.people.get(neighbor,0)<1):
   helper_state=0
   if is_instance_valid(parcel):parcel.queue_free()

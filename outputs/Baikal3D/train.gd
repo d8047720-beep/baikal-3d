@@ -954,7 +954,7 @@ func _input(e):
   if e is InputEventKey and e.pressed and not e.echo:
    if e.physical_keycode==KEY_TAB:main_menu()
    elif e.physical_keycode==KEY_Q:shutdown()
-   elif e.physical_keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_ENTER,KEY_F1]:resume_play()
+   elif e.physical_keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_N,KEY_ENTER,KEY_F1]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
@@ -1127,7 +1127,7 @@ func interact():
    effect(.72)
 
 func _physics_process(dt):
- if watch.console.mode!="":return
+ if watch.console.mode!="" or (watch.active and watch.chart.visible):return
  if intro:
   return
  if not running:return
@@ -1189,10 +1189,10 @@ func _physics_process(dt):
  pines.position.z=player.position.z
  for t in pines.get_children():
   if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
- top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "До станции "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
+ top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
  top.text+="       •       "+weather.label()
  selected=""
- if aim.is_colliding():selected=aim.get_collider().get_meta("act","")
+ if aim.is_colliding() and is_instance_valid(aim.get_collider()):selected=aim.get_collider().get_meta("act","")
  if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
   selected="sanka"
  if selected=="lamp" and not power:selected=""
@@ -1308,7 +1308,7 @@ func _process(_delta):
   intro.advance(_delta)
   return
  watch.tick(_delta)
- if watch.console.mode!="":return
+ if watch.console.mode!="" or (watch.active and watch.chart.visible):return
  chapter.advance(_delta)
  if chapter.mode!="":return
  if yard and yard.active:
