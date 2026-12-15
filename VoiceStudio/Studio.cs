@@ -96,8 +96,8 @@ class Studio:Form {
  Action sync=()=>face.Text="  "+(box.SelectedIndex<0?"Нет записей":box.SelectedItem.ToString());
  box.SelectedIndexChanged+=(o,e)=>sync();box.TextChanged+=(o,e)=>sync();box.EnabledChanged+=(o,e)=>sync();sync();return box;}
  Button B(string s,int x,int y,int w,Action action){
- var b=Put(new Button{FlatStyle=FlatStyle.Flat,Text=s,Cursor=Cursors.Hand},x,y,w,40,10);
- b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>Safe(action);return b;}
+ var b=Put(new KeyButton{FlatStyle=FlatStyle.Flat,Text=s,Cursor=Cursors.Hand},x,y,w,40,10);
+ b.Font=new Font("Segoe UI",10,FontStyle.Bold);b.FlatAppearance.BorderSize=0;b.Click+=(o,e)=>Safe(action);return b;}
  void Safe(Action a){try{a();}catch(Exception e){MessageBox.Show(e.Message,"Death Train");}}
  string Code {get{return list.SelectedIndex<0?"":shown[list.SelectedIndex][1];}}
  string PathOf(string n){return Path.Combine(folder,n);}
@@ -106,7 +106,8 @@ class Studio:Form {
  folder=dir;Directory.CreateDirectory(folder);
  using(var r=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("cues"))){
  while(!r.EndOfStream)all.Add(r.ReadLine().Split('\t'));}
- Text="Death Train    /    Студия озвучки";BackColor=ink;ClientSize=new Size(738,658);AutoScroll=true;StartPosition=FormStartPosition.CenterScreen;
+ all=all.OrderBy(a=>a[1].StartsWith("n")?0:1).ToList();
+ Text="Death Train    /    Студия озвучки";BackColor=ink;ClientSize=new Size(Math.Min(1356,Screen.PrimaryScreen.WorkingArea.Width-48),Math.Min(890,Screen.PrimaryScreen.WorkingArea.Height-66));AutoScroll=true;StartPosition=FormStartPosition.CenterScreen;
  AutoScaleMode=AutoScaleMode.None;KeyPreview=true;DoubleBuffered=true;
  film=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("film"),ZipArchiveMode.Read);
  drawer=Put(new Panel(),0,0,404,655,10);drawer.BackColor=ink;drawer.Visible=false;
@@ -128,38 +129,44 @@ class Studio:Form {
  B("К записи   →",21,590,363,()=>drawer.Hide()).BackColor=Color.FromArgb(29,91,142);
  foreach(Control child in Controls.Cast<Control>().Where(c=>c!=drawer).Reverse().ToArray())child.Parent=drawer;
  list.MouseClick+=(o,e)=>{if(list.IndexFromPoint(e.Location)>=0)drawer.Hide();};
- B("☰   Реплики",24,10,117,()=>{StopPlay();drawer.Show();drawer.BringToFront();search.Focus();});
+ library=B("☰   Реплики",24,10,117,()=>{StopPlay();drawer.Show();drawer.BringToFront();search.Focus();});
  title=L("",149,14,430,33,12,dim);title.TextAlign=ContentAlignment.MiddleCenter;
- B("Ещё   ▾",628,10,86,Options);
+ more=B("Ещё   ▾",628,10,86,Options);
  screen=Put(new PictureBox{SizeMode=PictureBoxSizeMode.StretchImage},24,60,690,388,10);
  screen.Click+=(o,e)=>{paused=!paused;screen.Invalidate();};screen.Cursor=Cursors.Hand;
  screen.Paint+=(o,e)=>{if(paused)TextRenderer.DrawText(e.Graphics,"▶",fonts[2],new Point(332,176),Color.White);};
  who=L("",24,460,232,26,12,gold);who.Font=new Font("Segoe UI",12,FontStyle.Bold);
  how=L("",256,460,458,28,11,dim);how.TextAlign=ContentAlignment.TopRight;
  line=L("",22,489,692,79,18,Color.WhiteSmoke);
- rec=B("●   Записать",24,578,184,Trigger);rec.BackColor=Color.FromArgb(186,53,64);
+ rec=B("●   Записать",24,578,184,Trigger);rec.BackColor=Color.FromArgb(124,39,39);
  play=B("▶  Слушать",219,578,134,Listen);
  save=B("Выбрать дубль",363,578,158,Choose);
- next=B("Дальше    →",560,578,154,Next);next.BackColor=Color.FromArgb(29,91,142);
+ next=B("▶|   Следующий",560,578,154,Next);next.BackColor=Color.FromArgb(29,91,142);
  takes=new ComboBox();takes.SelectedIndexChanged+=(o,e)=>LoadWave();
  devices=new ComboBox();devices.Items.Add("Микрофон Windows");
  if(!test)for(int j=0;j<Mic.waveInGetNumDevs();j++)devices.Items.Add(Mic.Device(j));devices.SelectedIndex=0;
  status=L("",24,623,690,28,10,dim);
- wave=Put(new Canvas(),220,578,494,40,10);wave.Paint+=Wave;wave.Visible=false;
+ wave=Put(new Canvas(),220,578,494,40,10);wave.Paint+=Wave;wave.Font=new Font("Segoe UI",8);
+ audio=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("originals"),ZipArchiveMode.Read);
+ original=B("▶   Оригинал",0,0,145,PlayOriginal);delayButton=B("◷   Задержка записи",0,0,196,ChangeDelay);
+ delayButton.BackColor=Color.FromArgb(21,51,74);
+ title.Visible=how.Visible=false;MinimumSize=new Size(850,680);
+ Resize+=(o,e)=>Arrange();Arrange();
  roles.SelectedIndexChanged+=(o,e)=>Filter("");groups.SelectedIndexChanged+=(o,e)=>Filter("");search.TextChanged+=(o,e)=>Filter("");pending.CheckedChanged+=(o,e)=>Filter("");list.SelectedIndexChanged+=(o,e)=>ShowCue();
  clock.Interval=55;clock.Tick+=(o,e)=>{
  if(!paused&&WindowState!=FormWindowState.Minimized)Frame();
- if(waiting){double left=2-pre.Elapsed.TotalSeconds;
- if(left<=0){waiting=false;Enable(true);Safe(Toggle);}else{status.Text="";wave.Invalidate();}}
- if(playing.IsRunning){if(playing.Elapsed.TotalSeconds>=duration)StopPlay();wave.Invalidate();}
+ if(waiting){double left=delay-pre.Elapsed.TotalSeconds;
+ if(left<=0){waiting=false;Enable(true);Safe(Toggle);}else{status.Text="Приготовьтесь…  "+Math.Ceiling(left);wave.Invalidate();}}
+ if(playing.IsRunning){if(playing.Elapsed.TotalSeconds>=(listeningSource?referenceTime:duration))StopPlay();wave.Invalidate();}
  };clock.Start();
  timer.Interval=40;timer.Tick+=(o,e)=>{try{mic.Drain(false);bars.Add(mic.peak);wave.Invalidate();status.Text="Говорите    "+mic.seconds.ToString("0.0")+" с      "+(mic.max>32500?"Перегруз! Отодвиньтесь от микрофона":"F8  —  остановить и сохранить");if(mic.seconds>=180)Toggle();}catch(Exception err){timer.Stop();if(mic!=null)Safe(Toggle);MessageBox.Show(err.Message);}};
- FormClosing+=(o,e)=>{clock.Stop();if(mic!=null)Safe(Toggle);player.Stop();film.Dispose();};
+ FormClosing+=(o,e)=>{clock.Stop();if(mic!=null)Safe(Toggle);player.Stop();film.Dispose();audio.Dispose();};
  Filter("");
  }
  Panel drawer;
  void Options(){
  var menu=new ContextMenuStrip();
+ if(takes.SelectedIndex>=0)menu.Items.Add("Выбрать текущий дубль",null,(o,e)=>Safe(Choose));
  menu.Items.Add("Контекст сцены",null,(o,e)=>Context());
  var input=new ToolStripMenuItem("Микрофон");
  for(int i=0;i<devices.Items.Count;i++){int j=i;var item=new ToolStripMenuItem(devices.Items[i].ToString());item.Checked=j==devices.SelectedIndex;item.Click+=(o,e)=>devices.SelectedIndex=j;input.DropDownItems.Add(item);}
@@ -170,7 +177,7 @@ class Studio:Form {
  menu.Items.Add(ts);}
  menu.Items.Add("Открыть папку WAV",null,(o,e)=>Safe(()=>Process.Start(folder)));
  menu.Items.Add("Собрать ZIP",null,(o,e)=>Safe(Export));
- menu.Closed+=(o,e)=>BeginInvoke(new Action(menu.Dispose));menu.Show(this,530,51);}
+ menu.Closed+=(o,e)=>BeginInvoke(new Action(menu.Dispose));menu.Show(more,0,more.Height);}
  class Canvas:Panel{public Canvas(){DoubleBuffered=true;}}
  Canvas wave;PictureBox screen;ZipArchive film;Timer clock=new Timer();Button next;
  Stopwatch video=Stopwatch.StartNew(),pre=new Stopwatch(),playing=new Stopwatch();
@@ -189,26 +196,104 @@ class Studio:Form {
  if(name==last)return;last=name;
  var old=screen.Image;using(var st=film.GetEntry(name).Open())using(var bmp=Image.FromStream(st))screen.Image=new Bitmap(bmp);if(old!=null)old.Dispose();
  }
- void Wave(object o,PaintEventArgs e){
- var g=e.Graphics;g.Clear(ink);
- if(waiting){TextRenderer.DrawText(g,"Приготовьтесь…  "+Math.Max(1,Math.Ceiling(2-pre.Elapsed.TotalSeconds)),fonts[1],new Point(10,4),gold);return;}
- using(var pen=new Pen(gold,3)){
- for(int i=0;i<Math.Min(120,bars.Count);i++){int v=bars[bars.Count-1-i];int a=1+(int)(18*Math.Sqrt(v/32768.0));pen.Color=v>32500?Color.Salmon:gold;g.DrawLine(pen,485-i*4,20-a,485-i*4,20+a);}}
+ Button library,more,delayButton,original;
+ int delay=2; ZipArchive audio; MemoryStream source;bool listeningSource;
+ List<int> preview=new List<int>(); double referenceTime;
+ Font cap=new Font("Segoe UI",9,FontStyle.Bold);
+ void Arrange(){
+ int W=ClientSize.Width,H=ClientSize.Height;
+ int w=Math.Min(W-52,1304),x=(W-w)/2;
+ int bh=H>780?47:40, span=H>780?119:85;
+ int bottom=H-bh-14,st=bottom-bh-11,top=st-span-12;
+ int vh=Math.Min(top-(H>780?138:107),(w-232)*9/16),vw=vh*16/9;
+ int y=top-(H>780?116:99);
+ screen.SetBounds((W-vw)/2,10,vw,vh);
+ library.SetBounds(x,12,105,36);more.SetBounds(x+w-85,12,85,36);
+ who.SetBounds(x,y,328,24);line.SetBounds(x-2,y+24,w-188,top-y-24);
+ next.SetBounds(x+w-168,y,168,bh);
+ wave.SetBounds(x,top,w,span);
+ status.SetBounds(x,st,w,bh);status.BackColor=panel;status.Padding=new Padding(14,0,4,0);status.TextAlign=ContentAlignment.MiddleLeft;
+ original.SetBounds(x,bottom,144,bh);play.SetBounds(x+154,bottom,165,bh);
+ rec.SetBounds(x+w-205,bottom,205,bh);delayButton.SetBounds(x+w-410,bottom,195,bh);
+ save.SetBounds(x+329,bottom,154,bh);
+ save.Visible=takes.SelectedIndex>=0&&w>=900;
+ drawer.Height=Math.Min(655,H);wave.Invalidate();Invalidate();
  }
+ protected override void OnPaintBackground(PaintEventArgs e){
+ base.OnPaintBackground(e);
+ var r=new Random(582);
+ for(int i=0;i<230;i++){
+ int n=r.Next(1,4);
+ using(var brush=new SolidBrush(Color.FromArgb(r.Next(40,195),Color.White)))e.Graphics.FillEllipse(brush,r.Next(Width),r.Next(Height),n,n);}
+ }
+ class KeyButton:Button{
+ protected override void OnPaint(PaintEventArgs e){
+ var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+ g.Clear(Parent.BackColor);int w=Width-1,h=Height-1;
+ using(var p=new System.Drawing.Drawing2D.GraphicsPath()){
+ p.AddArc(0,0,16,16,180,90);p.AddArc(w-16,0,16,16,270,90);p.AddArc(w-16,h-16,16,16,0,90);p.AddArc(0,h-16,16,16,90,90);p.CloseFigure();
+ bool over=Enabled&&ClientRectangle.Contains(PointToClient(Cursor.Position));
+ using(var b=new SolidBrush(!Enabled?Color.FromArgb(30,37,43):over?ControlPaint.Light(BackColor,.18f):BackColor))g.FillPath(b,p);
+ using(var edge=new Pen(Color.FromArgb(Focused?135:42,Color.White)))g.DrawPath(edge,p);}
+ TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:Color.FromArgb(135,144,153),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);}
+ }
+ void ChangeDelay(){
+ var m=new ContextMenuStrip();
+ foreach(int n in new[]{0,1,2,3,5}){int t=n;var item=new ToolStripMenuItem(n==0?"Без задержки":n+" с");item.Checked=n==delay;
+ item.Click+=(o,e)=>{delay=t;delayButton.Text="◷   Задержка: "+t+" с";};m.Items.Add(item);}
+ m.Closed+=(o,e)=>BeginInvoke(new Action(m.Dispose));m.Show(delayButton,new Point(0,0),ToolStripDropDownDirection.AboveRight);}
+ void Wave(object o,PaintEventArgs e){
+ var g=e.Graphics;int w=wave.Width,h=wave.Height,l=w/3,r=w-l;g.Clear(ink);
+ using(var b=new SolidBrush(Color.FromArgb(37,43,49))){
+ g.FillRectangle(b,0,0,l,h);g.FillRectangle(b,r,0,l,h);}
+ for(int k=0;k<2;k++){
+ int x=k==0?0:r;
+ TextRenderer.DrawText(g,k==0?"П О Д Г О Т О В К А":"З А В Е Р Ш Е Н И Е",cap,new Rectangle(x,4,l,20),dim,TextFormatFlags.HorizontalCenter);
+ TextRenderer.DrawText(g,"в озвучку не входит",wave.Font,new Rectangle(x,23,l,19),dim,TextFormatFlags.HorizontalCenter);}
+ using(var dash=new Pen(Color.FromArgb(101,114,124),2)){dash.DashStyle=System.Drawing.Drawing2D.DashStyle.Dash;g.DrawLine(dash,l,0,l,h);}
+ var data=listeningSource||bars.Count==0&&mic==null?preview:bars;
+ int n=(r-l)/6;
+ using(var pen=new Pen(gold,4)){
+ for(int i=0;i<n;i++){
+ int v=0;
+ for(int j=i*data.Count/n;j<Math.Min(data.Count,Math.Max(i*data.Count/n+1,(i+1)*data.Count/n));j++)v=Math.Max(v,data[j]);
+ int height=1+(int)((h/2-5)*Math.Pow(v/32768.0,.76));pen.Color=v>32500?Color.Salmon:gold;
+ g.DrawLine(pen,l+3+i*6,h/2-height,l+3+i*6,h/2+height);}}
+ double len=listeningSource?referenceTime:duration;
+ int xbar=waiting?(int)(l*Math.Min(1,pre.Elapsed.TotalSeconds/Math.Max(1,delay))):playing.IsRunning&&len>0?l+(int)((r-l)*Math.Min(1,playing.Elapsed.TotalSeconds/len)):r;
+ using(var pen=new Pen(Color.LightCoral,3))g.DrawLine(pen,xbar,0,xbar,h);
+ }
+ void LoadOriginal(){
+ preview.Clear();referenceTime=0;
+ var entry=audio.GetEntry(Code);
+ original.Enabled=entry!=null;
+ if(entry==null)return;
+ using(var stream=entry.Open())using(var bytes=new MemoryStream()){
+ stream.CopyTo(bytes);var pcm=bytes.ToArray();referenceTime=(pcm.Length-44)/48000.0;
+ for(int i=44;i<pcm.Length;i+=960){
+ int peak=0;for(int j=i;j<Math.Min(pcm.Length-1,i+960);j+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(pcm,j)));preview.Add(peak);}}
+ }
+ void PlayOriginal(){
+ if(!original.Enabled)return;bool stop=listeningSource;StopPlay();if(stop)return;
+ source=new MemoryStream();using(var st=audio.GetEntry(Code).Open())st.CopyTo(source);
+ source.Position=0;player.Stream=source;player.Load();player.Play();listeningSource=true;playing.Restart();video.Restart();paused=false;original.Text="■   Стоп";status.Text="Оригинал    /    "+Code;}
+ void Hint(){
+ if(Code=="")return;
+ status.Text=(how.Text.Length>0?how.Text+"    /    ":"")+(takes.SelectedIndex>=0?Take():"Нажмите «Записать». Реплику можно переписывать сколько угодно.");}
  void LoadWave(){
  StopPlay();bars.Clear();duration=0;
  if(takes.SelectedIndex>=0){
  using(var r=new BinaryReader(File.OpenRead(PathOf(Take())))){
  r.BaseStream.Position=44;duration=(r.BaseStream.Length-44)/96000.0;
  var bytes=r.ReadBytes(3840);while(bytes.Length>0){int peak=0;for(int j=0;j+1<bytes.Length;j+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(bytes,j)));bars.Add(peak);bytes=r.ReadBytes(3840);}}}
- play.Visible=save.Visible=play.Enabled=save.Enabled=takes.Enabled=takes.SelectedIndex>=0;
+ play.Enabled=save.Enabled=takes.Enabled=takes.SelectedIndex>=0;save.Visible=takes.SelectedIndex>=0&&ClientSize.Width>=952;
  save.Text=takes.Text.StartsWith("✓")?"✓  Выбран":"Выбрать дубль";wave.Invalidate();}
- void Enable(bool ok){wave.Visible=!ok;if(!ok)wave.BringToFront();foreach(Control c in Controls)if(c!=rec&&(c is Button||c is ListBox||c is TextBox||c is CheckBox||c is ComboBox||c==screen))c.Enabled=ok;}
+ void Enable(bool ok){foreach(Control c in Controls)if(c!=rec&&(c is Button||c is ListBox||c is TextBox||c is CheckBox||c is ComboBox||c==screen))c.Enabled=ok;}
  void Trigger(){
  if(mic!=null){Toggle();return;}
  if(waiting){waiting=false;Enable(true);ShowCue();status.Text="Запись отменена";return;}
- if(Code=="")return;drawer.Hide();StopPlay();duration=0;Enable(false);waiting=true;pre.Restart();bars.Clear();rec.Text="Отменить";}
- void StopPlay(){player.Stop();playing.Reset();play.Text="▶  Слушать";wave.Invalidate();}
+ if(Code=="")return;drawer.Hide();StopPlay();duration=0;Enable(false);waiting=true;pre.Restart();bars.Clear();rec.Text="Отменить";wave.Invalidate();}
+ void StopPlay(){player.Stop();player.Stream=null;if(source!=null){source.Dispose();source=null;}listeningSource=false;original.Text="▶   Оригинал";playing.Reset();play.Text="▶   Моя озвучка";Hint();wave.Invalidate();}
  Font[] fonts={new Font("Segoe UI",12,FontStyle.Bold),new Font("Segoe UI",14,FontStyle.Bold),new Font("Segoe UI",17,FontStyle.Bold)};
  int Group(string k){return k[0]=='S'?1:k[0]=='R'?2:k[0]=='P'?3:k[0]=='n'?5:k[0]=='L'?6:4;}
  void Filter(string prefer){
@@ -220,19 +305,19 @@ class Studio:Form {
  locked=false;total.Text="Готово   "+done.Count+" / 545      •      В списке "+shown.Count;ShowCue();
  }
  void ShowCue(){
- if(locked)return;status.Text="";wave.Visible=false;StopPlay();takes.SelectedIndex=-1;takes.Items.Clear();rec.Enabled=Code!="";next.Enabled=list.SelectedIndex+1<shown.Count;rec.Text="●   Записать";LoadWave();
+ if(locked)return;status.Text="";StopPlay();LoadOriginal();takes.SelectedIndex=-1;takes.Items.Clear();rec.Enabled=Code!="";next.Enabled=list.SelectedIndex+1<shown.Count;rec.Text="●   Записать";LoadWave();
  title.Text=who.Text=how.Text=line.Text=scene=previous="";
- if(Code==""){line.Text="Нет реплик по фильтру";screen.Image=null;last="";return;}
- var a=shown[list.SelectedIndex];title.Text=a[5];who.Text=a[0];scene=a[6];video.Restart();Frame();
+ if(Code==""){status.Text="";line.Text="Нет реплик по фильтру";screen.Image=null;last="";return;}
+ var a=shown[list.SelectedIndex];title.Text=a[5];who.Text="#"+(all.IndexOf(a)+1)+"   "+a[0].ToUpper();scene=a[6];video.Restart();Frame();
  int i=all.IndexOf(a);if(i>0&&all[i-1][2]==a[2]&&Group(Code)==1)previous="В сценарии выше    /    "+all[i-1][0]+"     "+all[i-1][4];
- line.Text=a[4];line.Font=fonts[a[4].Length>103?0:a[4].Length>74?1:2];
- how.Text=a[3];var best=Pick(Code);
+ line.Text=System.Text.RegularExpressions.Regex.Replace(a[4],@"\[\d+ мс\] ","").Replace("+","");line.Font=fonts[a[4].Length>103?0:a[4].Length>74?1:2];
+ how.Text=a[3];if(a[4].Contains(" мс]"))scene+="\n\nПаузы: "+a[4];var best=Pick(Code);
  foreach(string f in Directory.GetFiles(folder,Code+"_T*.wav").OrderByDescending(f=>File.GetLastWriteTimeUtc(f))){
  string name=Path.GetFileName(f);takes.Items.Add((name==best?"✓  ":"")+name);}
- if(takes.Items.Count>0){takes.SelectedIndex=0;rec.Text="●   Ещё дубль";}
+ if(takes.Items.Count>0){takes.SelectedIndex=0;rec.Text="●   Записать";}Hint();
  }
  string Take(){if(takes.SelectedIndex<0)throw new Exception("Сначала запишите реплику.");return takes.Text.Replace("✓  ","");}
- void Listen(){if(mic!=null||waiting||takes.SelectedIndex<0)return;if(playing.IsRunning){StopPlay();return;}player.SoundLocation=PathOf(Take());player.Play();playing.Restart();play.Text="■  Остановить";status.Text="Прослушивание    "+Take();}
+ void Listen(){if(mic!=null||waiting||takes.SelectedIndex<0)return;if(playing.IsRunning&&!listeningSource){StopPlay();return;}StopPlay();LoadWave();source=new MemoryStream(File.ReadAllBytes(PathOf(Take())));player.Stream=source;player.Load();player.Play();video.Restart();paused=false;playing.Restart();play.Text="■  Остановить";status.Text="Прослушивание    "+Take();}
  void Choose(){if(mic!=null)return;string id=Code;var name=Take();File.WriteAllText(PathOf(id+".best"),name);Filter(id);status.Text="Выбран "+name;}
  void Next(){if(!waiting&&mic==null&&list.SelectedIndex+1<shown.Count)list.SelectedIndex++;}
  void Toggle(){
@@ -267,7 +352,7 @@ class Studio:Form {
  string dir=test?Path.GetFullPath("work/testMic"+Guid.NewGuid().ToString("N")):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DeathTrainVoice","WAV");
  using(var f=new Studio(dir,test)){
  if(!test){Application.Run(f);return;}
- f.Show();f.search.Text="S02_03";Application.DoEvents();
+ f.Show();if(f.Code!="n0"||!f.original.Enabled)throw new Exception("Start");f.search.Text="S02_03";Application.DoEvents();
  if(f.Code!="S02_03"||f.all.Count!=545)throw new Exception("filter");
  string wav=f.PathOf(f.Code+"_T01.wav");
  using(var w=new BinaryWriter(File.Create(wav))){Mic.WavHeader(w,96000);for(int i=0;i<48000;i++)w.Write((short)(Math.Sin(i*.13)*22000*Math.Pow(Math.Sin(i*.00007),4)*Math.Sin(i*.00025)));}
@@ -275,6 +360,9 @@ class Studio:Form {
  f.Trigger();f.Trigger();if(f.waiting||f.mic!=null)throw new Exception("cancel");
  f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="S02_03");if(f.Take()!="S02_03_T01.wav"||f.roles.Text!="Санька")throw new Exception("selection"); f.Pack(f.PathOf("test.zip"));
  using(var z=ZipFile.OpenRead(f.PathOf("test.zip")))if(z.Entries.Count!=2||z.Entries[0].Length!=96044)throw new Exception("zip");
- f.search.Clear();f.roles.SelectedIndex=0;f.search.Clear();f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="S02_01");using(var img=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(img,new Rectangle(0,0,f.Width,f.Height));img.Save("work/studio.png");}
+ f.search.Clear();f.roles.SelectedIndex=0;f.search.Clear();f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="Lsafe");if(f.preview.Count==0||f.audio.Entries.Count!=87)throw new Exception("Originals"); f.ClientSize=new Size(1356,866);f.video.Restart();f.Frame();using(var img=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(img,new Rectangle(0,0,f.Width,f.Height));img.Save("work/studio.png");}
+ f.ClientSize=new Size(850,650);Application.DoEvents();
+ if(f.library.Right>f.screen.Left||f.play.Right>f.delayButton.Left)throw new Exception("Layout");
+ foreach(var id in f.all.Where(a=>a[1].StartsWith("n")||a[1].StartsWith("L"))){f.list.SelectedIndex=f.shown.IndexOf(id);if(f.preview.Count==0||!f.original.Enabled)throw new Exception(id[1]);}
  File.WriteAllText("work/studio-test.txt",f.Code+" "+f.all.Count+" OK");
  }}}
