@@ -137,6 +137,7 @@ func run():
  w.tick(.1)
  assert(w.tail==30 and w.threats.size()==9 and not w.lost)
  for t in w.threats.duplicate():w.remove_enemy(t)
+ w.mission=4
  w.interval=.01
  w.calm=0.
  w.requests.quiet=0.
@@ -146,7 +147,7 @@ func run():
  for i in 100:w.tick(.1)
  assert(w.interval==delay and w.jobs.size()==1)
  for job in w.jobs.duplicate():w.finish_job(job)
- w.distance_run=4.9999
+ w.elapsed=719.99
  w.tick(.1)
  assert(w.finished and not g.running and not w.lost and "Урульгу" in w.sheet.text)
  press(g,KEY_M)

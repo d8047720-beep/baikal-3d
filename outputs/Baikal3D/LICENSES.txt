@@ -3164,3 +3164,5 @@ https://www.naturalearthdata.com/
 https://www.geonames.org/  https://creativecommons.org/licenses/by/4.0/
 Выборка из набора RU. Линии упрощены и переведены в игровые координаты.
 Отметки населённых пунктов спроецированы на линию железной дороги.
+
+Радиопереговоры crew0–crew7 — синтез речи Microsoft Pavel (Windows), обработка FFmpeg.

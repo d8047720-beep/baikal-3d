@@ -793,6 +793,9 @@ func _ready():
  if args.is_empty() or "--menu" in args or "--chita-test" in args:
   intro=preload("res://Chita.gd").new()
   intro.build(self)
+  if get_tree().has_meta("load_duty"):
+   get_tree().remove_meta("load_duty")
+   if 13 in intro.menu_order:intro.choose.call_deferred(13)
 
 func toggle_yard():
  if not yard:
@@ -1127,7 +1130,7 @@ func interact():
    effect(.72)
 
 func _physics_process(dt):
- if watch.console.mode!="" or (watch.active and watch.chart.visible):return
+ if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
  if intro:
   return
  if not running:return
@@ -1308,7 +1311,7 @@ func _process(_delta):
   intro.advance(_delta)
   return
  watch.tick(_delta)
- if watch.console.mode!="" or (watch.active and watch.chart.visible):return
+ if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
  chapter.advance(_delta)
  if chapter.mode!="":return
  if yard and yard.active:

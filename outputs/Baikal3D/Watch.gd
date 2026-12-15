@@ -14,6 +14,12 @@ const TASKS=["Привод шлюза","Фильтр вентиляции","Ре
 const ARMS=["Бита","Пистолет","Дробовик"]
 var chart
 var distance_run=0.
+const Save=preload("res://Checkpoint.gd")
+var mission=0
+var elapsed=0.
+var autosave=0.
+var sortie
+var report_time=0.
 var alarm=AudioStreamPlayer.new()
 var alarm_time=0.
 var finished=false
@@ -306,19 +312,64 @@ func breach(n):
 func next_stop():
  return "Карымская" if distance_run>=4. else chart.places[int(distance_run)+2]
 
+func checkpoint(manual=false):
+ var ok=Save.save(self)
+ autosave=0.
+ if manual or not ok:tell("Рейс сохранён" if ok else "Не удалось записать рейс",3.)
+
+func start_sortie():
+ mission=2
+ if game.seated:game.seat()
+ if game.cup:game.put_back()
+ game.sitmix=0.
+ sortie=preload("res://Sortie.gd").new()
+ status.get_parent().add_child(sortie)
+ sortie.begin(self)
+
+func debrief():
+ mission=3
+ report_time=0.
+ game.voice.say("crew5")
+ requests.say("Дима   /   Капитан, мы внутри. Вышли шестеро. Пашку утащили. Нас осталось пятеро.")
+
 func journey(dt):
- if not requests.on_duty():
-  distance_run=minf(.9,distance_run+dt/120.)
+ if not requests.on_duty():return
+ if mission==0:
+  mission=1
+  game.voice.say("crew0")
+  requests.say("Михалыч   /   До Карымской двенадцать минут. Дима, держи рацию включённой.")
+  checkpoint()
+ if mission==3:
+  report_time+=dt
+  if report_time>=6.:
+   game.voice.say("crew6")
+   requests.say("Орлов   /   Принял. Запишу его имя. Передай Анне, пусть осмотрит остальных. Мы снова на ходу.")
+   mission=4
+   if requests.helper_state<2:requests.focus=7
+   calm=15.
+   interval=randf_range(45.,70.)
+   next_intrusion=randf_range(24.,38.)
+   checkpoint()
   return
  var last=int(distance_run)
- distance_run=minf(5.,distance_run+dt/120.)
+ elapsed=minf(720.,elapsed+dt)
+ if mission==1 and elapsed>=180.:
+  elapsed=180.
+  distance_run=1.25
+  mission=2
+  checkpoint()
+  start_sortie()
+  return
+ distance_run=elapsed/144.
+ autosave+=dt
+ if autosave>=60. and jobs.is_empty() and threats.is_empty():checkpoint()
  stage=int(distance_run)
  if stage>last and stage<5:tell("Проходим   /   "+chart.places[stage+1],4.)
  if distance_run>=5. and jobs.is_empty() and threats.is_empty():
   finished=true
   game.running=false
   Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\nОрлов   /   Дальше Кайдалово. Держим курс на Урульгу.\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     Tab    главное меню"%[population(),cleared]
+  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\nОрлов   /   Дальше Кайдалово. Держим курс на Урульгу.\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     F9    загрузить    •    Tab    главное меню"%[population(),cleared]
   sheet.show()
 
 func dispatch(kind=randi_range(0,2),n=0):
@@ -391,7 +442,7 @@ func fail(reason):
  if console.mode!="":console.close()
  lost=reason
  sheet.show()
- sheet.text="АС–001     /     СВЯЗЬ ПОТЕРЯНА\n\n"+reason+"\n\nВ живых  %d     •     Ремонтов  %d\n\nTab    главное меню"%[population(),cleared]
+ sheet.text="АС–001     /     СВЯЗЬ ПОТЕРЯНА\n\n"+reason+"\n\nВ живых  %d     •     Ремонтов  %d\n\nF9    загрузить    •    Tab    главное меню"%[population(),cleared]
  sound("growl",.74)
  game.running=false
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -482,6 +533,17 @@ func fragment(a,part):
 func command(e):
  if not active:return false
  var key=e.physical_keycode if e is InputEventKey and e.pressed and not e.echo else 0
+ if key==KEY_F9 and Save.fetch()!=null:
+  get_tree().set_meta("load_duty",true)
+  game.main_menu()
+  return true
+ if sortie!=null and not lost:
+  sortie.action(e,key)
+  return true
+ if key==KEY_F5 and not lost and not finished:
+  if console.mode!="" or outside() or threats.size() or jobs.size():tell("Сохранение доступно в безопасном вагоне")
+  else:checkpoint(true)
+  return true
  if chart.visible:
   chart.action(e,key)
   return true
@@ -523,7 +585,7 @@ func command(e):
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
  if key in [KEY_ESCAPE,KEY_F1]:
-  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nПри тревоге проверь номер вагона     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   маршрут\nN   тайники    •    При тревоге устрани всех заражённых\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
+  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nF5   сохранить    •    F9   загрузить     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   маршрут\nN   тайники    •    При тревоге устрани всех заражённых\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
   return true
  if key in [KEY_1,KEY_2,KEY_3]:
   if windup>0:return true
@@ -664,6 +726,9 @@ func finish_job(j):
 
 func tick(dt):
  if not active:return
+ if sortie!=null:
+  if not lost:sortie.step(dt)
+  return
  if chart.visible:
   alarm.stream_paused=true
   return
@@ -693,17 +758,18 @@ func tick(dt):
  if not game.running or game.chapter.mode!="" or game.tunnel>0:
   viewmodel.hide()
   return
+ var rail_dt=dt
  dt=minf(dt,.15)
  requests.passengers(dt)
  requests.quiet=maxf(0.,requests.quiet-dt)
  # Conversations can postpone an alarm, never restart its countdown.
  var free=jobs.is_empty() and threats.is_empty() and not outside()
- journey(dt)
- if finished:return
+ journey(rail_dt)
+ if finished or sortie!=null:return
  calm=maxf(0.,calm-dt) if free else 35.
- if requests.on_duty() and jobs.is_empty():interval-=dt
- if requests.on_duty() and threats.is_empty():next_intrusion-=dt
- var ready=requests.on_duty() and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
+ if mission==4 and jobs.is_empty():interval-=dt
+ if mission==4 and threats.is_empty():next_intrusion-=dt
+ var ready=mission==4 and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
  ttl-=dt
  delay=maxf(0.,delay-dt)
  draw_age+=dt
@@ -799,6 +865,9 @@ func tick(dt):
    if not sectors.has(str(t.n)):sectors.append(str(t.n))
   lines.append("ТРЕВОГА   /   Угроз %d   •   Живых %d   •   №%s"%[threats.size(),population(),", ".join(sectors.slice(0,2))])
  elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы   •   Q   цель"%[next_stop(),population()])
+ if requests.on_duty() and jobs.is_empty() and threats.is_empty():
+  var eta=ceili(720.-elapsed)
+  lines[1]="Карымская   %02d:%02d   •   В живых  %d   •   J   журнал"%[int(eta/60),eta%60,population()]
  status.modulate=Color(1.,.58+.18*sin(draw_age*5.),.5) if threats.size() else Color.WHITE
  status.text="\n".join(lines)
  hint.text=msg

@@ -35,8 +35,8 @@ func sit(train,id,at,heading):
   badge.bone_idx=joints.Head
   var emblem=g.mesh(badge,Vector3(0,.121,.156),Vector3(.035,.032,.011),g.paint("bf925a"),2)
   emblem.name="Cockade"
- if id=="semen":scale=Vector3(1.09,.953,1.03)
- if id=="kolya":scale=Vector3(.96,1.045,1.)
+ if id=="semen":scale=Vector3.ONE*.98
+ if id=="kolya":scale=Vector3.ONE*1.025
  clock={"driver":.2,"orlov":1.7,"kolya":3.1,"semen":.91}[id]
  g.solid(Vector3(0,1.08,.24),Vector3(.636,.84,.62),id,self)
 

@@ -243,6 +243,12 @@ func choose(i):
  if i not in menu_order:return
  if i!=choice:select(i)
  match i:
+  13:
+   var saved=preload("res://Checkpoint.gd").fetch()
+   if saved!=null:
+    get_tree().set_meta("bulletin_seen",true)
+    finish(false,true)
+    preload("res://Checkpoint.gd").restore(game.watch,saved)
   0:prologue()
   8:menu.open(i)
   9:menu.back()

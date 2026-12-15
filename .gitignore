@@ -103,3 +103,4 @@
 
 !/outputs/Baikal3D/rail.json
 !/checks/chart.gd
+!/checks/sortie.gd

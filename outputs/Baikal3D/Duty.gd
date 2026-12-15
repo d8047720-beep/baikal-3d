@@ -33,7 +33,7 @@ func join_shift(manager,i,row):
  prepare_legs()
  position=Vector3(lane,.39,work_at)
  rotation.y=0. if direction>0 else PI
- scale=Vector3(1.+.035*sin(i*3.),.958+.018*(i%4),1.)
+ scale=Vector3.ONE*(.966+.019*(i%4))
  stride=scale.y*(1.25+.055*(i%3))
  clock=i*1.117
  var coat=Color(row[7]).srgb_to_linear()

@@ -29,7 +29,7 @@ func spawn(stage,i,enemy):
    g.mesh(pack,Vector3(.094*s,0,-.091),Vector3(.029,.36,.027),stage.surface("161915"))
   g.mesh(pack,Vector3(0,-.033,-.093),Vector3(.26,.17,.079),bag,2)
   g.mesh(pack,Vector3(0,.082,-.114),Vector3(.246,.009,.012),stage.surface("b79960"))
-  scale=Vector3.ONE*(.90+.035*(i%5))
+  scale=Vector3.ONE*(.95+.021*(i%5))
  else:
   scale=Vector3.ONE*1.11
   var glow=OmniLight3D.new()
@@ -72,17 +72,17 @@ func move_runner(dt,point,heading,player,platform=true):
  var wave=sin(TAU*(pace+.093))
  var bounce=-cos(2.*TAU*(pace-.14))*.042*power
  var pelvis=.54 if not infected else -.745
- var hip=.952+bounce
+ var hip=(.916 if not infected else .876)+bounce
  var step=(1.-smoothstep(2.65,3.36,p.x))*(1.-smoothstep(-16.71,-15.53,p.z)) if not infected else 0.
  position.y=scale.y*(hip-pelvis)+(.95+step*.257 if platform else 0.)
  var lean=clampf(turn,-.25,.25)
- var forward=(.26 if infected else -.149)+.137*power
+ var forward=(.26 if infected else -.34)+.125*power
  pose("Spine",Vector3(forward,-.162*wave*power,-lean+.044*wave*power))
  var glance=sin(PI*smoothstep(.4,1.8,p.z-3.)) if runner_id in [0,2,6] else 0.
  var jerk=.14*sin(16.*clock)*sin(3.12*clock) if infected else 0.
  face(dt,Vector3(-forward*.7+.029*sin(TAU*pace*2.)+jerk,.124*wave-.68*glance,.41*lean+jerk),.42+.26*wave if infected else .13+.07*wave,.09*power)
  if not infected:
-  pack.position=Vector3(.028*wave,.967+.39*bounce,-.161+forward*.42)
+  pack.position=Vector3(.025*wave,.918+.39*bounce,-.10+forward*.32)
   pack.rotation=Vector3(forward*.87,-.136*wave,-lean+.038*wave)
  for side in [".L",".R"]:
   var sign_x=1 if side==".L" else -1
@@ -94,12 +94,13 @@ func move_runner(dt,point,heading,player,platform=true):
   var z=reach-phase*stride_length/scale.y
   if phase>.28:
    z=lerpf(-reach,reach,smoothstep(.21,.91,u))-.153*sin(PI*minf(u/.491,1.))+.062*sin(PI*smoothstep(.62,1.,u))
-  var lift=power*(.35*sin(PI*pow(u,.76))+.055*sin(TAU*u))
+  var lift=power*(lerpf(.13,.31,smoothstep(2.,5.,speed))*sin(PI*pow(u,.76))+.026*sin(TAU*u))
   var ankle=Vector3(0,.1+lift-hip,z*power)
   solve_leg(side,ankle,1.01*lift+.5*power*sin(PI*minf(u*1.65,1.)))
   var swing=sin((phase-.415)*TAU)*power
   var wrist=Vector3(sign_x*(.244+.039*cos(TAU*phase)),pelvis+.285+.17*swing,.232+.323*swing)
-  wrist.y-=.151*(1.-power)
+  if not infected:wrist.y-=.195-.076*power
+  else:wrist.y-=.151*(1.-power)
   if infected:wrist+=Vector3(.047*sign_x,.141+.098*sign_x*sin(clock*7.),.06+.075*sign_x)
   reach_arm(side,wrist,Vector3(.394*sign_x,pelvis+.262,-.41),Quaternion.from_euler(Vector3(-.6,.1*sign_x,0)))
 
@@ -137,9 +138,11 @@ func passenger_pose(dt,player_pos,pleading,panic):
  var shake=sin(12.*t)*(.039 if panic else .007)
  var shiver=.5+.5*cos(t*1.27)
  var raise_hand=.7+.28*sin(5.*t) if pleading else .5*shiver if panic else 0.
- var lean=.17+.069*sin(2.*t)+.19*float(panic)
+ var lean=-.31+.048*sin(2.*t)+.15*float(panic)
+ pack.position=Vector3(.012*sin(t),.918,-.10+lean*.32)
+ pack.rotation=Vector3(lean,0,.025*sin(t))
  pose("Spine",Vector3(lean,0,.055*sin(t)+shake))
  var look=clampf(atan2(gap.x,gap.z),-.94,.94)*near
- face(dt,Vector3(.22-.22*near+.12*sin(2.5*t)+shake,look+.14*cos(t),.063),.38 if panic else .18*shiver,.19*shiver)
- reach_arm(".R",Vector3(-.25+.13*shiver,.68+.58*raise_hand,.235+.14*raise_hand),Vector3(-.37,.64,-.22),Quaternion.from_euler(Vector3(-.25,0,-.2)))
- reach_arm(".L",Vector3(.18-.19*shiver,.79+.09*shiver,.3),Vector3(.39,.66,-.16),Quaternion.from_euler(Vector3(.1,-.4,0)))
+ face(dt,Vector3(.39-.125*near+.071*sin(2.5*t)+shake,look+.14*cos(t),.063),.38 if panic else .18*shiver,.19*shiver)
+ reach_arm(".R",Vector3(-.246+.10*shiver,.55+.54*raise_hand,.157+.14*raise_hand),Vector3(-.37,.64,-.22),Quaternion.from_euler(Vector3(-.25,0,-.2)))
+ reach_arm(".L",Vector3(.19-.12*shiver,.70+.09*shiver,.23),Vector3(.39,.66,-.16),Quaternion.from_euler(Vector3(.1,-.4,0)))

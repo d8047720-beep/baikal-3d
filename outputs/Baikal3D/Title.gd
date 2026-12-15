@@ -22,7 +22,7 @@ var face=SystemFont.new()
 var heavy=SystemFont.new()
 var chalk=Color("e1e1d6")
 var rust=Color("ed3e21")
-var names={0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание",12:"Виды меню   F3"}
+var names={13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание",12:"Виды меню   F3"}
 
 func setup(h):
  host=h
@@ -107,6 +107,8 @@ func setup(h):
 func open(which,selected=-1):
  page=which
  host.menu_order=[0,8,6] if page==0 else [10,11,12,9]
+ if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or "--resume-test" in OS.get_cmdline_user_args()):
+  host.menu_order.push_front(13)
  arrange(reel.index)
  host.select(host.menu_order[0] if selected<0 else selected)
 
@@ -117,7 +119,7 @@ func pointer(e):
  cursor=(e.position/size*2.-Vector2.ONE).clamp(-Vector2.ONE,Vector2.ONE)
  var row=floori((e.position.y-base.y)/56.)
  if wide:row=floori((e.position.x-base.x)/230.)
- if e.position.x<base.x-18 or e.position.x>base.x+(690 if wide else 404) or row<0 or row>=host.menu_order.size():return
+ if e.position.x<base.x-18 or e.position.x>base.x+(230*host.menu_order.size() if wide else 404) or row<0 or row>=host.menu_order.size():return
  if wide and absf(e.position.y-base.y-28)>28:return
  var id=host.menu_order[row]
  if id!=host.choice:host.select(id)
@@ -179,6 +181,7 @@ func arrange(id):
   if wide:loc=Vector2(380+i*347,76 if side==2 else 533)
   label.position=loc
   label.modulate=Color(spec[5]) if i==0 or id in [-1,2,4,7,9,13,16,18] else accent
+ if not page and host.menu_order.size()==4:base-=Vector2(115,0) if wide else Vector2(0,46)
  queue_redraw()
 
 func _draw():
