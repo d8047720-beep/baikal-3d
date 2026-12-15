@@ -441,3 +441,7 @@ for label in (['Driver'] if '--driver' in sys.argv else ['Sanka','Burned','Drive
     saved.write_bytes(zstandard.ZstdCompressor(level=5).compress(data))
     bpy.ops.export_scene.gltf(filepath=str(game/(label+'.glb')),export_format='GLB',export_animations=True,export_yup=True,export_skins=True,export_image_format='NONE' if driver else 'AUTO')
     print('EXPORTED',label,len(rig.data.bones))
+
+# Apply the same portrait, garment and LOD pass to all three exports.
+import runpy
+runpy.run_path(str(folder/'portrait.py'),run_name='__main__')

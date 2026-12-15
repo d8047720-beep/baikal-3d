@@ -7,6 +7,7 @@ func lie_down(builder,point):
  name="Asleep"
  playback.stop()
  skeleton.reset_bone_poses()
+ apply_portrait(75)
  for obj in find_children("*","MeshInstance3D",true,false):
   if not obj.name.begins_with("Portrait"):obj.hide()
  for shape in expressions:

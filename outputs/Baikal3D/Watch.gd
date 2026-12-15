@@ -276,9 +276,9 @@ func populate(n):
  group.name="Refugees"
  room.add_child(group)
  for i in mini(people[n],6):
-  var a=person(group,n+i,false)
+  var a=person(group,n*7+i,false)
   var side=1 if i%2 else -1
-  var p=Vector3(side*1.25,0,[-6.85,6.85,-5.7,5.7,-4.55,4.55][i])
+  var p=Vector3(side*1.25,0,[-6.85,6.85,-5.45,5.45,-4.05,4.05][i]*RATIO)
   a.scale.x/=room.scale.x
   a.move_runner(0.,p,Vector3(-side,0,.4),Vector3.ONE*100,false)
  if caches.has(n):
@@ -521,13 +521,9 @@ func resolve_attack():
    var a=best.actor
    best.actor=null
    if weapon==2 and part!="":fragment(a,part)
-   var tween=a.create_tween()
-   tween.tween_property(a,"rotation:x",-.24,.09)
-   tween.parallel().tween_property(a,"position",a.position+horizontal*.26,.09)
-   tween.tween_property(a,"rotation:x",-1.48,.41).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-   tween.parallel().tween_property(a,"position:y",.15,.41).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-   tween.tween_interval(1.6)
-   tween.tween_callback(a.queue_free)
+   var fall=preload("res://Fall.gd").new()
+   fall.begin(a,horizontal.normalized()*1.28+Vector3.UP*.13)
+   a.create_tween().tween_interval(2.35).finished.connect(a.queue_free)
   threats.erase(best)
   tell("Сектор чист" if threats.is_empty() else "Осталось заражённых  %d"%threats.size())
  else:tell("Попадание    /    %d"%best.hp,1.)

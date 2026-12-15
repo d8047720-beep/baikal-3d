@@ -22,7 +22,7 @@ var face=SystemFont.new()
 var heavy=SystemFont.new()
 var chalk=Color("e1e1d6")
 var rust=Color("ed3e21")
-var names={13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание",12:"Виды меню   F3"}
+var names={14:"Персонажи",13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание",12:"Виды меню   F3"}
 
 func setup(h):
  host=h
@@ -106,7 +106,7 @@ func setup(h):
 
 func open(which,selected=-1):
  page=which
- host.menu_order=[0,8,6] if page==0 else [10,11,12,9]
+ host.menu_order=[0,8,6] if page==0 else [10,11,14,12,9]
  if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or "--resume-test" in OS.get_cmdline_user_args()):
   host.menu_order.push_front(13)
  arrange(reel.index)
@@ -166,7 +166,7 @@ func arrange(id):
  for pair in [["side",side],["grade",treatment[2]],["gain",treatment[7]],["grain",.066 if mark==3 else .039],["letterbox",spec[8]],["tone",Vector3(shade.r,shade.g,shade.b)],["second",Vector3(high.r,high.g,high.b)]]:
   vignette.set_shader_parameter(pair[0],pair[1])
  var left=890 if side==1 else 105
- base=Vector2(395,209 if side==2 else 657) if wide else Vector2(left+6,443 if page else 489)
+ base=Vector2(395,209 if side==2 else 657) if wide else Vector2(left+6,389 if page else 489)
  for i in 2:
   var label=logos[i]
   var font=[heavy,book,slab,type][mark]
@@ -252,6 +252,7 @@ func _draw():
   var shift=24 if active==row or wide else 0
   draw_string([face,book,face,type][mark],Vector2(x+shift+1,y+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("000000af"))
   draw_string([face,book,face,type][mark],Vector2(x+shift,y),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,c)
+  if id==14:line(["Эко","Средне","Высоко"][host.game.character_quality],x+282,y,19,c)
   if id in [10,11]:line("Вкл" if (host.game.vol>-50 if id==10 else host.game.ride.enabled) else "Выкл",x+310,y,20,c)
  if page:line("Esc    Назад",pos.x,717,16,Color("abb3b4"))
  if browsing:

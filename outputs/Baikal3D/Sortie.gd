@@ -68,6 +68,8 @@ func begin(owner_watch):
  w.voices.stop()
  w.mood.bed.stream_paused=true
  yard.add_child(root)
+ # The outdoor snow is visual geometry. Give the ragdolls a collision surface.
+ g.solid(Vector3(5.,-.17,-282.),Vector3(10.,.18,38.),"",root)
  repair.scene=self
  add_child(repair)
  add_child(music)
@@ -161,7 +163,7 @@ func make_crowd():
   if not obj.skin:continue
   for j in obj.mesh.get_surface_count():
    var mat=obj.mesh.surface_get_material(j)
-   if not mat or mat.resource_name not in ["Wool","Depot jacket","Portrait Skin","Boot leather","Old scarf","Portrait Hair"]:continue
+   if not mat or mat.resource_name not in ["Wool","Rail denim","Depot jacket","Portrait Skin","Boot leather","Old scarf","Portrait Hair"]:continue
    var arr=obj.mesh.surface_get_arrays(j)
    var points=arr[Mesh.ARRAY_VERTEX]
    var ids=arr[Mesh.ARRAY_BONES]
@@ -324,7 +326,7 @@ func fight():
   var actor=w.person(root,140+i,true)
   var p=Vector3([4.6,5.9,3.8][i],0,-285.-i*4.)
   actor.move_runner(0.,p,Vector3.BACK,eye.position,false)
-  blockers.append({"actor":actor,"p":p,"hp":100,"wait":i*1.35,"fall":0.})
+  blockers.append({"actor":actor,"p":p,"hp":100,"wait":i*1.35,"fall":false})
  crew[4].hide()
  yard.lamp.light_energy=2.8
  w.alarm.volume_db=g.vol-3.
@@ -361,9 +363,11 @@ func approach(dt):
    b.hp=0
    remaining-=1
   if b.hp<=0:
-   b.fall=minf(1.,b.fall+dt*3.)
-   b.actor.rotation.z=-1.52*smoothstep(0.,1.,b.fall)
-   b.actor.position.y=lerpf(.88,.09,b.fall)
+   if not b.fall:
+    b.fall=true
+    var impulse=b.p-eye.position
+    impulse.y=.08
+    preload("res://Fall.gd").new().begin(b.actor,impulse.normalized())
    continue
   b.wait-=dt
   var delta=eye.position-b.p

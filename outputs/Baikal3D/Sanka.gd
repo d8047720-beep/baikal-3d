@@ -1,6 +1,36 @@
 extends Node3D
 # GLB files are read directly so the Windows build also works before editor import.
 static var templates={}
+static var cloth_shader:Shader
+static var mist_shader:Shader
+var brow=0.
+var phoneme=0.
+var eyes=Vector2.ZERO
+var dart=Vector2.ZERO
+var fixation=0.
+var blink_in=2.
+var blink_phase=1.
+var motion_rng=RandomNumberGenerator.new()
+var details=[]
+var headwear
+var distant_cap
+var wears_cap=false
+static var iris_shader:Shader
+var hair_mat
+var iris_material
+var expression_delta=0.
+var breath_tree:AnimationTree
+var breath_mix=0.
+var hair_lag=0.
+var last_turn=0.
+static var maps={}
+
+var lid_detail=true
+var neck_lag=Vector3.ZERO
+var skull_scale=1.
+var portrait_kind=""
+var human_map:BoneMap
+
 var g
 var skeleton:Skeleton3D
 var playback:AnimationPlayer
@@ -57,9 +87,18 @@ func setup(builder,actor):
     if key in materials:obj.mesh.surface_set_material(i,materials[key])
   source.free()
  add_child(body)
- var cloth=Shader.new()
- cloth.code=FileAccess.get_file_as_string("res://actor.gdshader")
+ portrait_kind=actor
+ if not cloth_shader:
+  cloth_shader=Shader.new()
+  cloth_shader.code=FileAccess.get_file_as_string("res://actor.gdshader")
+ var cloth=cloth_shader
  for obj in body.find_children("*","MeshInstance3D",true,false):
+  if obj.name=="KnitCap":headwear=obj
+  if obj.name=="CapDistance":
+   distant_cap=obj
+   obj.hide()
+  if obj.name.begins_with("Portrait") and (obj.name.contains("Teeth") or obj.name.contains("Tongue") or obj.name.contains("Eyelash") or obj.name.contains("Eyebrow")):
+   details.append(obj)
   for index in obj.get_blend_shape_count():
    expressions.append([obj,index,obj.mesh.get_blend_shape_name(index)])
   for i in obj.mesh.get_surface_count():
@@ -70,18 +109,36 @@ func setup(builder,actor):
     if key.contains("Hair") or key.contains("Eyebrow") or key.contains("Eyelash"):
      src.metallic_specular=.04
      src.roughness=.92
-     src.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-     src.alpha_scissor_threshold=.32
      src.cull_mode=BaseMaterial3D.CULL_DISABLED
-    if key=="Portrait Eye":src.albedo_color=Color(.56,.48,.42)
-    if key=="Portrait Cornea":src.metallic_specular=.12
-    if key=="Portrait Iris":src.albedo_color=Color(.26,.205,.157)
+     if key.contains("Hair"):
+      src.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+      src.alpha_scissor_threshold=.28
+      hair_mat=src.duplicate()
+      obj.set_surface_override_material(i,hair_mat)
+     else:
+      src.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+      obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    if key=="Portrait Eye":
+     src.albedo_color=Color(.58,.54,.49)
+     src.roughness=.46
+     src.metallic_specular=.13
+    if key=="Portrait Cornea":
+     src.metallic_specular=.24
+     src.roughness=.28
+    if key=="Portrait Iris":
+     if not iris_shader:
+      iris_shader=Shader.new()
+      iris_shader.code=FileAccess.get_file_as_string("res://iris.gdshader")
+     iris_material=ShaderMaterial.new()
+     iris_material.shader=iris_shader
+     iris_material.set_shader_parameter("pigment",src.albedo_texture)
+     obj.set_surface_override_material(i,iris_material)
     continue
    if key.begins_with("Ember") or key=="Old brass":continue
    var m=ShaderMaterial.new()
    m.shader=cloth
    var color=src.albedo_color.srgb_to_linear()
-   if key=="Hands":color=Color(.19,.109,.074)
+   if key=="Hands":color=Color(.244,.146,.1)
    elif key=="Weathered canvas":color=Color(.095,.106,.102) if actor!="Burned" else Color(.143,.118,.098)
    elif key=="Oxide red wool":color=Color(.205,.083,.045)
    elif key=="Wool":color=Color(.089,.069,.056)
@@ -91,7 +148,9 @@ func setup(builder,actor):
    m.set_shader_parameter("jacket",key=="Depot jacket")
    m.set_shader_parameter("infected",actor=="Burned")
    m.set_shader_parameter("wool",key=="Oxide red wool")
-   if key=="Depot jacket":
+   m.set_shader_parameter("denim",key=="Rail denim")
+   m.set_shader_parameter("hands",key=="Hands")
+   if key in ["Depot jacket","Rail denim"]:
     var fabric_map=src.roughness_texture if src.roughness_texture else src.metallic_texture
     if fabric_map:m.set_shader_parameter("orm",fabric_map)
    if src.normal_texture:m.set_shader_parameter("folds",src.normal_texture)
@@ -109,6 +168,17 @@ func setup(builder,actor):
   joints[bone]=i
   rest[bone]=skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
   axes[bone]=skeleton.get_bone_global_rest(i).basis.orthonormalized().get_rotation_quaternion()
+ if not maps.has(actor):
+  human_map=BoneMap.new()
+  human_map.profile=SkeletonProfileHumanoid.new()
+  var names={"Hips":"Pelvis","Spine":"Spine","Neck":"Neck","Head":"Head","Jaw":"Jaw"}
+  for side in ["Left","Right"]:
+   for entry in [["UpperArm","UpperArm"],["LowerArm","Forearm"],["Hand","Hand"],["UpperLeg","Thigh"],["LowerLeg","Shin"],["Foot","Boot"],["Eye","Eye"]]:
+    names[side+entry[0]]=entry[1]+(".L" if side=="Left" else ".R")
+  for key in names:
+   human_map.set_skeleton_bone_name(key,skeleton.get_bone_name(joints[names[key]]))
+  maps[actor]=human_map
+ else:human_map=maps[actor]
  # A close-fitting inner collar covers the neck seam during head turns.
  var collar=ShaderMaterial.new()
  collar.shader=cloth
@@ -117,7 +187,8 @@ func setup(builder,actor):
  collar.set_shader_parameter("dye",Vector3(.088,.064,.05) if actor!="Burned" else Vector3(.29,.173,.066))
  var neck=skeleton.get_bone_global_rest(joints.Head).origin
  socket("Neck").add_child(gaiter)
- gaiter.position=neck-skeleton.get_bone_global_rest(joints.Neck).origin
+ gaiter.scale=Vector3(.92,.9,.91)
+ gaiter.position=Vector3(0,-.013,0)+neck-skeleton.get_bone_global_rest(joints.Neck).origin
  g.mesh(gaiter,Vector3(0,-.022,-.019),Vector3(.163,.116,.169),collar,2)
  for j in 3:
   var fold=MeshInstance3D.new()
@@ -129,7 +200,6 @@ func setup(builder,actor):
   fold.scale.z=1.12
   fold.material_override=collar
   gaiter.add_child(fold)
- setup_breath()
  for side in [".L",".R"]:
   var links=[]
   for part in ["UpperArm","Forearm","Hand"]:
@@ -143,22 +213,70 @@ func pose(bone,rot):
 
 func face(dt,look,mouth,squint=0.):
  clock+=dt
- if playback.is_playing():playback.advance(dt)
- gaze=gaze.lerp(look,1.-exp(-dt*5.8))
- pose("Head",gaze)
- gaiter.rotation=gaze*.55
- pose("Jaw",Vector3(.118*mouth,0,0))
- var blink=1.-smoothstep(.018,.113,absf(fmod(clock+offset,3.43+offset*.31)-2.51))
- var horizontal=clampf((look.y-gaze.y)*1.75+.09*sin(floor(clock*1.6)*7.1),-.56,.56)
- var vertical=clampf(gaze.x-.03+.042*cos(clock*2.),-.4,.4)
+ if breath_tree:
+  breath_mix=lerpf(breath_mix,clampf(mouth+.8*squint,0.,1.),1.-exp(-dt*3.1))
+  breath_tree.set("parameters/blend_position",breath_mix)
+  breath_tree.advance(dt)
+  skeleton.set_bone_pose_scale(joints.Head,Vector3.ONE*skull_scale)
+ elif playback.is_playing():
+  playback.advance(dt)
+  skeleton.set_bone_pose_scale(joints.Head,Vector3.ONE*skull_scale)
+ var distance_sq=0.
+ var camera=get_viewport().get_camera_3d()
+ if camera:distance_sq=global_position.distance_squared_to(camera.global_position)
+ var limit=[4.5,8.,14.][g.character_quality]
+ var detailed=distance_sq<pow(limit+(.65 if lid_detail else 0.),2)
+ if headwear and wears_cap and is_visible_in_tree() and name!="Asleep":
+  var cap_dist=limit*.56
+  var fine=distance_sq<cap_dist*cap_dist
+  if fine!=headwear.visible:
+   headwear.visible=fine
+   distant_cap.visible=not fine
+ if detailed!=lid_detail:
+  lid_detail=detailed
+  for mesh in details:mesh.visible=detailed
+ var ease=1.-exp(-dt*6.8)
+ gaze=gaze.lerp(look.clamp(Vector3(-.72,-1.23,-.52),Vector3(.78,1.23,.52)),ease)
+ var nod=Vector3(.009*sin(clock*1.83+offset),.012*sin(clock*1.1),0)
+ var neck_turn=gaze*Vector3(.23,.29,.26)
+ pose("Neck",neck_turn+nod)
+ pose("Head",gaze-neck_turn)
+ neck_lag=neck_lag.lerp(gaze,1.-exp(-dt*4.))
+ gaiter.rotation=neck_lag*.26
+ phoneme=lerpf(phoneme,clampf(mouth,0.,1.),1.-exp(-dt*18.))
+ pose("Jaw",Vector3(.167*phoneme,0,.008*sin(clock*7.)*phoneme))
+ if not detailed:return
+ expression_delta+=dt
+ if distance_sq>10. and expression_delta<[.10,.066,.033][g.character_quality]:return
+ dt=expression_delta
+ expression_delta=0.
+ hair_lag=lerpf(hair_lag,clampf((last_turn-gaze.y)*.3/maxf(.012,dt)+.11*sin(clock*2.+offset),-.85,.85),1.-exp(-dt*9.))
+ last_turn=gaze.y
+ brow=lerpf(brow,clampf(squint*1.9+phoneme*.45+.09*sin(clock*1.61),0.,1.),ease)
+ blink_in-=dt
+ blink_phase+=dt
+ fixation-=dt
+ if fixation<=0.:
+  fixation=motion_rng.randf_range(.35,1.7)
+  dart=Vector2(motion_rng.randf_range(-.09,.09),motion_rng.randf_range(-.045,.045))
+ if blink_in<=0.:
+  blink_phase=0.
+  blink_in=motion_rng.randf_range(2.2,5.9)
+ var blink=smoothstep(.0,.063,blink_phase)*(1.-smoothstep(.085,.204,blink_phase))
+ var tracking=Vector2(look.y-gaze.y,look.x-gaze.x)*1.32
+ eyes=eyes.lerp((tracking+dart).limit_length(.38),1.-exp(-dt*26.))
  for e in expressions:
   var amount=0.
   match e[2]:
-   "blink_left","blink_right":amount=maxf(blink,squint)
-   "look_left":amount=maxf(0.,horizontal)
-   "look_right":amount=maxf(0.,-horizontal)
-   "look_up":amount=maxf(0.,vertical)
-   "look_down":amount=maxf(0.,-vertical)
+   "blink_left","blink_right":amount=maxf(blink,squint*.68)
+   "look_left":amount=maxf(0.,eyes.x)
+   "look_right":amount=maxf(0.,-eyes.x)
+   "look_up":amount=maxf(0.,-eyes.y)
+   "look_down":amount=maxf(0.,eyes.y)
+   "hair_lag":amount=hair_lag
+   "concern":amount=brow
+   "round_lips":amount=phoneme*(.52+.37*sin(clock*11.+offset))
+   _:continue
   e[0].set_blend_shape_value(e[1],amount)
 
 # Solve the arm in skeleton space. The elbow pole follows the original bend.
@@ -183,8 +301,9 @@ func reach_arm(side,target,pole,hand_q):
  orient("Hand"+side,hand_q)
 
 func setup_breath():
- var shader=Shader.new()
- shader.code="""shader_type spatial;
+ if not mist_shader:
+  mist_shader=Shader.new()
+  mist_shader.code="""shader_type spatial;
  render_mode unshaded,blend_mix,cull_disabled,depth_draw_never;
  void vertex(){
   MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
@@ -197,7 +316,7 @@ func setup_breath():
   ALPHA=.064*pow(max(0.,1.-r),2.);
  }"""
  var mist=ShaderMaterial.new()
- mist.shader=shader
+ mist.shader=mist_shader
  for i in 12:
   var w=MeshInstance3D.new()
   w.mesh=QuadMesh.new()
@@ -208,6 +327,9 @@ func setup_breath():
   puff.append(w)
 
 func exhale(dt,cold,period):
+ if puff.is_empty():
+  if not cold:return
+  setup_breath()
  if not cold:
   breath_time=0.
   for w in puff:w.hide()
@@ -311,7 +433,58 @@ func trim_material(hex):
   m.roughness=.41
  return m
 
+func apply_portrait(id):
+ wears_cap=id<8 or id%4 in [0,1]
+ if headwear:headwear.visible=wears_cap
+ if hair_mat:
+  hair_mat.albedo_color=Color(["55392b","39271e","664636","33292a","726251","47311e"][posmod(id,6)])
+ motion_rng.seed=7919+abs(id)*811
+ fixation=motion_rng.randf_range(.1,.8)
+ blink_in=motion_rng.randf_range(.7,3.8)
+ if iris_material:
+  iris_material.set_shader_parameter("tint",Color(["593f28","4d635e","68452c","454f32","405775"][posmod(id,5)]))
+ for e in expressions:
+  match e[2]:
+   "nose_width","nose_length","chin","jaw_width","cheekbones","lips","mouth_width","ear_size":
+    var v=motion_rng.randf_range(-.74,.74)
+    if portrait_kind=="Burned":v*=.35
+    e[0].set_blend_shape_value(e[1],v)
+ # Uniform scaling about the skull base keeps the eyes, jaw and accessories aligned.
+ skull_scale=motion_rng.randf_range(.925,.974)
+ skeleton.set_bone_pose_scale(joints.Head,Vector3.ONE*skull_scale)
+
+func breathing_graph():
+ # Blend the imported rest performance with a faster, heavier respiratory cycle.
+ var library=AnimationLibrary.new()
+ var base=playback.get_animation_list()[0]
+ var alert=playback.get_animation(base).duplicate()
+ for track in alert.get_track_count():
+  for idx in alert.track_get_key_count(track):
+   alert.track_set_key_time(track,idx,alert.track_get_key_time(track,idx)*.66)
+   if alert.track_get_type(track)==Animation.TYPE_ROTATION_3D and str(alert.track_get_path(track)).ends_with(":Spine"):
+    var q=alert.track_get_key_value(track,idx)
+    alert.track_set_key_value(track,idx,rest.Spine.slerp(q,1.6))
+ alert.length*=.66
+ library.add_animation("Alert",alert)
+ playback.add_animation_library("Portrait",library)
+ playback.stop()
+ breath_tree=AnimationTree.new()
+ var space=AnimationNodeBlendSpace1D.new()
+ space.min_space=0.
+ space.max_space=1.
+ for i in 2:
+  var clip_node=AnimationNodeAnimation.new()
+  clip_node.animation=base if i==0 else "Portrait/Alert"
+  space.add_blend_point(clip_node,float(i))
+ breath_tree.tree_root=space
+ breath_tree.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+ playback.get_parent().add_child(breath_tree)
+ breath_tree.anim_player=breath_tree.get_path_to(playback)
+ breath_tree.active=true
+
 func dress(id,coat=Vector3.ZERO):
+ if playback.is_playing():breathing_graph()
+ apply_portrait(id)
  offset=fposmod(id*.813+.53,2.13)
  var variants=["884132","4c6069","796249","966540","486048","554239","347071","4c6385"]
  var color=Color(variants[posmod(id,8)]).srgb_to_linear()
@@ -323,7 +496,8 @@ func dress(id,coat=Vector3.ZERO):
    var mat=obj.get_surface_override_material(i)
    if not mat is ShaderMaterial:continue
    var key=obj.mesh.surface_get_material(i).resource_name
-   if key=="Portrait Skin":
+   if key in ["Portrait Skin","Hands"]:
+    mat.set_shader_parameter("age",.16+.55*fposmod(offset,1.))
     mat.set_shader_parameter("complexion",offset)
     mat.set_shader_parameter("stubble",.53 if id in [1,2,4,6,9,12,14,23,26] else .06)
    if key=="Depot jacket" and coat!=Vector3.ZERO:mat.set_shader_parameter("uniform_color",coat)
@@ -345,14 +519,14 @@ func dress(id,coat=Vector3.ZERO):
  for j in 3:
   var hem=g.mesh(gaiter,Vector3(-.011,-.081-.017*j,.018),Vector3(.267-.006*j,.062,.197),fabric,2)
   hem.rotation.z=-.13+.061*j
- if id in [1,6,9,12,22,25]:
+ if id in [1,6,9,12,22,25] or (id>26 and id%11==0):
   # Leather ear defenders, hinged arms and brass rivets.
   for s in [-1,1]:
    g.mesh(head,Vector3(.108*s,.077,-.012),Vector3(.018,.163,.029),dark,2).rotation.x=.12
    g.mesh(head,Vector3(.103*s,.032,-.014),Vector3(.058,.115,.098),fabric,2)
    g.mesh(head,Vector3(.13*s,.038,-.014),Vector3(.013,.072,.062),dark,2)
    g.mesh(head,Vector3(.137*s,.038,-.014),Vector3(.01,.015,.015),metal,2)
- elif id in [3,7,10,13,20,24]:
+ elif id in [3,7,10,13,20,24] or (id>26 and id%9==0):
   # Dust goggles kept on the forehead.
   for s in [-1,1]:
    var loc=Vector3(.046*s,.153,.102)

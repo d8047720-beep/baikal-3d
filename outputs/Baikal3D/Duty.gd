@@ -85,14 +85,14 @@ func tick(dt):
  var ahead=dz*direction
  var side=1. if g.player.position.x<0. else -1.
  if gap>1.3:turn_side=side
- var squeeze=smoothstep(.0,1.05,1.91-gap)*(1.-smoothstep(7.46,8.35,absf(wrapf(position.z,-9.,9.))))
+ var squeeze=smoothstep(.0,1.05,1.91-gap)*(1.-smoothstep(7.46,8.35,absf(wrapf(position.z/g.watch.RATIO,-9.,9.))))
  var target_lane=turn_side*(.64+.31*squeeze) if gap<3.6 else .42*direction
- var doorway=absf(wrapf(position.z,-9.,9.))
+ var doorway=absf(wrapf(position.z/g.watch.RATIO,-9.,9.))
  target_lane*=1.-.54*smoothstep(7.2,8.42,doorway)
  lane=move_toward(lane,target_lane,dt*1.16)
  chat=maxf(0.,chat-dt)
  wait=maxf(0.,wait-dt)
- var halt=chat>0. or wait>0. or (g.tunnel>0. and absf(position.z+9.)>.79)
+ var halt=chat>0. or wait>0. or (g.tunnel>0. and absf(position.z+9.*g.watch.RATIO)>.79)
  var to_end=absf((high if direction>0 else low)-position.z)
  var target_speed=minf(tempo,sqrt(3.*to_end)) if not halt else 0.
  if g.tunnel<=0. and ahead>0. and ahead<1.38 and absf(g.player.position.x-lane)<.44:
@@ -145,9 +145,9 @@ func tick(dt):
   var u=maxf(0.,(phase-.58)/.42)
   var reach=stride*.29/scale.y
   var z=reach-phase*stride/scale.y if phase<.58 else lerpf(-reach,reach,smoothstep(0.,1.,u))
-  var lift=.148*sin(PI*u)
+  var lift=.091*sin(PI*u)
   var ankle=Vector3(0,.103+lift*effort-hip,z*effort)
-  solve_leg(side_id,ankle,effort*(.45*sin(PI*u)-.14*cos(TAU*phase)))
+  plant(side_id,ankle,effort*.33*sin(PI*u),phase<.58 and effort>.32)
   var gesture=activity if sign_x<0 else 0.
   var arc=cos(TAU*phase)*effort
   var hand=Vector3(sign_x*(.276+.049*gesture-.065*squeeze),.521+.047*arc+.43*gesture,.096-.242*arc+.29*gesture)

@@ -258,6 +258,10 @@ func choose(i):
    toggle.physical_keycode=KEY_V
    toggle.pressed=true
    input_event(toggle)
+  14:
+   game.character_quality=(game.character_quality+1)%3
+   game.save_options()
+   menu.queue_redraw()
   11:
    game.ride.enabled=not game.ride.enabled
    game.save_options()

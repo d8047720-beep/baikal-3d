@@ -17,19 +17,39 @@ func fabric(color,rough):
  m.albedo_color=Color(color)
  m.roughness=rough
  m.cull_mode=BaseMaterial3D.CULL_DISABLED
+ m.metallic_specular=.22
  var noise=FastNoiseLite.new()
- noise.frequency=.16
+ noise.frequency=.26
  noise.seed=351
- var im=noise.get_image(128,128)
- im.bump_map_to_normal_map(1.6)
+ var im=noise.get_image(512,512)
+ im.generate_mipmaps()
+ m.roughness_texture=ImageTexture.create_from_image(im)
+ m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
+ im.clear_mipmaps()
+ im.bump_map_to_normal_map(.92)
  im.generate_mipmaps()
  m.normal_enabled=true
  m.normal_texture=ImageTexture.create_from_image(im)
- m.normal_scale=.43
+ m.normal_scale=.23
  return m
 
 # Sweep rounded cross sections along the curled fingers and tapered sleeve.
 func sweep(parent,rows,mat,folds=0.):
+ # Interpolate glove profiles to round knuckles without inflating the grip.
+ if rows.size()>=4:
+  var profile=[]
+  for j in rows.size()-1:
+   profile.append(rows[j])
+   var half=[]
+   for k in 5:
+    var a=rows[maxi(0,j-1)][k]
+    var b=rows[j][k]
+    var c=rows[j+1][k]
+    var d=rows[mini(rows.size()-1,j+2)][k]
+    half.append(clampf((9.*(b+c)-a-d)/16.,minf(b,c),maxf(b,c)))
+   profile.append(half)
+  profile.append(rows.back())
+  rows=profile
  var centers=[]
  for r in rows:centers.append(Vector3(r[0],r[1],r[2]))
  var axes=[]
@@ -199,7 +219,7 @@ func hold_light(dt,walking):
  var hit=g.get_world_3d().direct_space_state.intersect_ray(query)
  var clearance=1.
  if not hit.is_empty():clearance=smoothstep(.22,.57,origin.distance_to(hit.position))
- var drift=Vector3(.004*g.ride.sway,.005*g.ride.shock+.008*walking*sin(g.bob),0)
+ var drift=Vector3(.004*g.ride.sway+.004*walking*cos(g.bob*.5),.005*g.ride.shock+.008*walking*sin(g.bob)+.0027*sin(g.watch.draw_age*1.76),0)
  flashlight.position=Vector3(.183,-.128,-.308)+drift+Vector3(.06,-.29,.1)*(1.-t)+Vector3(-.065,-.19,.25)*(1.-clearance)
  flashlight.rotation=Vector3(.107-.58*(1.-t),.145,.09+.025*g.ride.sway)
  g.torch.position=Vector3(0,0,-.045).lerp(flashlight.transform*Vector3(0,0,-.15),clearance*t)

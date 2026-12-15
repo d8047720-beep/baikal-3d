@@ -1,6 +1,7 @@
 extends Node3D
 
 const TYPES = ["Кабина","Кухня","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Командный","Столовая","Жилой","Лазарет","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Жилой","Наблюдение","Карантин","Посадочный"]
+var character_quality=1
 var weather=preload("res://Weather.gd").new()
 var roster=preload("res://Roster.gd").new()
 var chapter=preload("res://Chapter.gd").new()
@@ -107,7 +108,7 @@ func seat():
   saved_yaw=yaw
   saved_pitch=pitch
   yaw=.098
-  pitch=-.139
+  pitch=-.078
   announce("E   поговорить с Санькой     •     Пробел   встать")
  else:
   yaw=saved_yaw
@@ -781,6 +782,7 @@ func _ready():
  chapter.setup(self)
  var cfg=ConfigFile.new()
  if cfg.load("user://options.cfg")==OK:
+  character_quality=clampi(int(cfg.get_value("options","characters",1)),0,2)
   ride.enabled=cfg.get_value("options","sway",true)
   if not cfg.get_value("options","sound",true):switch_audio()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -924,6 +926,7 @@ func save_options():
  var cfg=ConfigFile.new()
  cfg.set_value("options","sound",vol>-50)
  cfg.set_value("options","sway",ride.enabled)
+ cfg.set_value("options","characters",character_quality)
  cfg.save("user://options.cfg")
 
 func switch_audio():
@@ -1151,7 +1154,12 @@ func _physics_process(dt):
  if check:v=Vector3(0,0,-1) if frames<11000 else Vector3.ZERO
  var speed=4.8 if check else 1.55 if crouch else 4.85 if Input.is_key_pressed(KEY_SHIFT) else 2.85
  var motion=roster.steer(player.position,player.basis*v*speed,dt)
- player.velocity=Vector3(motion.x,-1.5,motion.z)
+ var velocity_xz=Vector2(player.velocity.x,player.velocity.z)
+ var desired=Vector2(motion.x,motion.z)
+ var accel=26. if desired.length_squared()<velocity_xz.length_squared() else 17.
+ velocity_xz=velocity_xz.move_toward(desired,accel*dt)
+ if seated or check:velocity_xz=desired
+ player.velocity=Vector3(velocity_xz.x,-1.5,velocity_xz.y)
  player.move_and_slide()
  if watch.active:player.position.z=maxf(player.position.z,watch.center(watch.tail)-6.68)
  var next=clampi(roundi(15-player.position.z/watch.LENGTH),0,30)
@@ -1177,11 +1185,11 @@ func _physics_process(dt):
    target=1.81 if roster.crossing(b.global_position.z) else 0.
   b.position.x=move_toward(was,target,dt*5.45)
   if was==0 and target>0 and distance<5.:effect(.59)
- bob+=dt*speed*3.1
+ bob+=dt*velocity_xz.length()*3.1
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
  cam.position=center.lerp(player.to_local(Vector3(-1.72,1.282,2.415*watch.RATIO)),smoothstep(0.,1.,sitmix))
- if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
+ if cam.fov!=49:cam.fov=lerpf(68.,51.,sitmix)
  if not chapter.stopped:
   ride.step(self,dt)
   preload("res://Carriage.gd").sway(self)

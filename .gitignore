@@ -109,3 +109,6 @@
 !/VoiceStudio/
 !/outputs/DeathTrain-Voice.zip
 !/outputs/DeathTrain-Voice.exe
+
+!/outputs/characters/portrait.py
+!/checks/portraits.gd
