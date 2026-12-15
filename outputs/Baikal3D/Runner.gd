@@ -44,6 +44,7 @@ func spawn(stage,i,enemy):
  else:
   scale=Vector3.ONE*(.978+.066*fposmod(i*.731,1.))
   var glow=OmniLight3D.new()
+  glow.name="InfectedGlow"
   add_child(glow)
   glow.position=Vector3(0,1.05,.26)
   glow.light_color=Color("ff551d")

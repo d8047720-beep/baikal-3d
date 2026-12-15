@@ -112,3 +112,5 @@
 
 !/outputs/characters/portrait.py
 !/checks/portraits.gd
+!/checks/horde_wave.gd
+!/outputs/Baikal3D/Horde.cmd

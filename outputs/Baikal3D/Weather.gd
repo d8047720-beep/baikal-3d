@@ -147,7 +147,8 @@ func tick(dt):
   var env=game.cam.environment
   var in_tunnel=game.tunnel>0.
   env.background_color=Color("060b10") if in_tunnel or not game.power else sky_color
-  env.ambient_light_energy=inside_energy if game.power else .062
+  var emergency=game.watch.wave.intensity
+  env.ambient_light_energy=(inside_energy if game.power else .062)*(1.-.53*emergency)
   env.ambient_light_color=Color("afc3da").lerp(tint,.41)
   for snow in flakes:
    snow.emitting=storm>.07
@@ -162,11 +163,11 @@ func tick(dt):
   for room in game.loaded.values():
    if room.has_meta("glass"):
     var glass=room.get_meta("glass")
-    glass.set_shader_parameter("tint",Vector3(tint.r,tint.g,tint.b)*(.22+.89*light))
+    glass.set_shader_parameter("tint",Vector3(tint.r,tint.g,tint.b)*(.22+.89*light)*(1.-.66*emergency))
     glass.set_shader_parameter("snowfall",storm)
     glass.set_shader_parameter("travel",scenery_time)
     glass.set_shader_parameter("weather_time",snow_time)
    for lamp in room.get_children():
     if lamp.get_meta("mode","")=="sky":
      lamp.light_color=tint
-     lamp.light_energy=lamp.get_meta("watts",.5)*(.24+.95*light)*(1.-.38*storm)
+     lamp.light_energy=lamp.get_meta("watts",.5)*(.24+.95*light)*(1.-.38*storm)*(1.-.72*emergency)

@@ -140,6 +140,7 @@ func run():
  key(KEY_F5)
  print("SAVE ",w.Save.path()," ",w.note," ",w.Save.fetch().mission)
  assert(w.Save.fetch().mission==4)
+ w.wave.done=true # Isolate arrival from the separately tested story battle.
  w.elapsed=719.99
  w.tick(.1)
  assert(w.finished)

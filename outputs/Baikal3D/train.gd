@@ -782,6 +782,7 @@ func _ready():
  chapter.setup(self)
  var cfg=ConfigFile.new()
  if cfg.load("user://options.cfg")==OK:
+  watch.wave.low_flash=cfg.get_value("options","soft_light",false)
   character_quality=clampi(int(cfg.get_value("options","characters",1)),0,2)
   ride.enabled=cfg.get_value("options","sway",true)
   if not cfg.get_value("options","sound",true):switch_audio()
@@ -792,12 +793,30 @@ func _ready():
  if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
 
  var args=OS.get_cmdline_user_args()
- if args.is_empty() or "--menu" in args or "--chita-test" in args:
+ if "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
   intro=preload("res://Chita.gd").new()
   intro.build(self)
   if get_tree().has_meta("load_duty"):
    get_tree().remove_meta("load_duty")
    if 13 in intro.menu_order:intro.choose.call_deferred(13)
+  elif "--horde-test" in args and not get_tree().has_meta("horde_started"):
+   get_tree().set_meta("horde_started",true)
+   debug_wave.call_deferred()
+
+func debug_wave():
+ intro.finish(false,true)
+ voice.stop()
+ watch.requests.radio=3
+ watch.requests.ledger=3
+ watch.mission=4
+ watch.elapsed=419.
+ watch.distance_run=watch.elapsed/144.
+ car=27
+ player.position=Vector3(.58,.04,watch.center(car)+3.)
+ yaw=0.
+ pitch=0.
+ stream_rooms()
+ update_all()
 
 func toggle_yard():
  if not yard:
@@ -927,6 +946,7 @@ func save_options():
  cfg.set_value("options","sound",vol>-50)
  cfg.set_value("options","sway",ride.enabled)
  cfg.set_value("options","characters",character_quality)
+ cfg.set_value("options","soft_light",watch.wave.low_flash)
  cfg.save("user://options.cfg")
 
 func switch_audio():
@@ -1194,6 +1214,7 @@ func _physics_process(dt):
   ride.step(self,dt)
   preload("res://Carriage.gd").sway(self)
  else:cam.rotation.z=0.
+ if watch.active and watch.wave.busy() and ride.enabled:cam.position.y+=watch.wave.shake*.036*sin(watch.draw_age*57.)
  if cup:hands.advance(dt,v.length())
  hands.hold_light(dt,v.length())
  pines.visible=power and car!=0

@@ -107,7 +107,7 @@ func setup(h):
 func open(which,selected=-1):
  page=which
  host.menu_order=[0,8,6] if page==0 else [10,11,14,12,9]
- if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or "--resume-test" in OS.get_cmdline_user_args()):
+ if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or host.get_tree().has_meta("load_duty") or "--resume-test" in OS.get_cmdline_user_args()):
   host.menu_order.push_front(13)
  arrange(reel.index)
  host.select(host.menu_order[0] if selected<0 else selected)

@@ -120,18 +120,19 @@ func tick(dt):
  if suspended:
   flash.light_energy=0
   return
- var high=not w.threats.is_empty() or w.outside() or w.warning
+ var high=w.wave.busy() or not w.threats.is_empty() or w.outside() or w.warning
  var focus=not w.jobs.is_empty() or w.console.mode!=""
  danger=move_toward(danger,1. if high else .59 if focus else .13,dt*.63)
  bed.volume_db=g.vol-12.+danger*9.+2.5*sin(clock*.56)
+ if w.wave.busy() or w.wave.recovery>0:bed.volume_db=-80
  bed.pitch_scale=.88+danger*.18
  flare=maxf(0.,flare-dt)
  wound=maxf(0.,wound-dt)
  hit=maxf(0.,hit-dt)
  flash.light_energy=pow(flare/.105,2.)*5.2
  beat-=dt
- if beat<=0 and (high or focus or w.health<40):
-  beat=1.1-.55*danger
+ if beat<=0 and w.wave.recovery<=0 and (high or focus or w.health<40):
+  beat=.43 if w.health<40 else 1.1-.55*danger
   pulse.pitch_scale=.89+danger*.43
   pulse.volume_db=g.vol-10.+danger*9.
   if pulse.stream:pulse.play()

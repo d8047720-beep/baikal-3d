@@ -96,6 +96,10 @@ func track(dt):
  pin.hide()
  speaker_time=maxf(0.,speaker_time-dt)
  if not w.active or w.outside() or not g.running:return
+ if w.wave.busy() and w.threats.is_empty():
+  title="К ХВОСТУ    /    №30"
+  prompt_line="Резерв в №24, 27, 29 и 30   •   F8 мерцание"
+  return
  if w.threats.size():
   var nearest=w.threats[0]
   for t in w.threats:

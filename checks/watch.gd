@@ -148,6 +148,7 @@ func run():
  for i in 100:w.tick(.1)
  assert(w.interval==delay and w.jobs.size()==1)
  for job in w.jobs.duplicate():w.finish_job(job)
+ w.wave.done=true # Isolate arrival from the separately tested story battle.
  w.elapsed=719.99
  w.tick(.1)
  assert(w.finished and not g.running and not w.lost and "Урульгу" in w.sheet.text)

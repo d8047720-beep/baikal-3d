@@ -27,6 +27,7 @@ var dragging=false
 var cursor=Vector2(-1,-1)
 var occupied=[]
 var train
+var watch
 var font=ThemeDB.fallback_font
 
 func _init():
@@ -180,3 +181,11 @@ func _draw():
  text_at(Vector2(886,42),"●   "+places[n]+"   →   "+places[n+1],20,JADE)
  text_at(Vector2(32,792),"Колесо   масштаб     •     ЛКМ   перемещение     •     Пробел   к поезду     •     0   весь путь     •     Esc   закрыть",17,DIM)
  text_at(Vector2(1202,792),"Natural Earth / GeoNames",14,DIM)
+
+ if watch and watch.wave.busy():
+  draw_rect(Rect2(119,684,1202,64),INK)
+  for i in 31:
+   var p=Vector2(133+38*i,695)
+   draw_rect(Rect2(p,Vector2(35,40)),Color("b03425") if watch.wave.sectors.has(i) else Color("273839"))
+   text_at(p+Vector2(6,26),"%02d"%i,16,PAPER)
+   if i==watch.game.car:draw_rect(Rect2(p,Vector2(35,40)),JADE,false,2)
