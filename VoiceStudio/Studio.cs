@@ -75,7 +75,7 @@ class Studio:Form {
  TextBox search;
  ListBox list;
  Label title,who,how,line,status,total;
- Button rec,play;
+ Button rec,play,retake;
  CheckBox pending;
  Timer timer=new Timer();
  Mic mic;string current="",folder,active;
@@ -145,6 +145,8 @@ class Studio:Form {
  line=L("",0,0,692,79,18,Color.WhiteSmoke);line.TextAlign=ContentAlignment.TopLeft;line.UseMnemonic=false;
  rec=B("●   Записать",0,0,184,Trigger);rec.BackColor=Color.FromArgb(124,39,39);
  play=B("▶   Моя озвучка",0,0,134,Listen);
+ retake=B("↻  Перезаписать",0,0,164,()=>{if(takes.SelectedIndex>=0&&!waiting&&mic==null)Trigger();});
+ retake.BackColor=Color.FromArgb(29,91,142);
  next=B("▶|   Следующий",0,0,106,Next);next.BackColor=Color.FromArgb(29,91,142);
  takes=new ComboBox();takes.SelectedIndexChanged+=(o,e)=>LoadWave();
  devices=new ComboBox();devices.Items.Add("Микрофон Windows");
@@ -257,7 +259,13 @@ class Studio:Form {
  wave.SetBounds(x,top,w,span);
  status.SetBounds(x,st,w,bh);status.BackColor=panel;status.Padding=new Padding(14,0,4,0);status.TextAlign=ContentAlignment.MiddleLeft;
  original.SetBounds(x,bottom,144,bh);play.SetBounds(x+154,bottom,165,bh);
- rec.SetBounds(x+w-205,bottom,205,bh);delayButton.SetBounds(x+w-410,bottom,195,bh);
+ int shrink=Math.Max(0,903-w);
+ int recordWidth=205-Math.Min(90,shrink);
+ int delayWidth=195-Math.Max(0,shrink-90);
+ rec.SetBounds(x+w-recordWidth,bottom,recordWidth,bh);
+ delayButton.SetBounds(rec.Left-10-delayWidth,bottom,delayWidth,bh);
+ delayButton.Text=delayWidth<188?"Задержка: "+delay+" с":"◷   Задержка записи";
+ retake.SetBounds(play.Right+10,bottom,164,bh);
  drawer.SetBounds(x,54,346,H-64);list.Height=drawer.Height-list.Top-4;
  drawer.Visible=expanded;drawer.BringToFront();FitText();
  wave.Invalidate();Invalidate();
@@ -377,7 +385,7 @@ class Studio:Form {
  using(var r=new BinaryReader(File.OpenRead(PathOf(Take())))){
  r.BaseStream.Position=44;duration=(r.BaseStream.Length-44)/96000.0;
  var bytes=r.ReadBytes(3840);while(bytes.Length>0){int peak=0;for(int j=0;j+1<bytes.Length;j+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(bytes,j)));bars.Add(peak);bytes=r.ReadBytes(3840);}}}
- play.Enabled=takes.SelectedIndex>=0;level=100;
+ play.Enabled=retake.Enabled=takes.SelectedIndex>=0;level=100;
  if(takes.SelectedIndex>=0){
  string file=PathOf(Take()+".gain");int value;
  if(File.Exists(file)&&int.TryParse(File.ReadAllText(file),out value)&&value>=0&&value<=200)level=value;}
@@ -385,7 +393,7 @@ class Studio:Form {
  void Enable(bool ok){drawer.Enabled=ok;foreach(Control c in Controls)if(c!=rec&&(c is Button||c is ListBox||c is TextBox||c is CheckBox||c is ComboBox||c==screen))c.Enabled=ok;}
  void Trigger(){
  if(mic!=null){Toggle();return;}
- if(waiting){waiting=false;Enable(true);ShowCue();status.Text="Запись отменена";return;}
+ if(waiting){string prior=takes.Text;waiting=false;Enable(true);ShowCue();if(takes.Items.Contains(prior))takes.SelectedItem=prior;status.Text="Запись отменена";return;}
  if(Code=="")return;if(expanded){expanded=false;Arrange();}StopPlay();duration=0;Enable(false);waiting=true;pre.Restart();bars.Clear();rec.Text="Отменить";wave.Invalidate();}
  void StopPlay(){sequence=false;offset=0;paused=false;video.Restart();screen.Invalidate();player.Stop();player.Stream=null;if(source!=null){source.Dispose();source=null;}listeningSource=false;original.Text="▶   Оригинал";playing.Reset();play.Text="▶   Моя озвучка";Hint();wave.Invalidate();}
  Font[] fonts={new Font("Segoe UI",10,FontStyle.Bold),new Font("Segoe UI",12,FontStyle.Bold),new Font("Segoe UI",14,FontStyle.Bold),new Font("Segoe UI",17,FontStyle.Bold)};
@@ -464,8 +472,14 @@ class Studio:Form {
  if(f.drawer.Visible||f.wave.Bottom>f.status.Top)throw new Exception("overlap");if(f.Code!="S02_03"||f.all.Count!=545)throw new Exception("filter");
  string wav=f.PathOf(f.Code+"_T01.wav");
  using(var w=new BinaryWriter(File.Create(wav))){Mic.WavHeader(w,96000);for(int i=0;i<48000;i++)w.Write((short)(Math.Sin(i*.13)*22000*Math.Pow(Math.Sin(i*.00007),4)*Math.Sin(i*.00025)));}
+ if(f.retake.Enabled)throw new Exception("Retake without audio");
  f.ShowCue();f.Choose();
  File.Copy(wav,f.PathOf("S02_03_T02.wav"));f.ShowCue();if(f.Take()!="S02_03_T01.wav")throw new Exception("best");
+ f.takes.SelectedIndex=1;string prior=f.Take();f.retake.PerformClick();
+ if(!f.waiting||f.retake.Enabled||f.Code!="S02_03")throw new Exception("Retake countdown");
+ f.rec.PerformClick();
+ if(f.waiting||f.Take()!=prior||f.takes.Items.Count!=2||!f.retake.Enabled||f.Pick(f.Code)!="S02_03_T01.wav")throw new Exception("Retake cancel");
+ f.ShowCue();
  File.WriteAllText(wav+".gain","75");f.LoadWave();f.StartAudio(false,.4);if(Math.Abs(f.offset-.4)>.001||f.source.Length!=57644)throw new Exception("take seek");f.StopPlay();if(f.level!=75||f.duration!=1)throw new Exception("gain");
  f.search.Clear();f.roles.SelectedItem="Санька";f.search.Text="S02_03";f.search.Clear();
  f.Trigger();f.Trigger();if(f.waiting||f.mic!=null)throw new Exception("cancel");
@@ -473,7 +487,7 @@ class Studio:Form {
  using(var z=ZipFile.OpenRead(f.PathOf("test.zip")))if(z.Entries.Count!=2||z.Entries[0].Length!=96044)throw new Exception("zip");
  f.search.Clear();f.roles.SelectedIndex=0;f.search.Clear();f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="Lsafe");if(f.preview.Count==0||f.audio.Entries.Count!=87)throw new Exception("Originals"); f.ClientSize=new Size(1356,866);f.video.Restart();f.Frame();using(var img=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(img,new Rectangle(0,0,f.Width,f.Height));img.Save("work/studio.png");}
  f.ClientSize=new Size(800,620);f.expanded=false;f.Arrange();Application.DoEvents();
- if(f.rec.Width<110||f.wave.Bottom>f.status.Top||f.next.Left<f.line.Right||f.library.Right>f.screen.Left||f.screen.Right>f.more.Left||f.play.Right>f.delayButton.Left||f.line.Bottom>f.wave.Top)throw new Exception("Layout");
+ if(f.rec.Width<110||f.wave.Bottom>f.status.Top||f.next.Left<f.line.Right||f.library.Right>f.screen.Left||f.screen.Right>f.more.Left||f.play.Right>f.retake.Left||f.retake.Right>f.delayButton.Left||f.line.Bottom>f.wave.Top)throw new Exception("Layout");
  foreach(var id in f.all.Where(a=>a[1].StartsWith("n")||a[1].StartsWith("L"))){f.list.SelectedIndex=f.shown.IndexOf(id);if(f.preview.Count==0||!f.original.Enabled)throw new Exception(id[1]);}
  File.WriteAllText("work/studio-test.txt",f.Code+" "+f.all.Count+" OK");
  }}}
