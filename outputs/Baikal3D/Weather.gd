@@ -84,6 +84,7 @@ func shortcut(e):
  return true
 
 func tick(dt):
+ if game.watch.sortie!=null:return
  var story=game.chapter
  var platform=story.platform if story.mode=="walk" else null
  var gate=story.escape_view if story.mode=="gate" else null

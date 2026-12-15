@@ -82,7 +82,7 @@ func letter_car():
  if not completed() or envelope:return -1
  var seat=verdicts[order.find(0)]
  if seat==3:return -1
- return 29 if seat==1 and sick!=0 else 27
+ return 29 if seat==1 and sick!=0 else 16
 
 func deliver():
  envelope=true
@@ -136,14 +136,14 @@ func valid(data):
  if absf(data.peaks[0]-data.peaks[1])<30:return false
  for v in data.verdicts:
   if not v in [1,2,3]:return false
- if data.verdicts.count(1)>2 or data.verdicts.count(2)>1 or (2 in data.verdicts and data.blanket!=27):return false
+ if data.verdicts.count(1)>2 or data.verdicts.count(2)>1 or (2 in data.verdicts and data.blanket!=16):return false
  if data.escaped and data.verdicts.size()!=3:return false
  var asked=data.get("asked_outside",0)
  if typeof(asked) not in [TYPE_FLOAT,TYPE_INT] or int(asked)!=asked or asked<0 or asked>7:return false
  for key in ["visited","receipt"]:
   if typeof(data.get(key,false))!=TYPE_BOOL:return false
  if data.verdicts.size()==3 and not data.escaped and (not data.stopped or data.car!=30):return false
- return data.car>=0 and data.car<=30 and data.sips>=0 and data.sips<=3 and data.talk>=0 and data.sick in [0,1,2] and data.incident in [0,1,2] and data.heard in [0,1,2,3] and data.blanket in [-1,17,27]
+ return data.car>=0 and data.car<=30 and data.sips>=0 and data.sips<=3 and data.talk>=0 and data.sick in [0,1,2] and data.incident in [0,1,2] and data.heard in [0,1,2,3] and data.blanket in [-1,17,16,27]
 
 func read():
  for path in [SLOT,SLOT+".old"]:
@@ -208,7 +208,7 @@ func restore(data):
  g.car=int(data.car)
  g.stream_rooms()
  g.update_all()
- g.player.position=Vector3(0,.04,(15-g.car)*18.+(3.54 if g.car==15 else -3.4 if g.car in [14,30] else .03))
+ g.player.position=Vector3(0,.04,g.watch.center(g.car)+(3.54 if g.car==15 else -3.4 if g.car in [14,30] else .03))
  g.yaw=-.88 if g.car in [14,30] else PI if g.power and heard!=3 and incident else 0.
  if not g.power:g.yaw=0. if g.car<25 else PI
  g.pitch=-.13
@@ -233,7 +233,7 @@ func preview_stop():
  g.talk_index=5
  g.car=30
  g.stream_rooms()
- g.player.position=Vector3(.02,.04,-270.+7.53)
+ g.player.position=Vector3(.02,.04,g.watch.center(30)+7.53*g.watch.RATIO)
  g.yaw=-PI*.5
  g.pitch=-.078
  arrive()
@@ -282,7 +282,7 @@ func board_train():
  g.torch.visible=saved_torch
  g.pitch=-.07
  g.yaw=0.
- g.player.position=Vector3(0,.04,-270.+7.31)
+ g.player.position=Vector3(0,.04,g.watch.center(30)+7.31*g.watch.RATIO)
  g.selected=""
  g.tip.text=""
  g.info.text=""
@@ -298,7 +298,7 @@ func after_breach(ok):
  save()
 
 func route_to(car,z=0.,side=0):
- var dz=18.*(15-car)+z-g.player.position.z
+ var dz=g.watch.center(car)+z*g.watch.RATIO-g.player.position.z
  var m=ceili(absf(dz))
  if m<2:
   if side and absf(cos(g.yaw))>.5:
@@ -314,17 +314,17 @@ func objective():
  if g.tunnel>0:return ["НА КРЫШЕ","Закрой штору у двери в №16",route_to(15,-9.)]
  if not g.power:return ["АВАРИЙНОЕ ПИТАНИЕ","№25    Верни свет у щита   •   F фонарь",route_to(25,7.5,1)]
  if letter_car()==29:return ["КОНВЕРТ","№29    Спроси Марка про сахар",route_to(29,1.5,-1)]
- if letter_car()==27:return ["КОНВЕРТ","№27    Забери у Анны письмо Марка",route_to(27,4.5,-1)]
+ if letter_car()==16:return ["КОНВЕРТ","№16    Забери у Анны письмо Марка",route_to(16,4.5,-1)]
  if completed():return ["КАРЫМСКАЯ","Рейс продолжается","J   итоги     •     Tab   меню"]
  if not incident:
   if g.talk_index<5:
    return ["01   /   ДВЕ ЛОЖКИ","Поговорить с Санькой в №15", "Наведи взгляд на Саньку и нажми E" if g.seated else route_to(15,1.96)]
   return ["01   /   ДВЕ ЛОЖКИ","Вернись в середину №15 до тоннеля" if g.car!=15 or g.player.position.z< -6.9 else "Слушай, что происходит на крыше",route_to(15,1.5)]
  if heard!=3:return ["02   /   ЭФИР     •     %d / 2"%heard_count(),"№14    Настрой приёмник в столовой",route_to(14,STATION_Z,1)]
- if g.blanket==17 and g.car<=17 and (g.car<17 or g.player.position.z>18.*(15-17)-.56):
+ if g.blanket==17 and g.car<=17 and (g.car<17 or g.player.position.z>g.watch.center(17)-.56):
   return ["03   /   ПО ПУТИ В №30","№17    Синий плед для Анны на нижней полке",route_to(17,1.5,-1)]
- if g.blanket==-1 and g.car<=27:
-  return ["03   /   ПО ПУТИ В №30","№27    Передай плед Анне в лазарете",route_to(27,4.5,-1)]
+ if g.blanket==-1 and g.car<=17:
+  return ["03   /   ПО ПУТИ В №30","№16    Передай плед Анне в лазарете",route_to(16,4.5,-1)]
  if stopped and g.car==30 and not visited and g.player.position.z> -265.:
   return ["04   /   КАРЫМСКАЯ     •     СТОЯНКА","Выйди на перрон или иди к стойке",route_to(30,7.53,1)]
  return ["04   /   КАРЫМСКАЯ","№30    Проверь людей у стойки",route_to(30,STATION_Z,1)]
@@ -339,7 +339,7 @@ func journal():
   notes+="Радио в №14. Из столовой иди к хвосту, в №30.\n"
   if heard&1:notes+="На перроне трое. У заражённого на холоде светятся трещины.\n"
   if heard&2:notes+="Кристина передала конверт. Спроси про сахар. Ответ — две ложки.\n"
-  notes+="Плед передан. Готово место в изоляторе." if g.blanket==27 else "Плед в сумке. Отнеси Анне в №27." if g.blanket==-1 else "Синий плед в №17 нужен Анне в №27 для изолятора."
+  notes+="Плед передан. Готово место в изоляторе." if g.blanket==16 else "Плед в сумке. Отнеси Анне в №16." if g.blanket==-1 else "Синий плед в №17 нужен Анне в №16 для изолятора."
  else:notes+="Санька за чайным столом. Он видел письмо Кристины.\n"+g.passage.journal()
  if receipt:notes+="\nКасса №2. На квитанции Кристины нарисован маяк."
  g.notebook.display(g,a[0],notes)
@@ -453,7 +453,7 @@ func advance_radio(dt):
  var msg="Вращай ручку. Чем ближе передатчик, тем сильнее сигнал."
  if locked:msg="Передача уже записана. Найди второй сигнал." if heard&(1<<i) else "Сигнал чистый. Нажми E, чтобы записать передачу."
  elif heard!=0:msg="Ищи второй голос "+("справа по шкале." if heard==1 else "слева по шкале.")
- if heard==3:msg="Карымская ждёт. Вагон №30 находится в хвосте.\nПо пути можно отнести синий плед из №17 в лазарет №27."
+ if heard==3:msg="Карымская ждёт. Вагон №30 находится в хвосте.\nПо пути можно отнести синий плед из №17 в лазарет №16."
  ui.tune(frequency,strength,heard_count(),notice if notice_time>0. else msg,locked,playing>0.)
 
 func nearest():
@@ -513,9 +513,9 @@ func pick(value):
   chosen=0
   message("Оба места в вагоне заняты.",3.)
   return
- if value==2 and (g.blanket!=27 or 2 in verdicts):
+ if value==2 and (g.blanket!=16 or 2 in verdicts):
   chosen=0
-  message("Изолятор уже занят." if 2 in verdicts else "Нужен синий плед из №17. Отнеси его Анне в №27. Esc    отойти.",5.)
+  message("Изолятор уже занят." if 2 in verdicts else "Нужен синий плед из №17. Отнеси его Анне в №16. Esc    отойти.",5.)
   return
  chosen=value
  start_sound(click,"relay")

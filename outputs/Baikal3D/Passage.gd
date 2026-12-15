@@ -13,7 +13,10 @@ func furnish(train,n):
  var crew=preload("res://Crew.gd")
  if n==0:
   preload("res://Cab.gd").new().build(g)
- elif n==1:
+ elif n==13:
+  g.box(Vector3(-1.43,1.4,-1.5),Vector3(.22,.45,.32),"254744")
+  g.solid(Vector3(-1.31,1.4,-1.5),Vector3(.12,.45,.32),"driver")
+  g.sign3("СВЯЗЬ  /  00",Vector3(-1.29,1.77,-1.5),.075,PI*.5)
   crew.new().sit(g,"orlov",Vector3(-1.06,0,.51),.21)
   g.lamp(Vector3(-.69,1.51,1.61),"ffcb91",.87,1.91,"grid")
   g.sign3("ДЕЖУРНЫЙ ПО СОСТАВУ",Vector3(-1.475,1.89,1.48),.078,PI*.5)
@@ -39,7 +42,7 @@ func furnish(train,n):
 func journal():
  if met_driver:return "Михалыч в кабине №00. За козырьком детский рисунок." if not drawing_seen else "Михалыч хранит рисунок внука за козырьком."
  if met_captain:return "Зайти к Михалычу в кабину №00. Табличка на пульте."
- return "Капитан Орлов у карты в №01. К голове поезда через столовую №14."
+ return "Капитан Орлов у карты в №13. К голове поезда через столовую №14."
 
 func interact(id):
  var k=counts.get(id,0)

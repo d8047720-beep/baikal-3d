@@ -17,6 +17,42 @@ func snap(tag):
  await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_jpg("res://../../../raid-"+tag+".jpg",.96)
 
+func depart(car):
+ var watch=g.watch
+ assert(watch.mission==5 and watch.sortie==null)
+ watch.tick(4.)
+ assert(watch.elapsed==180.)
+ g.player.position.z=watch.center(g.car)
+ key(KEY_B)
+ assert(watch.sortie==null)
+ g.car=car
+ g.stream_rooms()
+ g.player.position=Vector3(0,.01,watch.center(car)+watch.EXIT_Z)
+ assert(watch.at_exit() and watch.exit_car()==car)
+ key(KEY_E)
+ assert(watch.sortie!=null)
+
+func clear_path(s):
+ assert(s.phase==4)
+ g.weather.tick(.5)
+ assert(g.yard.sun.light_energy<.04)
+ s.eye.position=s.BOX+Vector3.RIGHT
+ key(KEY_E)
+ assert(not s.repair.visible)
+ s.eye.position=Vector3(4.6,1.62,-280.)
+ for b in s.blockers:
+  for i in 2:
+   s.aim_at(s.eye.position,b.p+Vector3.UP*1.25)
+   var click=InputEventMouseButton.new()
+   click.button_index=MOUSE_BUTTON_LEFT
+   click.pressed=true
+   g._input(click)
+   g.watch.tick(.33)
+ assert(s.remaining==0 and s.left==60.)
+ s.eye.position=s.BOX+Vector3.RIGHT
+ g.watch.tick(.1)
+ assert(s.phase==1 and s.left==60.)
+
 func run():
  g=load("res://train.tscn").instantiate()
  root.add_child(g)
@@ -30,8 +66,9 @@ func run():
   g.watch.mission=1
   g.watch.elapsed=179.99
   g.watch.tick(.1)
-  assert(g.watch.sortie!=null)
+  depart(0)
   key(KEY_ENTER)
+  clear_path(g.watch.sortie)
   g.watch.tick(60.1)
   assert(g.watch.lost and not g.running)
   print("RETRY FILE ",g.watch.Save.fetch().mission)
@@ -46,6 +83,7 @@ func run():
   print("RESUME PASS")
   g.shutdown()
   return
+ if g.intro.choice==13:key(KEY_DOWN)
  key(KEY_ENTER)
  key(KEY_SPACE)
  key(KEY_ENTER)
@@ -60,12 +98,15 @@ func run():
  assert(w.jobs.is_empty() and w.threats.is_empty() and w.mission==1)
  w.elapsed=179.97
  w.tick(.1)
+ depart(15)
  var s=w.sortie
  assert(s!=null and s.crew.size()==5 and w.mission==2)
  for i in 8:assert(g.voice.clip("crew"+str(i)).get_length()>.5)
  for i in 171:
   w.tick(.1)
   if i in [24,68,114,124,145,170]:await snap(str(i))
+ await snap("approach")
+ clear_path(s)
  assert(s.left>=59.8)
  key(KEY_ESCAPE)
  var time=s.left
@@ -90,7 +131,7 @@ func run():
  r.dragging=true
  r.cursor=Vector2(1057,523)
  w.tick(.1)
- assert(s.phase==2)
+ assert(s.phase==2 and s.eye.position.distance_to(s.BOX)<2.)
  await snap("back")
  s.eye.position=s.DOOR
  key(KEY_E)

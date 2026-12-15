@@ -26,6 +26,7 @@ func run():
  g=load("res://train.tscn").instantiate()
  root.add_child(g)
  await process_frame
+ if g.intro.choice==13:press(KEY_DOWN)
  press(KEY_ENTER)
  assert(g.intro.mode=="news")
  press(KEY_SPACE)
@@ -53,11 +54,11 @@ func run():
  visit(15,3.54)
  g.selected="sanka"
  press(KEY_E)
- visit(1,1.58)
+ visit(13,1.58*w.RATIO)
  g.selected="orlov"
  press(KEY_E)
  g.player.position.x=-1.05
- var target=w.requests.locate("route",1)
+ var target=w.requests.locate("route",13)
  var diff=target-g.cam.global_position
  g.yaw=atan2(-diff.x,-diff.z)
  g.pitch=asin(diff.normalized().y)

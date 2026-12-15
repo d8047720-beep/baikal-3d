@@ -1,7 +1,7 @@
 extends Control
 
 const DOOR=Vector3(3.55,1.56,-270.)
-const BOX=Vector3(3.1,1.42,-283.)
+const BOX=Vector3(3.1,1.42,-295.)
 const AMBER=Color("f7c37b")
 const RED=Color("ff8368")
 const PALE=Color("f8efda")
@@ -18,6 +18,7 @@ var beacon
 var flare
 var door_light
 var stored
+var train_parts={}
 var phase=0
 var age=0.
 var clock=0.
@@ -54,32 +55,38 @@ func begin(owner_watch):
  eye=yard.view
  size=Vector2(1440,810)
  mouse_filter=Control.MOUSE_FILTER_IGNORE
+ # Place the chosen coach beside the clearing, keeping the intro set intact.
+ for part in yard.get_children():
+  if not part.has_meta("wagon"):continue
+  train_parts[part]=part.transform
+  if part is MultiMeshInstance3D:part.scale.z*=w.RATIO
+  part.position.z=part.position.z*w.RATIO+DOOR.z+(g.car+.5)*w.LENGTH-w.EXIT_Z
  yard.show_yard(true)
  g.hud.hide()
  for el in [w.hint,w.status,w.requests.pin,w.viewmodel,w.mood]:el.hide()
- g.voice.say("crew1")
+ w.alarm.stop()
  w.voices.stop()
  w.mood.bed.stream_paused=true
  yard.add_child(root)
  repair.scene=self
  add_child(repair)
  add_child(music)
- stored=[eye.environment,yard.sun.light_energy,yard.sun.light_color]
+ stored=[eye.environment,yard.sun.light_energy,yard.sun.light_color,yard.lamp.spot_angle,yard.lamp.light_energy]
  var env=eye.environment.duplicate()
  env.background_mode=Environment.BG_COLOR
  env.background_color=Color("03070f")
  env.ambient_light_color=Color("6d86ae")
- env.ambient_light_energy=.39
+ env.ambient_light_energy=.085
  env.fog_light_color=Color("182533")
- env.fog_light_energy=.72
+ env.fog_light_energy=.24
  env.fog_density=.071
  eye.environment=env
  eye.fov=71.
- yard.sun.light_energy=.17
+ yard.sun.light_energy=.032
  yard.sun.light_color=Color("9fbfff")
  yard.lamp.show()
  yard.lamp.light_energy=3.8
- yard.lamp.spot_angle=32
+ yard.lamp.spot_angle=23
  for i in 4:
   g.mesh(root,DOOR+Vector3(-.25+i*.23,-.6-i*.26,0),Vector3(.34,.085,1.32),g.paint("4e5551"))
  g.mesh(root,DOOR+Vector3(-.59,.48,0),Vector3(.18,2.13,1.26),yard.glow("eaa558",1.3))
@@ -96,7 +103,7 @@ func begin(owner_watch):
  beacon=light(BOX+Vector3(1.,.6,0),"ff3519",3.,7.)
  flare=light(Vector3(7,1.5,-282),"ffcf87",0.,9.)
  handlamp=light(Vector3(5,1.3,-278),"fff0ba",1.,4.)
- light(Vector3(12,2,-288),"96bbef",3.,10.)
+
  for i in 5:
   var actor=w.person(root,31+i,false)
   actor.hide()
@@ -283,7 +290,7 @@ func cinematic(dt):
   caption="Паша   /   Стойте. Там, у деревьев…" if t<12. else "Семён   /   ПАШКА!   Назад! Прикройте техника!"
   var victim=crew[4].position
   var target=Vector3(minf(victim.x,10.)-.2,1.18,victim.z).lerp(Vector3(12.,1.4,-284.),smoothstep(13.,14.,t))
-  aim_at(Vector3(5.8,1.55,-282.25),target.lerp(BOX,smoothstep(14.5,17.,t)))
+  aim_at(Vector3(5.8,1.55,-282.25),target.lerp(Vector3(4.6,1.3,-289.),smoothstep(14.5,17.,t)))
   var predator=dead[0]
   predator.show()
   predator.move_runner(0. if predator.previous==Vector3.ZERO else dt,Vector3(14.-smoothstep(10.,12.,t)*7.+snatch*10.,0,-285.3+snatch*2.),Vector3.LEFT,eye.position,false)
@@ -302,13 +309,24 @@ func cinematic(dt):
 
 func fight():
  g.voice.stop()
- phase=1
+ phase=4
  age=0.
  left=60.
  eye.fov=75.
- aim_at(Vector3(4.6,1.65,-280.),BOX)
+ aim_at(Vector3(4.6,1.65,-280.),Vector3(4.6,1.32,-286.))
+ w.weapon=1
+ w.stock[1]=maxi(w.stock[1],9)
+ w.delay=0.
+ w.equip()
+ w.viewmodel.reparent(eye,false)
+ w.viewmodel.show()
+ for i in 3:
+  var actor=w.person(root,140+i,true)
+  var p=Vector3([4.6,5.9,3.8][i],0,-285.-i*4.)
+  actor.move_runner(0.,p,Vector3.BACK,eye.position,false)
+  blockers.append({"actor":actor,"p":p,"hp":100,"wait":i*1.35,"fall":0.})
  crew[4].hide()
- yard.lamp.light_energy=3.6
+ yard.lamp.light_energy=2.8
  w.alarm.volume_db=g.vol-3.
  if DisplayServer.get_name()!="headless":w.alarm.play()
  music.volume_db=g.vol+1.
@@ -318,8 +336,88 @@ func fight():
   a.show()
   a.move_runner(0.,Vector3(6.6+i%2,0,-278.-2.4*i),Vector3.RIGHT,eye.position,false)
 
+var blockers=[]
+var hurt=0.
+var marker_time=0.
+var burst=0.
+var remaining=3
+var cover_time=0.
+
+func approach(dt):
+ w.delay=maxf(0.,w.delay-dt)
+ w.switch_age=maxf(0.,w.switch_age-dt)
+ w.draw_age+=dt
+ w.pose()
+ w.viewmodel.show()
+ hurt=maxf(0.,hurt-dt)
+ marker_time=maxf(0.,marker_time-dt)
+ burst=maxf(0.,burst-dt)
+ var exhausted=w.stock.max()<=0
+ if exhausted:cover_time-=dt
+ for b in blockers:
+  if exhausted and b.hp>0 and cover_time<=0.:
+   cover_time=2.4
+   w.mood.report(1)
+   b.hp=0
+   remaining-=1
+  if b.hp<=0:
+   b.fall=minf(1.,b.fall+dt*3.)
+   b.actor.rotation.z=-1.52*smoothstep(0.,1.,b.fall)
+   b.actor.position.y=lerpf(.88,.09,b.fall)
+   continue
+  b.wait-=dt
+  var delta=eye.position-b.p
+  delta.y=0.
+  var d=delta.length()
+  if b.wait<=0.:
+   if d>1.05:b.p+=delta.normalized()*minf(d-1.,1.43*dt)
+   elif hurt<=0.:
+    hurt=1.35
+    w.health-=12
+    w.sound("growl",.88)
+    if w.health<=0:
+     finish(false)
+     return
+  b.actor.move_runner(dt,b.p,delta.normalized(),eye.position,false)
+  if d<1.6:b.actor.strike_pose(smoothstep(.86,1.35,hurt),0.)
+ if remaining==0 and eye.position.distance_to(BOX)<2.4:
+  phase=1
+  left=60.
+  w.viewmodel.hide()
+  w.sound("relay")
+
+func strike():
+ if w.delay>0.:return
+ var k=w.weapon
+ if w.stock[k]<=0:
+  w.sound("relay")
+  return
+ w.delay=[.65,.32,1.05][k]
+ w.stock[k]-=1
+ w.mood.report(k)
+ if k:burst=.11
+ var ray=-eye.basis.z
+ var target=null
+ var reach=[2.45,15.,10.][k]
+ for b in blockers:
+  if b.hp<=0:continue
+  var delta=b.p-eye.position
+  var d=Vector2(delta.x,delta.z).dot(Vector2(ray.x,ray.z))/maxf(.01,ray.x*ray.x+ray.z*ray.z)
+  if d<0 or d>reach:continue
+  var miss=ray*d-delta
+  if miss.y<.03 or miss.y>2.05 or Vector2(miss.x,miss.z).length()>(.65 if k==0 else .44):continue
+  reach=d
+  target=b
+ if target!=null:
+  target.hp-=[35,52,115][k]
+  target.wait=.27
+  marker_time=.2
+  if target.hp<=0:remaining-=1
+  w.mood.nearby("growl",yard.to_global(target.p),-4.,1.2)
+
 func defend(dt):
  wave()
+ var line_shift=clampf(-eye.position.z-280.,0.,14.)
  var hit=false
  for i in dead.size():
   var a=dead[i]
@@ -327,7 +425,7 @@ func defend(dt):
   var cycle=5.1+.25*(i%3)
   var u=fmod(age+i*1.63,cycle)/cycle
   var recoil=smoothstep(.71,.81,u)
-  var origin=Vector3(6.6+lane%2,0,-278.-2.4*lane)
+  var origin=Vector3(6.6+lane%2,0,-278.-2.4*lane-line_shift)
   var dest=Vector3(origin.x+1.+(1.-minf(1.,u/.71))*(6.+i%3)+recoil*1.65,0,origin.z+.67*sin(i+u*5.))
   var fresh=not a.visible or u<.05
   a.visible=u<.99
@@ -346,10 +444,10 @@ func defend(dt):
     w.mood.nearby("slam",root.to_global(flare.position),-6.,1.4)
  for i in 4:
   var ally=crew[i]
-  var escape=smoothstep(.04+i*.11,.67+i*.11,1.-clampf(eye.position.distance_to(DOOR)/13.,0.,1.)) if phase==2 else 0.
+  var escape=smoothstep(.04+i*.11,.67+i*.11,1.-clampf(eye.position.distance_to(DOOR)/25.,0.,1.)) if phase==2 else 0.
   if escape>0. or not hit or flash_time<.13:
    var dest=Vector3(4.84+.37*i,0,-270.4-i*.64)
-   var start=Vector3(6.6+i%2+.32*sin(age*2+i),0,-278.-2.4*i)
+   var start=Vector3(6.6+i%2+.32*sin(age*2+i),0,-278.-2.4*i-line_shift)
    ally.move_runner(dt,start.lerp(dest,escape),Vector3.RIGHT if escape<.9 else Vector3.FORWARD,eye.position,false)
   ally.position.y=ally.scale.y*(.916-.54)-.08
  flash_time-=dt
@@ -386,9 +484,16 @@ func action(e,key):
  if e is InputEventMouseMotion and e.relative.length()<500:
   eye.rotation.y-=e.relative.x*.0022
   eye.rotation.x=clampf(eye.rotation.x-e.relative.y*.0022,-1.3,1.3)
+ if phase==4:
+  if key in [KEY_1,KEY_2,KEY_3]:
+   w.weapon=key-KEY_1
+   w.equip()
+   w.viewmodel.reparent(eye,false)
+  if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:strike()
+  return
  if key==KEY_E and eye.position.distance_to(BOX if phase==1 else DOOR)<2.4:
   if phase==1:
-   aim_at(Vector3(4.32,1.52,-282.48),BOX)
+   aim_at(BOX+Vector3(1.22,.1,.52),BOX)
    repair.show()
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
    w.sound("relay")
@@ -405,7 +510,7 @@ func repaired():
  lens.material_override=yard.glow("58ffbc",3.)
  beacon.light_color=Color("69efbf")
  door_light.light_energy=9.
- aim_at(Vector3(4.3,1.62,-282.6),DOOR)
+ aim_at(BOX+Vector3(1.2,.2,.4),DOOR)
  w.sound("relay",.7)
 
 func step(dt):
@@ -427,7 +532,10 @@ func step(dt):
    finish(true)
    return
  else:
-  left-=dt
+  if phase==4:
+   approach(dt)
+   if w.lost:return
+  else:left-=dt
   if left<15. and line_id!=7:
    line_id=7
    g.voice.say("crew7")
@@ -435,6 +543,9 @@ func step(dt):
    finish(false)
    return
   defend(dt)
+  if burst>0.:
+   flare.position=eye.position-eye.basis.z
+   flare.light_energy=burst*46.
   music.pitch_scale=1.+.26*(1.-left/60.)
   if repair.visible:
    repair.advance(dt)
@@ -442,13 +553,13 @@ func step(dt):
    var move=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,eye.rotation.y)
    var travel=move*(5.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.2)*minf(.12,dt)
    bob+=travel.length()*2.5
-   eye.position=(eye.position+travel).clamp(Vector3(3.43,1.,-288.),Vector3(6.25,2.,-267.))
+   eye.position=(eye.position+travel).clamp(Vector3(3.43,1.,-298.),Vector3(6.25,2.,-267.))
    eye.position.y=1.62+.04*sin(bob)
    if travel.length()>0 and clock>score_time:
     score_time=clock+.36
     w.mood.nearby("step",eye.global_position-Vector3.UP,-4.,.93)
  lever.rotation.x=lerpf(lever.rotation.x,-1.5*repair.pull,minf(1.,dt*10.))
- beacon.light_energy=2.+2.*maxf(0.,sin(clock*6.)) if phase<2 else 1.5
+ beacon.light_energy=2.+2.*maxf(0.,sin(clock*6.)) if phase!=2 else 1.5
  yard.flakes.position=eye.position+Vector3.UP*3.
  queue_redraw()
 
@@ -461,13 +572,18 @@ func finish(success):
  eye.environment=stored[0]
  yard.sun.light_energy=stored[1]
  yard.sun.light_color=stored[2]
+ yard.lamp.spot_angle=stored[3]
+ yard.lamp.light_energy=stored[4]
+ w.viewmodel.reparent(g.cam,false)
+ w.viewmodel.hide()
+ for part in train_parts:part.transform=train_parts[part]
  yard.show_yard(false)
  root.queue_free()
  w.sortie=null
  hide()
  queue_free()
  if not success:
-  w.fail("Бригада не успела вернуться к поезду.")
+  w.fail("Заражённые прорвались к бригаде." if w.health<=0 else "Бригада не успела вернуться к поезду.")
   return
  w.cleared+=1
  if w.requests.repair==0:w.requests.repair=1
@@ -494,15 +610,22 @@ func _draw():
   draw_rect(Rect2(0,0,1440,810),Color(0,0,0,fade))
   label(700,"Пятеро внутри. Закрывай!")
  else:
-  var p=BOX if phase==1 else DOOR
+  var p=DOOR if phase==2 else BOX
   var d=eye.position.distance_to(p)
-  label(60,"%02d:%02d   /   %s"%[int(ceili(left)/60),ceili(left)%60,"ВЕРНИСЬ В ПОЕЗД" if phase==2 else "ВОССТАНОВИ ТЯГУ И ВЕРНИСЬ"],27,RED if left<16 else AMBER)
+  if phase==4:
+   if hurt>1.:draw_rect(Rect2(0,0,1440,810),Color(.55,0,0,(hurt-1.)*.6))
+   label(56,"ПРОБЕЙСЯ К ЩИТУ   /   ЗАРАЖЁННЫХ  %d"%remaining if remaining else "ДОБЕРИСЬ ДО ЩИТА   /   У ЩИТА НАЧНЁТСЯ ОТСЧЁТ",23,AMBER)
+   label(95,"Семён   /   Прикрою! Двигайся к щиту!" if w.stock.max()<=0 else "♥ %d    /    %s   %d    •    1–3   сменить    •    ЛКМ   атака"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon]],18)
+   draw_arc(Vector2(720,405),7,0,TAU,24,RED if marker_time>0 else PALE,2,true)
+  else:label(60,"%02d:%02d   /   %s"%[int(ceili(left)/60),ceili(left)%60,"ВЕРНИСЬ В ПОЕЗД" if phase==2 else "ВОССТАНОВИ ТЯГУ И ВЕРНИСЬ"],27,RED if left<16 else AMBER)
   if repair.visible:
    label(754,"Семён   /   Мы держим проход!" if left>20 else "Семён   /   Дима, уходим!")
   else:
    var local=eye.to_local(yard.to_global(p))
    var turn="развернись" if local.z>0 else "левее" if local.x< -1.6 else "правее" if local.x>1.6 else "вперёд"
-   label(755,("E   открыть щит" if phase==1 else "E   подняться в вагон") if d<2.4 else "%s    •    %d м    /    %s    •    Shift   бег"%["Красный щит" if phase==1 else "Освещённая дверь",ceili(d),turn])
+   if phase==4:
+    label(755,"Устрани заражённых, чтобы открыть щит" if d<2.4 and remaining else "Красный щит   •   %d м   /   %s   •   Shift   бег"%[ceili(d),turn])
+   else:label(755,("E   открыть щит" if phase==1 else "E   подняться в вагон") if d<2.4 else "%s    •    %d м    /    %s    •    Shift   бег"%["Красный щит" if phase==1 else "Освещённая дверь",ceili(d),turn])
    if local.z<0:
     var point=eye.unproject_position(yard.to_global(p+Vector3.UP*.86))
     draw_arc(point,13,0,TAU,32,AMBER,3,true)

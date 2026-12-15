@@ -24,8 +24,8 @@ func step(dt):
   if actor.low>actor.high:continue
   actor.tick(dt)
   if not actor.visible:continue
-  var door=roundi(14.5-actor.position.z/18.)
-  if absf(actor.position.z-(14.5-door)*18.)<1.45 and game.doors.has(door):
+  var door=roundi(14.5-actor.position.z/game.watch.LENGTH)
+  if absf(actor.position.z-(14.5-door)*game.watch.LENGTH)<1.45 and game.doors.has(door):
    game.door_open[door]=maxf(.42,game.door_open.get(door,0.))
 func find_actor(key):
  return car.get_node_or_null(NodePath(str(key))) if key.begins_with("Duty") else null

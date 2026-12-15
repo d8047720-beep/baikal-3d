@@ -30,7 +30,7 @@ static func hash_data(bytes):
 static func save(w):
  if not w.active or w.lost or w.finished or w.outside() or w.console.mode!="":return false
  var g=w.game
- var data={"schema":1,"point":g.player.position,"jobs":w.jobs,"threats":[]}
+ var data={"schema":1,"length":w.LENGTH,"point":g.player.position,"jobs":w.jobs,"threats":[]}
  for k in STATS:data[k]=w.get(k)
  for k in QUEST:data[k]=w.requests.get(k)
  for k in TRAIN:data[k]=g.get(k)
@@ -61,6 +61,11 @@ static func restore(w,data):
  w.jobs=data.jobs
  w.threats=data.threats
  g.player.position=data.point
+ if not data.has("length"):
+  g.player.position.z*=w.RATIO
+  for enemy in w.threats:enemy.z*=w.RATIO
+  if g.blanket==27:g.blanket=16
+  if w.mission==2:w.mission=5
  g.stream_rooms()
  for n in g.loaded:
   if n>0:w.refresh(n)

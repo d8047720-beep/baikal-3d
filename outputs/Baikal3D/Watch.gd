@@ -295,8 +295,20 @@ func refresh(n):
   group.queue_free()
  populate(n)
 
+const RATIO=.8
+const LENGTH=18.*RATIO
+const EXIT_Z=-4.85
 func center(n):
- return (15-n)*18.
+ return (15-n)*LENGTH
+
+func exit_point(n):
+ return Vector3(1.36,1.38,center(n)+EXIT_Z)
+
+func exit_car():
+ return 0 if game.player.position.z>center(0)*.5+EXIT_Z else 15
+
+func at_exit():
+ return game.car in [0,15] and game.cam.global_position.distance_to(exit_point(game.car))<2.1
 
 func breach(n):
  if n>tail:return
@@ -334,6 +346,7 @@ func debrief():
 
 func journey(dt):
  if not requests.on_duty():return
+ if mission==5:return
  if mission==0:
   mission=1
   game.voice.say("crew0")
@@ -356,9 +369,11 @@ func journey(dt):
  if mission==1 and elapsed>=180.:
   elapsed=180.
   distance_run=1.25
-  mission=2
+  mission=5
+  alarm_time=0.
+  game.voice.say("crew1")
+  requests.say("Михалыч   /   Авария! Бригада, к выходам в локомотиве и пятнадцатом вагоне!")
   checkpoint()
-  start_sortie()
   return
  distance_run=elapsed/144.
  autosave+=dt
@@ -557,6 +572,15 @@ func command(e):
   console.action(e)
   return true
  if not game.running or game.chapter.mode!="":return false
+ if mission==5 and key in [KEY_E,KEY_B,KEY_F2]:
+  if at_exit():
+   mission=2
+   checkpoint()
+   start_sortie()
+   return true
+  if key!=KEY_E:
+   tell("Подойди к выходу №00 или №15")
+   return true
  if key==KEY_E and near_job()!=null:
   var job=near_job()
   console.open("wire" if job.kind in [0,2] else "dial",job)
@@ -687,12 +711,12 @@ func advance_enemies(dt):
    var push=(away.normalized() if width>.01 else Vector2(1 if t.id>other.id else -1,0))*minf(.87-width,dt*1.96)
    x+=push.x
    z+=push.y
-  var mouth=absf(wrapf(z,-9.,9.))
+  var mouth=absf(wrapf(z/RATIO,-9.,9.))
   var limit=lerpf(1.31,.49,smoothstep(7.25,8.48,mouth))
   t.x=clampf(x,-limit,limit)
-  t.z=clampf(z,center(tail)-8.22,center(0)+7.1)
-  t.n=clampi(roundi(15.-t.z/18.),1,tail)
-  if mouth>6.8:game.door_open[floori(15.-t.z/18.)]=.66
+  t.z=clampf(z,center(tail)-6.58,center(0)+5.68)
+  t.n=clampi(roundi(15.-t.z/LENGTH),1,tail)
+  if mouth>6.8:game.door_open[floori(15.-t.z/LENGTH)]=.66
   var p=Vector3(t.x,0,t.z)
   var fresh=not is_instance_valid(t.actor)
   if fresh:
@@ -806,7 +830,7 @@ func tick(dt):
   next_intrusion=randf_range(maxf(100.,120.-stage*3.),165.)
  advance_enemies(dt)
  if lost:return
- if not threats.is_empty():
+ if mission==5 or not threats.is_empty():
   alarm_time-=dt
   if alarm_time<=0:
    alarm_time=9.
@@ -868,7 +892,10 @@ func tick(dt):
  if requests.on_duty() and jobs.is_empty() and threats.is_empty():
   var eta=ceili(720.-elapsed)
   lines[1]="Карымская   %02d:%02d   •   В живых  %d   •   J   журнал"%[int(eta/60),eta%60,population()]
- status.modulate=Color(1.,.58+.18*sin(draw_age*5.),.5) if threats.size() else Color.WHITE
+ if mission==5:
+  lines[1]="АВАРИЯ   /   Выходы №00 и №15"
+  if at_exit():msg="E   Выйти с бригадой"
+ status.modulate=Color(1.,.58+.18*sin(draw_age*5.),.5) if mission==5 or threats.size() else Color.WHITE
  status.text="\n".join(lines)
  hint.text=msg
  hint.visible=hint.visible and msg!=""

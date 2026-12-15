@@ -55,8 +55,8 @@ static func build(g,n):
     item.omni_range*=1.22
     item.light_energy*=1.3
     item.set_meta("watts",item.light_energy)
-    if absf(p.x)<.18:item.light_color=Color("acd7cb" if n>=27 else "ffcf8d" if n in [1,8,10,14,15,16,17] else "b5cce4")
- var med=n>=27
+    if absf(p.x)<.18:item.light_color=Color("acd7cb" if (n==16 or n>=28) else "ffcf8d" if n in [1,8,10,14,15,16,17] else "b5cce4")
+ var med=(n==16 or n>=28)
  var workshop=n in [4,5,6,7,18,19,20,24,25]
  var accent="456866" if med else "a3612f" if workshop else ["774538","385756","404c62"][n%3]
  # Separate service lanes flank the worn runner. The central 1.8 m is clear.
@@ -107,14 +107,14 @@ static func build(g,n):
   for s in [-1,1]:
    g.box(p+Vector3(.89*s,-1.,0),Vector3(.045,2.06,.08),"b39154")
    for j in 7:g.box(p+Vector3(.91*s,-.23-j*.24,0),Vector3(.062,.04,.11),g.BLACK)
- if n in [1,3,8,9,10,14,16,17,21,22,26,27,28]:
+ if n in [1,3,8,9,10,13,14,16,17,21,22,26,27,28]:
   for side in [-1,1]:
    for i in BAYS.size():
     var z=BAYS[i]
     if n==14 and i==1 and side==1:continue
-    if n==27 and i==4 and side==-1:continue
+    if n==16 and i==4 and side==-1:continue
     if n==17 and i==3 and side==-1:continue
-    if n in [1,14]:
+    if n in [1,13,14]:
      if i%2==0:
       var p=Vector3(side*2.39,1.34,z+.23)
       g.box(p+Vector3(0,.51,0),Vector3(.018,1.06,.018),g.BRASS,1)
@@ -135,6 +135,29 @@ static func build(g,n):
      if i%2==0:
       g.lamp(Vector3(side*1.61,1.23,z+.72),"ffc577",.44,1.83)
  g.flush()
+ # Shorten the shell and furniture, keeping rigs and physics bodies unscaled.
+ var ratio=g.watch.RATIO
+ for item in room.get_children():
+  if not item is Node3D:continue
+  item.position.z*=ratio
+  if item is StaticBody3D:
+   for child in item.get_children():
+    if child is CollisionShape3D and child.shape is BoxShape3D:
+     child.shape.size.z*=ratio
+    elif child is MeshInstance3D:child.scale.z*=ratio
+  elif item is MultiMeshInstance3D or item.name=="Blanket":
+   item.scale.z*=ratio
+ if n in [0,15]:
+  var exit=Node3D.new()
+  room.add_child(exit)
+  exit.name="EmergencyExit"
+  exit.position=Vector3(1.47,0,g.watch.EXIT_Z)
+  g.mesh(exit,Vector3(0,1.08,0),Vector3(.09,2.16,1.24),g.paint("273c3e"))
+  for side in [-1,1]:
+   g.mesh(exit,Vector3(-.06,1.1,.61*side),Vector3(.08,2.2,.06),g.paint("e08931"))
+  g.mesh(exit,Vector3(-.09,1.,0),Vector3(.08,.07,.87),g.paint("e08931"))
+  g.sign3("ВЫХОД  /  %02d"%n,Vector3(1.36,1.7,g.watch.EXIT_Z),.09,-PI*.5)
+  g.lamp(Vector3(.97,2.,g.watch.EXIT_Z),"ff7931",1.,2.2)
 
 static func curtain(g,room,side,z,med):
  var curtain=MeshInstance3D.new()

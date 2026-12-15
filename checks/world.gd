@@ -161,7 +161,9 @@ func verify_platform(platform):
 func focus(n,offset,point,action):
  g.car=n
  g.stream_rooms()
- var base=18.*(15-n)
+ var base=g.watch.center(n)
+ offset*=g.watch.RATIO
+ point.z*=g.watch.RATIO
  g.seated=false
  g.sitmix=0.
  g.player.position=Vector3(1.02*signf(point.x),.01,base+offset)
@@ -191,10 +193,10 @@ func service():
  await focus(25,7.44,Vector3(1.,1.34,7.5),"panel")
  check(g.power and g.repaired,"main switch")
  g.torch.visible=false
- await focus(27,1.5,Vector3(-1.,.62,1.5),"rest")
+ await focus(16,1.5,Vector3(-1.,.62,1.5),"rest")
  check(g.blanket==-1,"unrelated bed")
- await focus(27,4.35,Vector3(-1.3,1.32,4.5),"doctor")
- check(g.blanket==27 and g.loaded[27].get_node("Blanket").visible,"blanket arrival")
+ await focus(16,4.35,Vector3(-1.3,1.32,4.5),"doctor")
+ check(g.blanket==16 and g.loaded[16].get_node("Blanket").visible,"blanket arrival")
  print("SERVICE ",g.blanket," ",g.repaired)
 
 func run():
@@ -237,20 +239,20 @@ func run():
   check(not deck.is_empty() and deck.collider.get_child(0).shape.size.x>=5.43,"deck width "+str(n))
   for x in [-1.12,-.27,0.,.27,1.12]:
    for step in 72:
-    var at=Vector3(x,.24,z-8.875+.25*step)
+    var at=Vector3(x,.24,z+(-8.875+.25*step)*g.watch.RATIO)
     var h=ray(at,at-Vector3.UP*.43)
     check(h and absf(h.position.y)<.025,"floor "+str(n))
     floors+=1
   for s in [-1,1]:
    for h in [.39,1.12,1.61]:
-    var hit=ray(Vector3(0,h,z),Vector3(0,h,z+s*9.36))
-    check(hit and absf(hit.position.z-z)>=(7.1 if n==0 and s==1 else 8.67),"aisle "+str(n))
+    var hit=ray(Vector3(0,h,z),Vector3(0,h,z+s*9.36*g.watch.RATIO))
+    check(hit and absf(hit.position.z-z)>=(7.1 if n==0 and s==1 else 8.67)*g.watch.RATIO,"aisle "+str(n))
   if n<30:
    check(g.doors.has(n),"door "+str(n))
    g.doors[n].position.x=1.81
    await hold(1)
    for x in [-.72,-.29,0.,.29,.72]:
-    var at=Vector3(x,1.1,z-8.4)
+    var at=Vector3(x,1.1,z-8.4*g.watch.RATIO)
     check(ray(at,at-Vector3.BACK*1.2).is_empty(),"open door "+str(n))
   for body in room.find_children("*","StaticBody3D",true,false):reach(body,n)
   if "--shots" in OS.get_cmdline_user_args() and gpu:

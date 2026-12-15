@@ -1,6 +1,6 @@
 extends Node3D
 
-const TYPES = ["Кабина","Командный","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Кухня","Столовая","Жилой","Жилой","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Лазарет","Наблюдение","Карантин","Посадочный"]
+const TYPES = ["Кабина","Кухня","Радиорубка","Экипаж","Генераторная","Мастерская","Запчасти","Инструменты","Жилой","Жилой","Жилой","Провизия","Запасы воды","Командный","Столовая","Жилой","Лазарет","Жилой","Отопление","Топливо","Багаж","Жилой","Жилой","Резерв","Оборудование","Электрощитовая","Жилой","Жилой","Наблюдение","Карантин","Посадочный"]
 var weather=preload("res://Weather.gd").new()
 var roster=preload("res://Roster.gd").new()
 var chapter=preload("res://Chapter.gd").new()
@@ -99,7 +99,7 @@ func guidance(dt,location,job=""):
   objective_line.text+="    ·    "+chapter.objective()[2]
 
 func seat():
- if not seated and (car!=15 or absf(player.position.z-1.96)>2.35):
+ if not seated and (car!=15 or absf(player.position.z-1.96*watch.RATIO)>2.35):
   announce("Подойди к столику в середине вагона №15.")
   return
  seated=not seated
@@ -340,7 +340,7 @@ func fixture(p,mode):
 func room(n):
  root=Node3D.new()
  root.name="Car"+str(n)
- root.position.z=(15-n)*18
+ root.position.z=watch.center(n)
  add_child(root)
  loaded[n]=root
  if n==15:
@@ -418,7 +418,7 @@ func room(n):
    else:table(z,side,false)
  if n in [14,30]:preload("res://Counter.gd").new().make(self,n)
  if n==30:platform_door()
- if n in [0,1,14]:passage.furnish(self,n)
+ if n in [0,13,14]:passage.furnish(self,n)
  flush()
  lining.fit(n)
  update_room(n)
@@ -476,10 +476,10 @@ func door(n):
 
 func bunk(z,k,n,i):
  var x=k*1.14
- var med=n>=27
+ var med=(n==16 or n>=28)
  var id="rest"
  if n==17 and i==3 and k==-1:id="blanket"
- var infirmary=n==27 and i==4 and k==-1
+ var infirmary=n==16 and i==4 and k==-1
  if infirmary:id="doctor"
  # Low bunks and loose bedding should not intercept a ray above the mattress.
  if med or id=="blanket":
@@ -507,7 +507,7 @@ func bunk(z,k,n,i):
   var col=["63433c","515c55","505665","624e44"][(i+n)%4]
   if med:col="8b9b92"
   # The blue blanket travels with Dima from this bunk to the infirmary.
-  var movable=h<1 and (id=="blanket" or (n==27 and i==4 and k==-1))
+  var movable=h<1 and (id=="blanket" or (n==16 and i==4 and k==-1))
   if movable:
    flush()
    col="436da1"
@@ -540,7 +540,7 @@ func table(z,k,main):
  var x=k*1.09
  var id="table"
  if main:id="tea"
- elif root.name=="Car1":id="route" if k<0 and z==1.5 else "table"
+ elif root.name=="Car13":id="route" if k<0 and z==1.5 else "table"
  elif root.name=="Car5":id="fan"
  solid(Vector3(x,.414,z),Vector3(.94,.828,1.08),id)
  box(Vector3(x,.78,z),Vector3(.94,.087,1.08),"8f6c4a")
@@ -962,7 +962,7 @@ func _input(e):
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
   if chapter.stopped and not (yard and yard.active):
-   if car==30 and absf(player.position.z+270.-7.53)<1.9:chapter.use("platform")
+   if car==30 and absf(player.position.z-watch.center(30)-7.53*watch.RATIO)<1.9:chapter.use("platform")
    else:announce("Выход на перрон у боковой двери вагона №30 со стороны №29.")
   else:toggle_yard()
   return
@@ -1013,10 +1013,10 @@ func _input(e):
      effect(.45)
      announce("Свет погас. Включи фонарь [F] и иди к щиту в вагоне 25.",7)
    KEY_I:letter()
-   KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     01   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16–17   Жилые     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Лазарет и посадка\n\nНомера растут к хвосту.     Esc   закрыть")
+   KEY_M:pause_page("АС-001     /     ВАГОН "+pad_num(car)+"\n\n00   Локомотив     •     13   Капитан     •     02–07   Экипаж и мастерская\n08–10   Жилые     •     11–14   Запасы и столовая     •     15   Чай\n16   Лазарет   •   17   Жилой     •     18   Отопление     •     19–24   Груз и пассажиры\n25   Щит     •     26   Жилой     •     27–30   Посадка\n\nНомера растут к хвосту.     Esc   закрыть")
    KEY_J:
     if chapter.enabled:chapter.journal()
-    else:pause_page("ДИМА    /    ЗАПИСИ\n\n"+passage.journal()+"\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==27 else "Отнести плед из №17 в №27." if blanket==17 else "Плед в сумке. Иду в №27.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
+    else:pause_page("ДИМА    /    ЗАПИСИ\n\n"+passage.journal()+"\n"+("Стук на крыше. У двери №16 удерживать E, чтобы опустить бронештору." if tunnel>0 else result)+"\n"+("Свет работает." if power else "Восстановить свет у щита в №25.")+"\n"+("Анна получила плед." if blanket==16 else "Отнести плед из №17 в №16." if blanket==17 else "Плед в сумке. Иду в №16.")+"\n"+("Нашёл письмо Кристины." if got_letter else "Прочитать письмо у окна в №15.")+"\n\nEsc   закрыть")
 
 func letter():
  if chapter.got_mail():
@@ -1094,18 +1094,18 @@ func interact():
     blanket=-1
     update_room(17)
     chapter.save()
-    announce("Синий плед в сумке. Анна ждёт в лазарете №27.")
+    announce("Синий плед в сумке. Анна ждёт в лазарете №16.")
    else:announce("Плед уже забрали.")
   "doctor":
-   if chapter.letter_car()==27:
+   if chapter.letter_car()==16:
     chapter.deliver()
     return
    if blanket==-1:
-    blanket=27
-    update_room(27)
+    blanket=16
+    update_room(16)
     chapter.save()
-   voice.say("warm" if blanket==27 else "berth")
-   announce("Анна   /   Спасибо, Дима. Место готово. Одного возьмём отдельно." if blanket==27 else "Анна   /   Синий плед из №17 нужен для изолятора.")
+   voice.say("warm" if blanket==16 else "berth")
+   announce("Анна   /   Спасибо, Дима. Место готово. Одного возьмём отдельно." if blanket==16 else "Анна   /   Синий плед из №17 нужен для изолятора.")
   "panel":
    if power:announce("Освещение в норме.")
    else:
@@ -1153,8 +1153,8 @@ func _physics_process(dt):
  var motion=roster.steer(player.position,player.basis*v*speed,dt)
  player.velocity=Vector3(motion.x,-1.5,motion.z)
  player.move_and_slide()
- if watch.active:player.position.z=maxf(player.position.z,watch.center(watch.tail)-8.35)
- var next=clampi(roundi(15-player.position.z/18.),0,30)
+ if watch.active:player.position.z=maxf(player.position.z,watch.center(watch.tail)-6.68)
+ var next=clampi(roundi(15-player.position.z/watch.LENGTH),0,30)
  if car!=next:
   if cup:put_back()
   if tunnel>0:breach.finish(false)
@@ -1180,7 +1180,7 @@ func _physics_process(dt):
  bob+=dt*speed*3.1
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
- cam.position=center.lerp(player.to_local(Vector3(-1.72,1.282,2.415)),smoothstep(0.,1.,sitmix))
+ cam.position=center.lerp(player.to_local(Vector3(-1.72,1.282,2.415*watch.RATIO)),smoothstep(0.,1.,sitmix))
  if cam.fov!=49:cam.fov=lerpf(68.,46.,sitmix)
  if not chapter.stopped:
   ride.step(self,dt)
@@ -1200,7 +1200,7 @@ func _physics_process(dt):
   selected="sanka"
  if selected=="lamp" and not power:selected=""
  if selected=="blanket":
-  if blanket!=17 or absf(aim.get_collision_point().z+36.-1.77)>.866:selected="rest"
+  if blanket!=17 or absf(aim.get_collision_point().z-watch.center(17)-1.77*watch.RATIO)>.866:selected="rest"
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
  var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
@@ -1209,7 +1209,7 @@ func _physics_process(dt):
  if worker:prompts[selected]="Поговорить   •   "+worker.title
  if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
- if selected=="doctor" and chapter.letter_car()==27:prompts[selected]="Забрать письмо у Анны"
+ if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
  guidance(dt,"№%02d    %s"%[car,TYPES[car]],chapter.objective()[1] if chapter.enabled and not watch.active and tunnel<=0 else "")
@@ -1221,7 +1221,7 @@ func _physics_process(dt):
   frames+=1
   if frames in [1,32]:
    var cargo=frames==1
-   player.position=Vector3(0,.05,18*4+1.5 if cargo else 18*15+7.36)
+   player.position=Vector3(0,.05,watch.center(11)+1.5 if cargo else watch.center(0)+7.36)
    yaw=PI*.5 if cargo else -PI*.5
    pitch=-.8 if cargo else .19
   if frames in [26,58]:
@@ -1237,12 +1237,12 @@ func _physics_process(dt):
   frames+=1
   if frames==1:
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-   player.position=Vector3(0,.05,18*4+3.99)
+   player.position=Vector3(0,.05,watch.center(11)+3.99)
    yaw=0.
    pitch=-.137
   if frames==44:
    capture_frame("cargo")
-   player.position=Vector3(-.21,.05,18*15+6.05)
+   player.position=Vector3(-.21,.05,watch.center(0)+6.05)
    yaw=-2.56
    pitch=.018
   if frames==94:
@@ -1492,7 +1492,7 @@ func crew_test():
  match frames%104:
   0:
    hud.hide()
-   player.position=shot[2]+Vector3.BACK*(15-shot[1])*18
+   player.position=shot[2]+Vector3.BACK*watch.center(shot[1])
    var dir=shot[3]-shot[2]-Vector3.UP*1.61
    yaw=atan2(-dir.x,-dir.z)
    pitch=atan2(dir.y,Vector2(dir.x,dir.z).length())

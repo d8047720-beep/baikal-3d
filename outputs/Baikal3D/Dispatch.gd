@@ -137,7 +137,7 @@ func inspection(id,asked,readout,chosen,notice,speaking):
  else:
   var hot=chapter.sick==id
   write("test","Оранжевое свечение под кожей.\nНельзя пускать в общий вагон." if hot else "Свечения нет.\nМожно посадить в общий вагон.",RED if hot else MINT)
- var isolation="занят" if 2 in chapter.verdicts else "готов" if chapter.g.blanket==27 else "нужен плед"
+ var isolation="занят" if 2 in chapter.verdicts else "готов" if chapter.g.blanket==16 else "нужен плед"
  write("beds","Свободно мест    %d / 2         Изолятор    %s"%[2-chapter.verdicts.count(1),isolation])
  for j in 3:
   marks[j].color=Color("80552d" if chosen==j+1 else "273538")
@@ -161,4 +161,4 @@ func outcome():
   write("where"+str(j),["","В вагоне","В изоляторе","Остался на перроне"][choice]+("   /   заражён" if hot else "   /   здоров"),RED if hot and choice==1 else MINT if choice!=3 else FAINT)
  write("letter","Письмо Кристины   /   «Дим, помнишь наш маяк? Если столовая закроется,\nищи меня в старом доме связи. Твоя Кристина»." if kept else "Конверт остался в Карымской. В кармане только старое письмо.\nКристина ждала в столовой, у батареи.")
  if chapter.letter_car()==29:write("letter","Марк в вагоне №29. Я так и не спросил его про сахар.\nНужно поговорить, пока он не уснул.")
- if chapter.letter_car()==27:write("letter","Анна забрала вещи Марка в лазарет. Среди них был конверт.\nЗайти за ним в вагон №27.")
+ if chapter.letter_car()==16:write("letter","Анна забрала вещи Марка в лазарет. Среди них был конверт.\nЗайти за ним в вагон №16.")

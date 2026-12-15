@@ -23,10 +23,11 @@ func run():
  var g=load("res://train.tscn").instantiate()
  root.add_child(g)
  await process_frame
- assert(g.intro.menu_order==[0,8,6])
+ assert(g.intro.menu_order.slice(-3)==[0,8,6])
  if DisplayServer.get_name()!="headless":
   for i in 12:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../ride-menu.jpg")
+ if g.intro.choice==13:press(g,KEY_DOWN)
  press(g,KEY_ENTER)
  assert(g.intro.mode=="news")
  press(g,KEY_SPACE)
@@ -104,8 +105,8 @@ func run():
  g.selected="driver"
  press(g,KEY_E)
  assert(w.requests.repair==2 and w.requests.ledger==3)
- g.car=27
- g.player.position.z=w.center(27)
+ g.car=16
+ g.player.position.z=w.center(16)
  g.stream_rooms()
  g.blanket=-1
  g.selected="doctor"

@@ -19,9 +19,9 @@ var job
 func join_shift(manager,i,row):
  title=row[0]
  job=row[1]
- low=(15-row[3])*18.-3.2
- high=(15-row[2])*18.+3.2
- var work_at=row[4]
+ low=manager.game.watch.center(row[3])-3.2
+ high=manager.game.watch.center(row[2])+3.2
+ var work_at=row[4]*manager.game.watch.RATIO
  direction=row[5]
  tempo=row[6]
  lane=.048*direction
@@ -71,7 +71,7 @@ func join_shift(manager,i,row):
 
 func talk():
  chat=3.4
- var end=roundi(15.-(high if direction>0 else low)/18.)
+ var end=roundi(15.-(high if direction>0 else low)/g.watch.LENGTH)
  var line=job+"  •  Иду в №%02d."%end
  if g.tunnel>0.:line="Тише… Слышишь, по крыше бегут?"
  elif not g.power:line="Темно во всём составе. Щит в двадцать пятом."
@@ -106,7 +106,7 @@ func tick(dt):
   direction=-direction
   speed=0.
   wait=5.+runner_id*.72
- var active=absf(position.z-(15-g.car)*18.)<26.85
+ var active=absf(position.z-g.watch.center(g.car))<26.85
  if visible!=active:
   visible=active
   if not active:footfall.stop()
