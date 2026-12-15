@@ -106,20 +106,17 @@ class Studio:Form {
  folder=dir;Directory.CreateDirectory(folder);
  using(var r=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("cues"))){
  while(!r.EndOfStream)all.Add(r.ReadLine().Split('\t'));}
- Text="Death Train    /    Студия озвучки";BackColor=ink;ClientSize=new Size(1110,738);AutoScroll=true;StartPosition=FormStartPosition.CenterScreen;
+ Text="Death Train    /    Студия озвучки";BackColor=ink;ClientSize=new Size(738,658);AutoScroll=true;StartPosition=FormStartPosition.CenterScreen;
  AutoScaleMode=AutoScaleMode.None;KeyPreview=true;DoubleBuffered=true;
  film=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("film"),ZipArchiveMode.Read);
- L("О З В У Ч К А",396,7,320,19,9,gold).TextAlign=ContentAlignment.MiddleCenter;
- title=L("",332,26,545,34,15,Color.WhiteSmoke);title.TextAlign=ContentAlignment.MiddleCenter;
- title.Font=new Font("Segoe UI",15,FontStyle.Bold);
- total=L("",21,19,306,30,10,dim);
- B("Мои WAV",883,11,92,()=>Process.Start(folder));B("Собрать ZIP",982,11,107,Export).ForeColor=gold;
+ drawer=Put(new Panel(),0,0,404,655,10);drawer.BackColor=ink;drawer.Visible=false;
+ total=L("",21,16,363,28,10,dim);
  roles=Box(21,67,182);roles.Items.Add("Все роли");roles.Items.AddRange(all.Select(a=>a[0]).Distinct().OrderBy(a=>a).ToArray());roles.SelectedIndex=0;
  groups=Box(211,67,173);groups.Items.AddRange(new[]{"Все разделы","Сюжет","Личные разговоры","Пассажиры","События и станция","Вступление","Архив сборки"});groups.SelectedIndex=0;
  L("Поиск",21,108,57,25,10,dim);
  search=Put(new TextBox{BorderStyle=BorderStyle.FixedSingle},79,105,305,27,11);
  pending=Put(new CheckBox{Text="Скрыть готовые реплики"},21,136,363,26,10);pending.BackColor=ink;
- list=Put(new ListBox{IntegralHeight=false,BorderStyle=BorderStyle.None,ItemHeight=43,DrawMode=DrawMode.OwnerDrawFixed},21,168,363,284,10);
+ list=Put(new ListBox{IntegralHeight=false,BorderStyle=BorderStyle.None,ItemHeight=43,DrawMode=DrawMode.OwnerDrawFixed},21,168,363,406,10);
  var tiny=new Font("Segoe UI",9,FontStyle.Bold);
  list.DrawItem+=(o,e)=>{if(e.Index<0||e.Index>=shown.Count)return;
  bool sel=(e.State&DrawItemState.Selected)!=0;var row=shown[e.Index];int y=e.Bounds.Top;
@@ -128,35 +125,52 @@ class Studio:Form {
  TextRenderer.DrawText(e.Graphics,row[0]+"     "+row[1],tiny,new Point(11,y+3),sel?Color.White:gold);
  if(list.Items[e.Index].ToString().Contains("✓"))TextRenderer.DrawText(e.Graphics,"✓",tiny,new Point(309,y+3),Color.Aquamarine);
  TextRenderer.DrawText(e.Graphics,row[4],list.Font,new Rectangle(11,y+19,320,22),sel?Color.White:dim,TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);};
- screen=Put(new PictureBox{SizeMode=PictureBoxSizeMode.StretchImage},399,64,690,388,10);
+ B("К записи   →",21,590,363,()=>drawer.Hide()).BackColor=Color.FromArgb(29,91,142);
+ foreach(Control child in Controls.Cast<Control>().Where(c=>c!=drawer).Reverse().ToArray())child.Parent=drawer;
+ list.MouseClick+=(o,e)=>{if(list.IndexFromPoint(e.Location)>=0)drawer.Hide();};
+ B("☰   Реплики",24,10,117,()=>{StopPlay();drawer.Show();drawer.BringToFront();search.Focus();});
+ title=L("",149,14,430,33,12,dim);title.TextAlign=ContentAlignment.MiddleCenter;
+ B("Ещё   ▾",628,10,86,Options);
+ screen=Put(new PictureBox{SizeMode=PictureBoxSizeMode.StretchImage},24,60,690,388,10);
  screen.Click+=(o,e)=>{paused=!paused;screen.Invalidate();};screen.Cursor=Cursors.Hand;
- screen.Paint+=(o,e)=>{var g=e.Graphics;using(var br=new SolidBrush(Color.FromArgb(151,7,15,20)))g.FillRectangle(br,0,350,690,38);
- TextRenderer.DrawText(g,paused?"▶  Продолжить":"Ⅱ  Кадры игры",tiny,new Point(10,360),Color.White);
- TextRenderer.DrawText(g,"Ситуация и предыдущая реплика   ↗",tiny,new Point(435,360),Color.White);};
- screen.MouseClick+=(o,e)=>{if(e.Y>350&&e.X>410){paused=!paused;Context();}};
- who=L("",21,462,290,26,11,gold);who.Font=tiny;
- how=L("",308,459,597,30,11,dim);
- line=L("",19,488,890,69,18,Color.WhiteSmoke);
- next=B("Следующая   ▶",925,472,164,Next);next.BackColor=Color.FromArgb(29,91,142);
- wave=Put(new Canvas(),21,561,1068,73,10);wave.Paint+=Wave;
- rec=B("●   Начать запись    F8",21,645,211,Trigger);rec.BackColor=Color.FromArgb(190,55,66);
- takes=Box(245,650,222);takes.SelectedIndexChanged+=(o,e)=>LoadWave();
- play=B("▶  Слушать   F9",479,645,165,Listen);
- save=B("✓  Выбрать дубль",655,645,189,Choose);save.BackColor=Color.FromArgb(29,91,142);
- devices=Box(856,650,233);devices.Items.Add("Микрофон Windows");
+ screen.Paint+=(o,e)=>{if(paused)TextRenderer.DrawText(e.Graphics,"▶",fonts[2],new Point(332,176),Color.White);};
+ who=L("",24,460,232,26,12,gold);who.Font=new Font("Segoe UI",12,FontStyle.Bold);
+ how=L("",256,460,458,28,11,dim);how.TextAlign=ContentAlignment.TopRight;
+ line=L("",22,489,692,79,18,Color.WhiteSmoke);
+ rec=B("●   Записать",24,578,184,Trigger);rec.BackColor=Color.FromArgb(186,53,64);
+ play=B("▶  Слушать",219,578,134,Listen);
+ save=B("Выбрать дубль",363,578,158,Choose);
+ next=B("Дальше    →",560,578,154,Next);next.BackColor=Color.FromArgb(29,91,142);
+ takes=new ComboBox();takes.SelectedIndexChanged+=(o,e)=>LoadWave();
+ devices=new ComboBox();devices.Items.Add("Микрофон Windows");
  if(!test)for(int j=0;j<Mic.waveInGetNumDevs();j++)devices.Items.Add(Mic.Device(j));devices.SelectedIndex=0;
- status=L("Выберите роль слева. Нажмите «Начать запись» и дождитесь сигнала «Говорите».",21,697,1068,34,11,dim);
+ status=L("",24,623,690,28,10,dim);
+ wave=Put(new Canvas(),220,578,494,40,10);wave.Paint+=Wave;wave.Visible=false;
  roles.SelectedIndexChanged+=(o,e)=>Filter("");groups.SelectedIndexChanged+=(o,e)=>Filter("");search.TextChanged+=(o,e)=>Filter("");pending.CheckedChanged+=(o,e)=>Filter("");list.SelectedIndexChanged+=(o,e)=>ShowCue();
  clock.Interval=55;clock.Tick+=(o,e)=>{
  if(!paused&&WindowState!=FormWindowState.Minimized)Frame();
  if(waiting){double left=2-pre.Elapsed.TotalSeconds;
- if(left<=0){waiting=false;Enable(true);Safe(Toggle);}else{status.Text="Приготовьтесь…  "+Math.Ceiling(left)+"     Нажмите F8 для отмены";wave.Invalidate();}}
+ if(left<=0){waiting=false;Enable(true);Safe(Toggle);}else{status.Text="";wave.Invalidate();}}
  if(playing.IsRunning){if(playing.Elapsed.TotalSeconds>=duration)StopPlay();wave.Invalidate();}
  };clock.Start();
  timer.Interval=40;timer.Tick+=(o,e)=>{try{mic.Drain(false);bars.Add(mic.peak);wave.Invalidate();status.Text="Говорите    "+mic.seconds.ToString("0.0")+" с      "+(mic.max>32500?"Перегруз! Отодвиньтесь от микрофона":"F8  —  остановить и сохранить");if(mic.seconds>=180)Toggle();}catch(Exception err){timer.Stop();if(mic!=null)Safe(Toggle);MessageBox.Show(err.Message);}};
  FormClosing+=(o,e)=>{clock.Stop();if(mic!=null)Safe(Toggle);player.Stop();film.Dispose();};
  Filter("");
  }
+ Panel drawer;
+ void Options(){
+ var menu=new ContextMenuStrip();
+ menu.Items.Add("Контекст сцены",null,(o,e)=>Context());
+ var input=new ToolStripMenuItem("Микрофон");
+ for(int i=0;i<devices.Items.Count;i++){int j=i;var item=new ToolStripMenuItem(devices.Items[i].ToString());item.Checked=j==devices.SelectedIndex;item.Click+=(o,e)=>devices.SelectedIndex=j;input.DropDownItems.Add(item);}
+ menu.Items.Add(input);
+ if(takes.Items.Count>0){
+ var ts=new ToolStripMenuItem("Все дубли");
+ for(int i=0;i<takes.Items.Count;i++){int j=i;var item=new ToolStripMenuItem(takes.Items[i].ToString());item.Checked=j==takes.SelectedIndex;item.Click+=(o,e)=>{takes.SelectedIndex=j;Safe(Listen);};ts.DropDownItems.Add(item);}
+ menu.Items.Add(ts);}
+ menu.Items.Add("Открыть папку WAV",null,(o,e)=>Safe(()=>Process.Start(folder)));
+ menu.Items.Add("Собрать ZIP",null,(o,e)=>Safe(Export));
+ menu.Closed+=(o,e)=>BeginInvoke(new Action(menu.Dispose));menu.Show(this,530,51);}
  class Canvas:Panel{public Canvas(){DoubleBuffered=true;}}
  Canvas wave;PictureBox screen;ZipArchive film;Timer clock=new Timer();Button next;
  Stopwatch video=Stopwatch.StartNew(),pre=new Stopwatch(),playing=new Stopwatch();
@@ -176,21 +190,10 @@ class Studio:Form {
  var old=screen.Image;using(var st=film.GetEntry(name).Open())using(var bmp=Image.FromStream(st))screen.Image=new Bitmap(bmp);if(old!=null)old.Dispose();
  }
  void Wave(object o,PaintEventArgs e){
- var g=e.Graphics;int w=wave.Width,h=wave.Height;
- g.Clear(ink);using(var br=new SolidBrush(panel)){g.FillRectangle(br,0,0,162,h);g.FillRectangle(br,w-162,0,162,h);}
- TextRenderer.DrawText(g,waiting?"ПОДГОТОВКА  "+Math.Ceiling(2-pre.Elapsed.TotalSeconds):"ПОДГОТОВКА",wave.Font,new Point(12,14),waiting?gold:dim);
- TextRenderer.DrawText(g,"2 с вне записи",wave.Font,new Point(12,38),dim);
- TextRenderer.DrawText(g,"ДЛИТЕЛЬНОСТЬ",wave.Font,new Point(w-149,14),dim);
- TextRenderer.DrawText(g,(mic!=null?mic.seconds:duration).ToString("0.0")+" с",wave.Font,new Point(w-149,38),Color.White);
- int width=w-324;
+ var g=e.Graphics;g.Clear(ink);
+ if(waiting){TextRenderer.DrawText(g,"Приготовьтесь…  "+Math.Max(1,Math.Ceiling(2-pre.Elapsed.TotalSeconds)),fonts[1],new Point(10,4),gold);return;}
  using(var pen=new Pen(gold,3)){
- int n=width/4;
- for(int i=0;i<n;i++){
- int a=0;
- if(bars.Count>0)for(int j=i*bars.Count/n;j<Math.Min(bars.Count,Math.Max(i*bars.Count/n+1,(i+1)*bars.Count/n));j++)a=Math.Max(a,bars[j]);
- int height=1+(int)(31*Math.Sqrt(a/32768.0));pen.Color=a>32500?Color.Salmon:gold;
- g.DrawLine(pen,164+i*4,36-height,164+i*4,36+height);}
- pen.Color=Color.Salmon;int x=162+(int)(width*(waiting?pre.Elapsed.TotalSeconds/2:playing.IsRunning&&duration>0?Math.Min(1,playing.Elapsed.TotalSeconds/duration):bars.Count>0?1:0));g.DrawLine(pen,x,0,x,h);}
+ for(int i=0;i<Math.Min(120,bars.Count);i++){int v=bars[bars.Count-1-i];int a=1+(int)(18*Math.Sqrt(v/32768.0));pen.Color=v>32500?Color.Salmon:gold;g.DrawLine(pen,485-i*4,20-a,485-i*4,20+a);}}
  }
  void LoadWave(){
  StopPlay();bars.Clear();duration=0;
@@ -198,13 +201,14 @@ class Studio:Form {
  using(var r=new BinaryReader(File.OpenRead(PathOf(Take())))){
  r.BaseStream.Position=44;duration=(r.BaseStream.Length-44)/96000.0;
  var bytes=r.ReadBytes(3840);while(bytes.Length>0){int peak=0;for(int j=0;j+1<bytes.Length;j+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(bytes,j)));bars.Add(peak);bytes=r.ReadBytes(3840);}}}
- play.Enabled=save.Enabled=takes.Enabled=takes.SelectedIndex>=0;wave.Invalidate();}
- void Enable(bool ok){foreach(Control c in Controls)if(c!=rec&&(c is Button||c is ListBox||c is TextBox||c is CheckBox||c is ComboBox||c==screen))c.Enabled=ok;}
+ play.Visible=save.Visible=play.Enabled=save.Enabled=takes.Enabled=takes.SelectedIndex>=0;
+ save.Text=takes.Text.StartsWith("✓")?"✓  Выбран":"Выбрать дубль";wave.Invalidate();}
+ void Enable(bool ok){wave.Visible=!ok;if(!ok)wave.BringToFront();foreach(Control c in Controls)if(c!=rec&&(c is Button||c is ListBox||c is TextBox||c is CheckBox||c is ComboBox||c==screen))c.Enabled=ok;}
  void Trigger(){
  if(mic!=null){Toggle();return;}
  if(waiting){waiting=false;Enable(true);ShowCue();status.Text="Запись отменена";return;}
- if(Code=="")return;StopPlay();duration=0;Enable(false);waiting=true;pre.Restart();bars.Clear();rec.Text="Отменить    F8";}
- void StopPlay(){player.Stop();playing.Reset();play.Text="▶  Слушать   F9";wave.Invalidate();}
+ if(Code=="")return;drawer.Hide();StopPlay();duration=0;Enable(false);waiting=true;pre.Restart();bars.Clear();rec.Text="Отменить";}
+ void StopPlay(){player.Stop();playing.Reset();play.Text="▶  Слушать";wave.Invalidate();}
  Font[] fonts={new Font("Segoe UI",12,FontStyle.Bold),new Font("Segoe UI",14,FontStyle.Bold),new Font("Segoe UI",17,FontStyle.Bold)};
  int Group(string k){return k[0]=='S'?1:k[0]=='R'?2:k[0]=='P'?3:k[0]=='n'?5:k[0]=='L'?6:4;}
  void Filter(string prefer){
@@ -216,32 +220,32 @@ class Studio:Form {
  locked=false;total.Text="Готово   "+done.Count+" / 545      •      В списке "+shown.Count;ShowCue();
  }
  void ShowCue(){
- if(locked)return;StopPlay();takes.SelectedIndex=-1;takes.Items.Clear();rec.Enabled=Code!="";next.Enabled=list.SelectedIndex+1<shown.Count;rec.Text="●   Начать запись    F8";LoadWave();
+ if(locked)return;status.Text="";wave.Visible=false;StopPlay();takes.SelectedIndex=-1;takes.Items.Clear();rec.Enabled=Code!="";next.Enabled=list.SelectedIndex+1<shown.Count;rec.Text="●   Записать";LoadWave();
  title.Text=who.Text=how.Text=line.Text=scene=previous="";
  if(Code==""){line.Text="Нет реплик по фильтру";screen.Image=null;last="";return;}
- var a=shown[list.SelectedIndex];title.Text="Death Train    /    "+a[5];who.Text=a[1]+"    "+a[0].ToUpper();scene=a[6];video.Restart();Frame();
+ var a=shown[list.SelectedIndex];title.Text=a[5];who.Text=a[0];scene=a[6];video.Restart();Frame();
  int i=all.IndexOf(a);if(i>0&&all[i-1][2]==a[2]&&Group(Code)==1)previous="В сценарии выше    /    "+all[i-1][0]+"     "+all[i-1][4];
- line.Text=a[4];line.Font=fonts[a[4].Length>125?0:a[4].Length>96?1:2];
- how.Text="↳   "+a[3];var best=Pick(Code);
+ line.Text=a[4];line.Font=fonts[a[4].Length>103?0:a[4].Length>74?1:2];
+ how.Text=a[3];var best=Pick(Code);
  foreach(string f in Directory.GetFiles(folder,Code+"_T*.wav").OrderByDescending(f=>File.GetLastWriteTimeUtc(f))){
  string name=Path.GetFileName(f);takes.Items.Add((name==best?"✓  ":"")+name);}
- if(takes.Items.Count>0){takes.SelectedIndex=0;rec.Text="●   Ещё дубль    F8";}
+ if(takes.Items.Count>0){takes.SelectedIndex=0;rec.Text="●   Ещё дубль";}
  }
  string Take(){if(takes.SelectedIndex<0)throw new Exception("Сначала запишите реплику.");return takes.Text.Replace("✓  ","");}
  void Listen(){if(mic!=null||waiting||takes.SelectedIndex<0)return;if(playing.IsRunning){StopPlay();return;}player.SoundLocation=PathOf(Take());player.Play();playing.Restart();play.Text="■  Остановить";status.Text="Прослушивание    "+Take();}
- void Choose(){if(mic!=null)return;string id=Code;var name=Take();File.WriteAllText(PathOf(id+".best"),name);status.Text="Выбран "+name;Filter(id);}
+ void Choose(){if(mic!=null)return;string id=Code;var name=Take();File.WriteAllText(PathOf(id+".best"),name);Filter(id);status.Text="Выбран "+name;}
  void Next(){if(!waiting&&mic==null&&list.SelectedIndex+1<shown.Count)list.SelectedIndex++;}
  void Toggle(){
  if(mic==null){
  if(Code=="")return;player.Stop();int i=1;
  do{current=Code+"_T"+(i++).ToString("00")+".wav";}while(File.Exists(PathOf(current)));
- active=PathOf(current);try{mic=new Mic(active,devices.SelectedIndex-1);}catch{ShowCue();status.Text="Не удалось начать запись. Проверьте микрофон.";throw;}video.Restart();Enable(false);rec.Text="■   Стоп     F8";
+ active=PathOf(current);try{mic=new Mic(active,devices.SelectedIndex-1);}catch{ShowCue();status.Text="Не удалось начать запись. Проверьте микрофон.";throw;}video.Restart();Enable(false);rec.Text="■   Стоп ";
 
  timer.Start();
  }else{
  timer.Stop();var m=mic;mic=null;
- try{m.End();status.Text=current+"    "+m.seconds.ToString("0.0")+" с    "+(m.max>32500?"Перегруз. Перезапишите тише.":m.max<450?"Очень тихо. Проверьте микрофон.":"Сохранено. Прослушайте и выберите дубль.");}
- finally{rec.Text="●   Запись     F8";foreach(Control c in Controls)c.Enabled=true;ShowCue();}
+ string result="";try{m.End();result=current+"    "+m.seconds.ToString("0.0")+" с    "+(m.max>32500?"Перегруз. Перезапишите тише.":m.max<450?"Очень тихо. Проверьте микрофон.":"Сохранено. Прослушайте и выберите дубль.");}
+ finally{rec.Text="●   Запись ";foreach(Control c in Controls)c.Enabled=true;ShowCue();status.Text=result;}
  }}
  void Pack(string path){
  using(var z=ZipFile.Open(path,ZipArchiveMode.Create)){
@@ -256,7 +260,7 @@ class Studio:Form {
  if(File.Exists(dlg.FileName))throw new Exception("Укажите новое имя для архива.");
  Pack(dlg.FileName);status.Text="В ZIP сохранены лучшие дубли всех ролей на этом компьютере.";}}
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
- if(key==Keys.F8){Safe(Trigger);return true;}if(key==Keys.F9){Safe(Listen);return true;}if(key==Keys.F10){Next();return true;}return base.ProcessCmdKey(ref msg,key);}
+ if(key==Keys.Escape&&drawer.Visible){drawer.Hide();return true;}if(key==Keys.F8){Safe(Trigger);return true;}if(key==Keys.F9){Safe(Listen);return true;}if(key==Keys.F10){Next();return true;}return base.ProcessCmdKey(ref msg,key);}
  [STAThread] static void Main(string[] args){
  Application.EnableVisualStyles();
  bool test=args.Length==1&&args[0]=="--test";
@@ -271,6 +275,6 @@ class Studio:Form {
  f.Trigger();f.Trigger();if(f.waiting||f.mic!=null)throw new Exception("cancel");
  f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="S02_03");if(f.Take()!="S02_03_T01.wav"||f.roles.Text!="Санька")throw new Exception("selection"); f.Pack(f.PathOf("test.zip"));
  using(var z=ZipFile.OpenRead(f.PathOf("test.zip")))if(z.Entries.Count!=2||z.Entries[0].Length!=96044)throw new Exception("zip");
- foreach(Control c in f.Controls)if(c is ComboBox)c.Hide();f.status.Text="Выбран S02_03_T01.wav";using(var img=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(img,new Rectangle(0,0,f.Width,f.Height));img.Save("work/studio.png");}
+ f.search.Clear();f.roles.SelectedIndex=0;f.search.Clear();f.list.SelectedIndex=f.shown.FindIndex(a=>a[1]=="S02_01");using(var img=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(img,new Rectangle(0,0,f.Width,f.Height));img.Save("work/studio.png");}
  File.WriteAllText("work/studio-test.txt",f.Code+" "+f.all.Count+" OK");
  }}}
