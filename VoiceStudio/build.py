@@ -27,5 +27,6 @@ with tsv.open('w',encoding='utf8') as f:
         elif code.startswith('R'):before=pg[next(j for j,x in enumerate(pg) if x.startswith(code+' '))-2]
         else:before=pg[2]
         f.write('\t'.join([name,code,num,direction,line,title,before])+'\n')
+if not (root/'work/film.zip').exists():exec((root/'VoiceStudio/film.py').read_text(encoding='utf-8-sig'))
 exe=out/'DeathTrain-Voice.exe'
-subprocess.run([str(Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),'/nologo','/target:winexe','/optimize+','/out:'+str(exe),'/resource:'+str(tsv)+',cues','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',str(root/'VoiceStudio/Studio.cs')],check=True)
+subprocess.run([str(Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),'/nologo','/target:winexe','/optimize+','/out:'+str(exe),'/resource:'+str(tsv)+',cues', '/resource:'+str(root/'work/film.zip')+',film','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',str(root/'VoiceStudio/Studio.cs')],check=True)
