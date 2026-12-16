@@ -48,6 +48,7 @@ func _ready():
  if FileAccess.file_exists(path):
   var source=JSON.parse_string(FileAccess.get_file_as_string(path))
   if typeof(source)==TYPE_DICTIONARY:curves=source
+ curves.merge(JSON.parse_string(FileAccess.get_file_as_string("res://station_motion.json")))
  _install_buses()
  near.bus=ROUTES.near
  near.top_level=true

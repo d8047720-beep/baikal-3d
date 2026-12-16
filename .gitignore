@@ -145,3 +145,10 @@
 !/outputs/Baikal3D/voice_pack/retakes/
 /outputs/Baikal3D/voice_pack/retakes/*
 !/outputs/Baikal3D/voice_pack/retakes/*.wav
+
+!/outputs/Baikal3D/station.json
+!/outputs/Baikal3D/station_motion.json
+!/outputs/Baikal3D/Station.cmd
+!/checks/station_rescue.gd
+!/checks/station_walk.gd
+!/outputs/Rescue-*.jpg

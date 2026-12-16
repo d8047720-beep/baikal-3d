@@ -65,6 +65,9 @@ func restore(saved):
    data.flags["briefed"]=true
   if r.helper_state and w.people.get(r.neighbor,0)>0:data.request_slot=w.wave.slots(r.neighbor).front()
   if w.wave.done:data.flags["quiet"]=true
+ if data.phase in ["sign","finished"]:
+  data.phase="station"
+  data.queue.clear()
  if w.mission==4 and not w.wave.done and w.elapsed>=420.:interrupt()
 
 func occupied():
@@ -288,15 +291,18 @@ func connect_air():
  portable=false
 
 func sign_off():
- if data.phase in ["sign","finished"]:return
- data.phase="sign"
+ if data.phase in ["station","finished"]:return
+ data.phase="station"
+ data.queue.clear()
+
+func departure_lines():
  var ids=["S13_13"]
  if r.clinic and g.blanket==WARD:ids.append("S13_14")
- enqueue(ids,-1,5,"credits")
+ return ids
 
 func ending():
  data.arrived=true
- if data.phase=="finished":return true
+ if data.phase in ["station","finished"]:return true
  if data.phase in ["live","answer","sign"]:return false
  if data.phase=="list":
   if g.car not in [TEA,RADIO] and data.question=="list":

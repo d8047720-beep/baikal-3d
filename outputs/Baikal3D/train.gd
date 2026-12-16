@@ -815,12 +815,15 @@ func _ready():
  if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
 
  var args=OS.get_cmdline_user_args()
- if "--spoons-test" in args or "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
+ if "--station-rescue-test" in args or "--spoons-test" in args or "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
   intro=preload("res://Chita.gd").new()
   intro.build(self)
   if get_tree().has_meta("load_duty"):
    get_tree().remove_meta("load_duty")
    if 13 in intro.menu_order:intro.choose.call_deferred(13)
+  elif "--station-rescue-test" in args and not get_tree().has_meta("station_started"):
+   get_tree().set_meta("station_started",true)
+   debug_station.call_deferred()
   elif "--spoons-test" in args and not get_tree().has_meta("spoons_started"):
    get_tree().set_meta("spoons_started",true)
    debug_spoons.call_deferred()
@@ -828,7 +831,17 @@ func _ready():
    get_tree().set_meta("horde_started",true)
    debug_wave.call_deferred()
 
-func debug_spoons():
+func debug_station():
+ debug_spoons(false)
+ car=30
+ player.position=Vector3(0,.04,watch.center(30)+5.9)
+ yaw=-1.52
+ stream_rooms()
+ watch.elapsed=719.95
+ watch.story.data.phase="heard"
+ watch.story.data.outcome="silent"
+
+func debug_spoons(save=true):
  intro.finish(false,true)
  voice.stop()
  watch.requests.radio=3
@@ -840,7 +853,7 @@ func debug_spoons():
  watch.elapsed=685.
  watch.distance_run=watch.elapsed/144.
  watch.calm=45.
- watch.checkpoint()
+ if save:watch.checkpoint()
 
 func debug_wave():
  intro.finish(false,true)
@@ -1200,6 +1213,9 @@ func interact():
    if body:door_open[body.get_meta("n")]=1.7
 
 func _physics_process(dt):
+ if watch.station.p!=null:
+  if watch.station.phase=="search":watch.station.p.walk(dt)
+  return
  if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
  if intro:
   return
@@ -1269,8 +1285,8 @@ func _physics_process(dt):
  pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():
-  if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13,-36,36)
- top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
+  if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13*watch.station.speed,-36,36)
+ top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if watch.active and chapter.stopped else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
  top.text+="       •       "+weather.label()
  selected=""
  if aim.is_colliding() and is_instance_valid(aim.get_collider()):selected=aim.get_collider().get_meta("act","")
@@ -1389,7 +1405,7 @@ func update_spoken_line():
  if intro!=null or not ui_on or voice.left<=0. or voice.stream_paused or not hud.visible:
   spoken_line.hide()
   return
- if phone_note.active or (watch.active and watch.story.visible):
+ if phone_note.active or (watch.active and (watch.station.phase!="" or watch.story.visible)):
   spoken_line.hide()
   return
  var row=voice.pack.get(voice.stable_cue,{})
@@ -1412,6 +1428,7 @@ func _process(_delta):
   intro.advance(_delta)
   return
  watch.tick(_delta)
+ if watch.station.p!=null:return
  if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
  chapter.advance(_delta)
  if chapter.mode!="":return

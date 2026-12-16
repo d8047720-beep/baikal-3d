@@ -53,8 +53,8 @@ func open(at):
   atlas=ImageTexture.create_from_image(im)
  previous_mouse=Input.mouse_mode
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
- progress=clampf(at,0.,5.)
- var n=mini(5,int(progress)+1)
+ progress=clampf(at,0.,5.99)
+ var n=mini(6,int(progress)+1)
  var section=Curve2D.new()
  for i in range(stations[n],stations[n+1]+1):section.add_point(track[i])
  train=section.sample_baked((progress-n+1)*section.get_baked_length())

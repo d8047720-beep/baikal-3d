@@ -1,4 +1,5 @@
 extends Node
+var station=preload("res://StationRescue.gd").new()
 var story=preload("res://TwoSpoons.gd").new()
 var wave=preload("res://HordeWave.gd").new()
 var console=preload("res://Instruments.gd").new()
@@ -62,6 +63,7 @@ func surface(c):
  return game.paint(c)
 
 func _ready():
+ add_child(station)
  add_child(story)
  add_child(wave)
  add_child(alarm)
@@ -103,6 +105,8 @@ func start(g):
  wave.setup(self)
  story.reparent(layer)
  story.setup(self)
+ station.reparent(layer)
+ station.setup(self)
  layer.add_child(chart)
  chart.watch=self
  for n in g.loaded:populate(n)
@@ -219,7 +223,7 @@ func equip():
  windup=0.
  if viewmodel:viewmodel.queue_free()
  viewmodel=Node3D.new()
- game.cam.add_child(viewmodel)
+ (station.p.camera if station.p!=null else game.cam).add_child(viewmodel)
  var length=[.59,.23,.55][weapon]
  if weapon==0:
   var wood=CylinderMesh.new()
@@ -365,7 +369,7 @@ func debrief():
  requests.say("Дима   /   Капитан, мы внутри. Вышли шестеро. Пашку утащили. Нас осталось пятеро.")
 
 func journey(dt):
- if not requests.on_duty():return
+ if station.phase!="" or not requests.on_duty():return
  if mission==5:return
  if mission==0:
   mission=1
@@ -402,12 +406,8 @@ func journey(dt):
  if not wave.busy() and not wave.pending() and not story.data.arrived and autosave>=60. and jobs.is_empty() and threats.is_empty():checkpoint()
  stage=int(distance_run)
  if stage>last and stage<5:tell("Проходим   /   "+chart.places[stage+1],4.)
- if distance_run>=5. and wave.done and jobs.is_empty() and threats.is_empty() and story.data.phase=="finished":
-  finished=true
-  game.running=false
-  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\n%s\n%s\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     F9    загрузить    •    Tab    главное меню"%[story.OUTCOMES[story.data.outcome],"В списке    /    "+story.data.writer if story.data.writer!="" else "Следуем на Урульгу",population(),cleared]
-  sheet.show()
+ if distance_run>=5. and wave.done and jobs.is_empty() and threats.is_empty() and story.data.phase=="station" and not wave.busy() and not outside():
+  station.arrive()
 
 func dispatch(kind=randi_range(0,2),n=0):
  if n==0:n=clampi(game.car+randi_range(-3,3),1,tail)
@@ -492,7 +492,7 @@ func fail(reason):
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func population():
- var count=0
+ var count=station.rescued.size()
  for n in people:count+=people[n]
  return count
 
@@ -523,19 +523,22 @@ func resolve_attack():
  var best=null
  var range_left=[2.45,15.,10.][weapon]
  var part=""
- var origin=game.cam.global_position
- var aim=-game.cam.global_basis.z
+ var field=station.p
+ var eye=field.camera if field!=null else game.cam
+ var origin=eye.global_position
+ var aim=-eye.global_basis.z
  var horizontal=Vector3(aim.x,0,aim.z)
  if horizontal.length_squared()<.005:return
- for t in threats:
-  if not game.loaded.has(t.n) or t.get("rise",0.)>.22:continue
-  var offset=Vector3(t.x,0,t.z)-origin
+ var targets=station.enemies if field!=null else threats
+ for t in targets:
+  if field==null and (not game.loaded.has(t.n) or t.get("rise",0.)>.22):continue
+  var offset=(field.to_global(t.pos) if field!=null else Vector3(t.x,0,t.z))-origin
   var d=offset.dot(horizontal)/horizontal.length_squared()
   if d<0 or d>range_left:continue
   var miss=aim*d-offset
   var lateral=miss.dot(Vector3(-aim.z,0,aim.x).normalized())
   if absf(lateral)>(.59 if weapon==0 else .36 if weapon==1 else .48) or miss.y<.05 or miss.y>2.05:continue
-  var line=PhysicsRayQueryParameters3D.create(origin,origin+aim*d,1,[game.player.get_rid()])
+  var line=PhysicsRayQueryParameters3D.create(origin,origin+aim*d,1,[(field.walker if field!=null else game.player).get_rid()])
   if not game.get_world_3d().direct_space_state.intersect_ray(line).is_empty():continue
   best=t
   range_left=d
@@ -545,6 +548,9 @@ func resolve_attack():
  best.bite=maxf(.86,best.bite)
  best.stun=.38
  mood.response(best.hp<=0)
+ if field!=null:
+  station.hit(best,horizontal)
+  return
  mood.nearby("growl",Vector3(best.x,1.2,best.z),-4.,1.35)
  if best.hp<=0:
   if is_instance_valid(best.actor):
@@ -578,6 +584,8 @@ func command(e):
   get_tree().set_meta("load_duty",true)
   game.main_menu()
   return true
+ if station.phase!="" and not finished and not lost and not chart.visible:
+  if station.command(e,key):return true
  if wave.state==wave.VICTORY:
   if key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:wave.acknowledge()
   return true
@@ -601,7 +609,7 @@ func command(e):
   chart.action(e,key)
   return true
  if finished and key==KEY_M:
-  chart.open(distance_run)
+  chart.open(5.15)
   return true
  if lost or finished:
   if key==KEY_TAB:game.main_menu()
@@ -802,6 +810,9 @@ func finish_job(j):
 
 func tick(dt):
  if not active:return
+ if station.phase!="":
+  station.tick(dt)
+  return
  if sortie!=null:
   if not lost:sortie.step(dt)
   return
@@ -846,7 +857,7 @@ func tick(dt):
  # Conversations can postpone an alarm, never restart its countdown.
  var free=jobs.is_empty() and threats.is_empty() and not outside()
  journey(rail_dt)
- if finished or sortie!=null:return
+ if finished or sortie!=null or station.phase!="":return
  calm=maxf(0.,calm-dt) if free else 35.
  if mission==4 and not wave.busy() and jobs.is_empty():interval-=dt
  if mission==4 and not wave.busy() and threats.is_empty():next_intrusion-=dt

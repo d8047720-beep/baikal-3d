@@ -5,6 +5,8 @@ const QUEST=["radio","clinic","ledger","repair","focus","gossip","call_in","neig
 const TRAIN=["car","yaw","pitch","power","blanket","repaired","checked","tea"]
 
 static func path():
+ if "--station-rescue-test" in OS.get_cmdline_user_args():return "user://rail-station-debug.bin"
+ if Array(OS.get_cmdline_args()).any(func(a):return a.ends_with("station_rescue.gd")):return "user://rail-station-check.bin"
  if "--spoons-test" in OS.get_cmdline_user_args():return "user://rail-spoons.bin"
  if Array(OS.get_cmdline_args()).any(func(a):return a.ends_with("spoons.gd")):return "user://rail-spoons-check.bin"
  if "--horde-test" in OS.get_cmdline_user_args():return "user://rail-horde-debug.bin"
@@ -35,6 +37,9 @@ static func save(w):
  if not w.active or w.wave.busy() or w.lost or w.finished or w.outside() or w.console.mode!="":return false
  var g=w.game
  var data={"schema":1,"length":w.LENGTH,"point":g.player.position,"jobs":w.jobs,"threats":[]}
+ if w.station.phase!="":
+  if w.station.phase!="ready":return false
+  data.shelters=w.station.layout
  data.spoons=w.story.data
  data.wave_done=w.wave.done
  data.missing=w.wave.missing
@@ -83,5 +88,6 @@ static func restore(w,data):
  w.equip()
  g.voice.stop()
  g.announce("Рейс восстановлен    /    Вагон №%02d"%g.car,3.)
- if w.mission==2:w.start_sortie()
+ if data.has("shelters"):w.station.restore(data.shelters)
+ elif w.mission==2:w.start_sortie()
  elif w.mission==3:w.debrief()

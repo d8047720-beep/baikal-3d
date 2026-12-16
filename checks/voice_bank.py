@@ -9,8 +9,13 @@ game=root/'Baikal3D'
 docs=root/'voiceover'
 bank=json.loads((game/'spoons.json').read_text('utf8'))
 curves=json.loads((game/'voice_motion.json').read_text('utf8'))
+station=json.loads((game/'station.json').read_text('utf8'))
+assert not set(station).intersection(bank)
+bank.update(station)
+curves.update(json.loads((game/'station_motion.json').read_text('utf8')))
 cues={r[1]:r for r in csv.reader((root/'Death-Train-01.csv').read_text('utf-8-sig').splitlines(),delimiter=';') if len(r)>4}
 heard=set('S13_13 S13_14 S12_05 S02_01 S02_02 S02_03 S03_05 S03_06 S04_11 S12_01 S12_02 S12_03 S12_04 S12_09 S12_10 S12_11 S12_12'.split())
+heard.update(station)
 rows=[]
 seen={}
 cuts=json.loads(re.search('const CUTS=(.*)',(game/'Bulletin.gd').read_text('utf8'))[1])+[168.]
@@ -37,7 +42,8 @@ def inspect(id,clip,actor,text,spoken,voice,where,start=0,end=None):
 for id,d in sorted(bank.items()):
  condition=cues[id][3] if id in cues else 'Дополнительная запись'
  if id.startswith('P'):condition='Перекличка, живое место • '+condition
- if id.startswith('S'):condition=id[:3]+' • '+condition
+ if id in station:condition='Эвакуация на Карымской'
+ elif id.startswith('S'):condition=id[:3]+' • '+condition
  inspect(id,id,d['who'],d['text'],d['spoken'],d['voice'],condition)
 for i in range(35):
  id='n'+str(i)

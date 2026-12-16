@@ -140,13 +140,17 @@ func run():
  key(KEY_F5)
  print("SAVE ",w.Save.path()," ",w.note," ",w.Save.fetch().mission)
  assert(w.Save.fetch().mission==4)
+ var original=FileAccess.get_file_as_bytes(w.Save.path())
  w.wave.done=true # Isolate arrival from the separately tested story battle.
  w.elapsed=719.99
  for frame in 80:
   g.voice.stop()
   w.tick(1.)
   if w.story.data.question=="list":w.story.choose(0)
-  if w.finished:break
- assert(w.finished)
+  if w.station.phase=="ready":break
+ assert(w.station.phase=="ready" and w.Save.fetch().shelters.size()==3)
+ var file=FileAccess.open(w.Save.path(),FileAccess.WRITE)
+ file.store_buffer(original)
+ file.close()
  print("SORTIE PASS")
  g.shutdown()

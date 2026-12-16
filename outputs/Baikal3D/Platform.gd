@@ -32,13 +32,16 @@ var spindrift
 var hazard
 var hazard_lamp
 
-func open(chapter):
+var rescue=false
+
+func open(chapter,evac=false):
+ rescue=evac
  story=chapter
  game=story.g
  yard=game.yard
  car=self
  name="KarymskayaPlatform"
- position=Vector3(17.,.95,-538.)
+ position=Vector3(18.31 if rescue else 17.,.95,-538.)
  rotation.y=-PI*.5
  noise.seed=2107
  for obj in yard.platform_obstacles:
@@ -66,7 +69,7 @@ func open(chapter):
  gate.position=Vector3(-20.,-1.89,17.)
  gate.rotation.y=PI*.5
  gate.build_backdrop(game)
- people()
+ if not rescue:people()
  snowfall()
  flash=CanvasLayer.new()
  flash.layer=9
@@ -79,6 +82,11 @@ func open(chapter):
  fade.color=Color("0a1016")
  fade.size=Vector2(1440,810)
  fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ if rescue:
+  fade.hide()
+  walker.position.z=14.32
+  for bulb in lights:bulb.hide()
+  return
  arrival=.38
  game.announce("Путь 1    •    Впереди зал ожидания. К посадке вернись к жёлтой двери №30.",5.)
  game.effect(.72)

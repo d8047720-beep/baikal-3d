@@ -84,7 +84,7 @@ func shortcut(e):
  return true
 
 func tick(dt):
- if game.watch.sortie!=null:return
+ if game.watch.sortie!=null or game.watch.station.p!=null:return
  var story=game.chapter
  var platform=story.platform if story.mode=="walk" else null
  var gate=story.escape_view if story.mode=="gate" else null
@@ -93,7 +93,7 @@ func tick(dt):
  if not game.running or intro and intro.pause or platform and platform.paused or gate and gate.paused:return
  if not intro or intro.mode in ["run","visit"]:elapsed+=dt
  snow_time+=dt
- if not story.stopped:scenery_time+=dt
+ if not story.stopped:scenery_time+=dt*game.watch.station.speed
  drift+=dt*(.003+.015*wind)
  interval-=dt
  for snow in flakes:

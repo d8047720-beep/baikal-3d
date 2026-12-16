@@ -156,6 +156,7 @@ func track(dt):
    pin.show()
 
 func prompt(id):
+ if id=="platform" and w.station.phase!="":return "Выйти на перрон" if w.station.phase=="ready" else "Дождаться остановки"
  if id=="orlov":
   if story.data.question=="reaction":return "Завершить разговор с Санькой в №15"
   if radio==3 and ledger<0:return "Передать Орлову слова Кристины"

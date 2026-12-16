@@ -29,6 +29,8 @@ var shell
 var rng=RandomNumberGenerator.new()
 var blockers
 var hands=[]
+var moving=[]
+var obstacles=[]
 var heater
 
 func build(platform):
@@ -58,6 +60,18 @@ func build(platform):
  hall()
  equipment()
  roofline()
+ if root.rescue:
+  for i in 6:
+   b(-7.64,.18+i*.29,-9.41,2.6,.19,.16,WOOD,2,Z*(.24 if i%2 else -.17))
+  bench(-7.6,-9.,1)
+  for i in 8:
+   b(-.53+i*.09,.044,-1.7+i*.37,.09,.015,1.78,"9bacc1",1,Y*.12)
+   b(-1.6+i*.37,.044,-7.2+i*.23,.21,.012,.27,PAPER,0,Y*i)
+  tag("−45 °C",1.94,1.87,.52,.153,"ffd083")
+  for side in [-1,1]:
+   for i in 12:b(side*.21-.155*i,.023,.82+i*.97,.082,.01,1.13,"686565",0,Y*(-.16))
+  for i in 6:b(8.13+i*.2,.24+i*.065,-9.3,.19,.41,.42,BROWN,2,Z*.33)
+  lamp(-5.96,2.15,-1.74,"f7bf77",1.55,4.)
  bake()
 
 func piece(p,d,c,r=Vector3.ZERO,kind=0,mat=0):
@@ -102,6 +116,7 @@ func bake():
 func solid(x,y,z,w,h,d,id=""):
  var p=Vector3(x,y,z)
  var size=Vector3(w,h,d)
+ if root.rescue and y+h*.5>.11 and y-h*.5<1.78:obstacles.append(Rect2(x-w*.5,z-d*.5,w,d))
  if id!="":
   g.solid(p,size,id,root)
   return
@@ -133,7 +148,12 @@ func grounds():
    b(x,.026,14.625,.982,.073,.27,WHITE,1)
   bake()
  # Continuous walkable edge and a low fence where the train ends.
- solid(3.,1.,14.958,69.,2.,.32)
+ if root.rescue:
+  var x=root.ENTRY.x
+  for side in [-1,1]:solid(x+side*21.,1.,14.958,40.5,2.,.32)
+  solid(x,-.45,15.,1.6,.9,1.8)
+  solid(x,1.,15.49,1.6,2.,.12)
+ else:solid(3.,1.,14.958,69.,2.,.32)
  for z in [12.9,13.3]:
   for i in 23:b(i*3.-28,.021,z,1.46,.014,.033,"c1a87e")
  for x in [-30.,37.]:
@@ -244,6 +264,20 @@ func case_at(x,z,c):
 
 func landing():
  var x=root.ENTRY.x
+ if root.rescue:
+  var before=root.get_child_count()
+  for side in [-1,1]:
+   b(x+side*.77,1.22,14.97,.145,2.44,.68,"eba132",3)
+   b(x+side*.77,1.22,14.61,.057,2.25,.04,GLOW,4)
+  b(x,1.21,15.38,1.48,2.42,.09,"604531")
+  for i in 12:b(x,.1+i*.192,15.32,1.5,.015,.04,"987349")
+  b(x,2.48,14.92,1.72,.26,.74,DARK)
+  tag("30",x,2.49,14.53,.22,"ffdf99",PI)
+  lamp(x,1.91,14.77,"ffba57",3.1,5.4)
+  for i in 3:b(x,.026+i*.046,14.23+i*.317,1.48,.06,.317,"dba441" if i==0 else FRAME)
+  bake()
+  for i in range(before,root.get_child_count()):moving.append(root.get_child(i))
+  return
  solid(x,1.34,14.986,1.52,2.68,.54,"board")
  b(x,1.203,15.07,1.425,2.42,.12,DARK)
  for k in [-1,1]:
@@ -338,7 +372,7 @@ func station():
    b(s*5.96,h,.052,8.92,.105 if h>1. else .163,.117,BASE if h<1. else C)
   for j in 3:
    var x=(3.083+2.848*j)*s
-   window(x,.096,1.766,2.616,j==1,1)
+   window(x,.096,1.766,2.616,j==1 and (s<0 or not root.rescue),1)
    window(x,-.55,1.73,2.55,j==1,-1)
    pillar(x+1.398*s,.192)
   wing(s)

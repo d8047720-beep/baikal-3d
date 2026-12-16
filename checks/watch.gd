@@ -165,12 +165,13 @@ func run():
   g.voice.stop()
   w.tick(1.)
   if w.story.data.question=="list":w.story.choose(0)
-  if w.finished:break
- assert(w.finished and not g.running and not w.lost and "Урульгу" in w.sheet.text)
+  if w.station.phase=="ready":break
+ assert(w.station.phase=="ready" and g.chapter.stopped and g.running and not w.lost)
  press(g,KEY_M)
  assert(w.chart.visible and w.chart.progress==5.)
  press(g,KEY_ESCAPE)
  for i in 3:await process_frame
+ w.station.phase=""
  w.finished=false
  g.running=true
  for n in w.people:w.people[n]=0
