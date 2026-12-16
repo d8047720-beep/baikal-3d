@@ -67,6 +67,10 @@ var title_train=AudioStreamPlayer.new()
 var title_music_fade: Tween
 const TITLE_MUSIC_GAIN_DB=2.0
 const TITLE_TRAIN_GAIN_DB=-9.0
+const PLATFORM_BED_DB=-18.
+const PLATFORM_DUCK_DB=-27.
+const PLATFORM_FX_TRIM_DB=-6.
+const PLATFORM_STEPS_TRIM_DB=-8.
 var TITLE_TRAIN=AudioStreamWAV.load_from_file("res://audio/menu_train.wav")
 var TITLE_MUSIC=AudioStreamWAV.load_from_file("res://audio/menu_score.wav")
 var warm
@@ -448,16 +452,16 @@ func start():
  station_heard.clear()
  remaining=26.
  danger=0.
- bed.volume_db=-9 if game.vol>-50 else -80
+ bed.volume_db=PLATFORM_DUCK_DB if game.vol>-50 else -80
  if not bed.playing and DisplayServer.get_name()!="headless":bed.play()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if auto else Input.MOUSE_MODE_CAPTURED
  for actor in crowd:actor.show()
  walkers(0.)
- say("alert","Диспетчер   /   Внимание! В Чите прорван периметр. Эвакуация с первого пути!",4.45)
+ say("alert","Диктор вокзала   /   Внимание! В Чите прорван периметр. Эвакуация с первого пути!",4.40)
 
 func say(id,line,seconds):
  if id=="alert" and game.voice.has_method("say_channel"):
-  game.voice.say_channel(id,"radio")
+  game.voice.say_channel("CHITA_PA_ALERT","station_pa")
  elif id=="last" and game.voice.has_method("say_at"):
   game.voice.say_at(id,to_global(EXIT+Vector3.UP*1.47))
  elif id in ["S01_02","S01_03","S01_05"] and crowd.size()>7 and game.voice.has_method("say_at"):
@@ -470,7 +474,7 @@ func say(id,line,seconds):
 
 func sound(id):
  fx.stream=game.voice.clip(id)
- fx.volume_db=game.vol+5.
+ fx.volume_db=game.vol+PLATFORM_FX_TRIM_DB
  if DisplayServer.get_name()!="headless":fx.play()
 
 func board():
@@ -535,9 +539,11 @@ func input_event(e):
   game.voice.volume_db=-80 if game.vol<-50 else -2
   game.knock.volume_db=game.vol
   game.save_options()
-  bed.volume_db=-80 if game.vol<-50 or mode=="menu" else -9
-  fx.volume_db=game.vol+5.
-  steps.volume_db=game.vol
+  if mode in ["run","boarding","lost"]:
+   bed.volume_db=-80. if game.vol<-50 else (-29. if mode=="lost" else PLATFORM_DUCK_DB if game.voice.left>.04 else PLATFORM_BED_DB)
+  else:bed.volume_db=-80.
+  fx.volume_db=game.vol+PLATFORM_FX_TRIM_DB
+  steps.volume_db=game.vol+PLATFORM_STEPS_TRIM_DB
  if mode=="menu":
   if k==KEY_V:
    game.amb.volume_db=-80.
@@ -709,10 +715,20 @@ func lose(reason):
  status.text=reason
  goal.text="R   повторить посадку       Esc   главное меню"
  subtitle.text=""
- bed.volume_db=-22 if game.vol>-50 else -80
+ bed.volume_db=-29 if game.vol>-50 else -80
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+func update_platform_mix(dt):
+ # PA first; after dialogue, fade ambience back without changing title or Master.
+ if game.vol<-50:
+  bed.volume_db=-80.
+  return
+ var duck=game.voice.left>.04 and not game.voice.stream_paused
+ var target=PLATFORM_DUCK_DB if duck else PLATFORM_BED_DB
+ bed.volume_db=lerpf(bed.volume_db,target,1.-exp(-dt*(15. if duck else 2.8)))
+
 func run(dt):
+ update_platform_mix(dt)
  var previous=age-dt
  if previous<4.6 and age>=4.6:say("S01_08","Санька   /   Димка! Жёлтая дверь! Да справа от тебя!",3.)
  if previous<7.8 and age>=7.8:say("S01_02","Соня   /   Нога… У меня ботинок застрял!",2.36)
@@ -740,7 +756,7 @@ func run(dt):
  if foot<0.:
   foot=.87 if speed>4 else .73
   steps.pitch_scale=rng.randf_range(.91,1.09)
-  steps.volume_db=game.vol+3.
+  steps.volume_db=game.vol+PLATFORM_STEPS_TRIM_DB
   if DisplayServer.get_name()!="headless":steps.play()
  eye.position=pos+Vector3(0,1.61+sin(distance*4.1)*minf(.042,moved*1.2),0)
  eye.rotation=Vector3(pitch,yaw,0)

@@ -16,7 +16,7 @@ const CONTEXT_WIRED=["duty_boris_dark","duty_boris_job","duty_boris_tunnel","dut
 const POLISHED_VOICE_IDS=["K12","Lalert","Larrive1","Ldriver3","Lgo","Llast","Lletter20","Lorlov3","Lplate0","Lsemen0","Lshutter","NPC_TIKHON_01","P153B","S01_06","S01_07","S06_08","S07_12","S08_03","S09_05","S11_09","S12_05","S12_09","S12_12","S12_13","S13_10","S13_12","S13_13","ST01_02","ST01_03","ST01_04","ST01_05","n0","n12","n31","outro"]
 const PHONE_IDS=["phone_ring","phone_keypad","phone_connect","phone_end"]
 const RADIO_IDS=["radio_squelch","radio_confirm"]
-const ROUTES={"near":&"DT In-world speech","ui":&"DT Personal speech","radio":&"DT Radio voice","phone":&"DT Phone voice","phone_fx":&"DT Phone buttons","radio_fx":&"DT Radio effects"}
+const ROUTES={"near":&"DT In-world speech","ui":&"DT Personal speech","radio":&"DT Radio voice","phone":&"DT Phone voice","phone_fx":&"DT Phone buttons","radio_fx":&"DT Radio effects","station_pa":&"DT Station PA"}
 const LIP_FPS=30.
 var bank={}
 var pack={}
@@ -71,6 +71,7 @@ func _install_buses():
  _make_bus(ROUTES.phone,-2.2,330.,3300.)
  _make_bus(ROUTES.phone_fx,-2.8,120.,6100.)
  _make_bus(ROUTES.radio_fx,-3.3,210.,4900.)
+ _make_bus(ROUTES.station_pa,-.2,165.,5600.)
 
 func _make_bus(name: StringName,db: float,high: float=0.,low: float=0.):
  if AudioServer.get_bus_index(name)>=0:return
@@ -161,6 +162,10 @@ func _synthetic(id:String) -> AudioStream:
 func resolve(id:String) -> Dictionary:
  var key=canonical(id)
  if regex.search(key)==null:return {"id":key,"source":"missing","stream":null}
+ if key=="CHITA_PA_ALERT":
+  var pa=_asset("res://voice_pack/retakes/Lalert.wav")
+  if pa!=null:return {"id":"Lalert","source":"synthetic","stream":pa}
+  return resolve("alert")
  var archived=key.begins_with("L") and key.substr(1) in ARCHIVE
  var opted=archived or key in WIRED or key in CONTEXT_WIRED or key in POLISHED_VOICE_IDS
  # A user must explicitly select a take to override authored recording + lips.
