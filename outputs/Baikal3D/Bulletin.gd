@@ -15,6 +15,98 @@ var font=SystemFont.new()
 var bold=SystemFont.new()
 var skin=[]
 var capture=false
+const FILM_PATH:="res://OneFilm/deathtrain.ogv"
+const FILM_MANIFEST:="res://OneFilm/activate.json"
+const FILM_LEN:=90.0
+const FILM_READY:="DEATH_TRAIN_ONEFILM_V1"
+var film:VideoStreamPlayer
+var film_bg:ColorRect
+var film_elapsed:=0.0
+var film_progress:=0.0
+var film_idle:=0.0
+var film_ended:=false
+var film_status:="fallback"
+var film_match:=false
+var film_last_plate:ImageTexture
+
+func movie_declared() -> bool:
+ if capture or "--legacy-bulletin" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return false
+ var spec:=FileAccess.open(FILM_MANIFEST,FileAccess.READ)
+ if not spec or spec.get_length()>1024:return false
+ var settings=JSON.parse_string(spec.get_as_text())
+ if not settings is Dictionary:return false
+ if settings.get("schema","")!=FILM_READY or settings.get("clip","")!="deathtrain.ogv":return false
+ var duration=settings.get("duration",-1.)
+ var count=settings.get("bytes",-1.)
+ if typeof(duration) not in [TYPE_FLOAT,TYPE_INT] or absf(float(duration)-FILM_LEN)>.045:return false
+ if typeof(count) not in [TYPE_FLOAT,TYPE_INT] or float(count)<10000.0 or float(count)>120000000.0:return false
+ var local:=FileAccess.open(FILM_PATH,FileAccess.READ)
+ if not local or local.get_length()!=int(count):return false
+ film_match=settings.get("match_chita",false)==true
+ return local.get_buffer(4).get_string_from_ascii()=="OggS"
+
+func begin_film():
+ film_bg=ColorRect.new()
+ film_bg.color=Color.BLACK
+ film_bg.size=size
+ film_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ add_child(film_bg)
+ var theora:=VideoStreamTheora.new()
+ theora.file=FILM_PATH
+ film=VideoStreamPlayer.new()
+ film.stream=theora
+ film.expand=true
+ film.loop=false
+ film.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ film.size=size
+ film.buffering_msec=250
+ add_child(film)
+ film.finished.connect(func():film_ended=true)
+ film_status="playing"
+ set_film_muted(host.game.vol<-50)
+ film.play()
+
+func set_film_muted(is_muted:bool):
+ if film!=null:film.volume_db=-80. if is_muted else 0.
+
+func stop_film():
+ if film!=null:
+  film.stop()
+  film.stream=null
+  film.hide()
+  film.queue_free()
+  film=null
+ if film_bg!=null:
+  film_bg.hide()
+  film_bg.queue_free()
+  film_bg=null
+
+func advance_film(dt:float):
+ film_elapsed+=dt
+ var progress:=film.stream_position
+ if progress>film_progress+.001:
+  film_progress=progress
+  film_idle=0.
+ else:
+  film_idle+=dt
+ # Capture the matching camera during its final hold, before a buffered decoder can jump directly to EOS.
+ if film_match and film_last_plate==null and film_progress>=FILM_LEN-1.0 and not film_ended:
+  var tex:=film.get_video_texture()
+  if tex!=null:
+   var plate:=tex.get_image()
+   if plate!=null and not plate.is_empty():film_last_plate=ImageTexture.create_from_image(plate)
+ if film_ended or (not film.is_playing() and film_elapsed>.4):
+  if film_progress>=FILM_LEN-.55:
+   film_status="completed"
+   host.start(film_last_plate)
+  else:
+   film_status="fallback-short"
+   stop_film()
+   begin_legacy()
+ elif (film_progress<.01 and film_elapsed>3.) or film_idle>3.0 or film_elapsed>FILM_LEN+7.:
+  film_status="fallback-stalled"
+  stop_film()
+  begin_legacy()
 
 func begin(intro):
  host=intro
@@ -24,7 +116,16 @@ func begin(intro):
  font.font_names=PackedStringArray(["Bahnschrift","Arial"])
  bold.font_names=font.font_names
  bold.font_weight=800
+ add_child(audio)
  capture="--record-news" in OS.get_cmdline_user_args()
+ if movie_declared():
+  begin_film()
+  return
+ begin_legacy()
+
+func begin_legacy():
+ t=0.
+ part=-1
  var bg=ColorRect.new()
  bg.size=size
  monitor.shader=Shader.new()
@@ -32,7 +133,6 @@ func begin(intro):
  bg.material=monitor
  bg.show_behind_parent=true
  add_child(bg)
- add_child(audio)
  audio.stream=host.game.voice.clip("bulletin")
  audio.volume_db=0 if host.game.vol>-50 else -80
  for obj in host.compartment.intruder.find_children("*","MeshInstance3D",true,false):
@@ -43,6 +143,7 @@ func begin(intro):
  advance(0.)
 
 func stop():
+ stop_film()
  audio.stop()
  for pair in skin:pair[0].set_shader_parameter("reaction",pair[1])
  for a in reel.figures:a.scale=Vector3.ONE
@@ -51,6 +152,9 @@ func stop():
  queue_free()
 
 func advance(dt):
+ if film!=null:
+  advance_film(dt)
+  return
  t+=dt
  if not capture and audio.playing:t=audio.get_playback_position()+AudioServer.get_time_since_last_mix()
  if t>=END:

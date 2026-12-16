@@ -59,6 +59,7 @@ var goal
 var subtitle
 var fade
 var caption_time=0.
+var postroll_bridge:TextureRect
 var bed=AudioStreamPlayer.new()
 var steps=AudioStreamPlayer.new()
 var fx=AudioStreamPlayer.new()
@@ -391,6 +392,7 @@ func silence():
   audio.stream=null
 
 func front():
+ remove_postroll_bridge()
  clear_station_speech()
  mode="menu"
  age=0.
@@ -430,7 +432,14 @@ func prologue():
  bulletin=preload("res://Bulletin.gd").new()
  bulletin.begin(self)
 
-func start():
+func remove_postroll_bridge():
+ if postroll_bridge!=null:
+  postroll_bridge.hide()
+  postroll_bridge.queue_free()
+  postroll_bridge=null
+
+func start(bridge_texture:Texture2D=null):
+ remove_postroll_bridge()
  if bulletin:
   bulletin.stop()
   bulletin=null
@@ -443,6 +452,20 @@ func start():
  pos=START
  yaw=.112
  pitch=-.078
+ # The current camera is painted immediately, even when the video finishes mid-frame.
+ eye.position=pos+Vector3(0,1.61,0)
+ eye.rotation=Vector3(pitch,yaw,0)
+ yard.flakes.position=yard.to_local(eye.global_position)+Vector3.UP*3.
+ fade.color.a=1. if bridge_texture==null else 0.
+ if bridge_texture!=null:
+  postroll_bridge=TextureRect.new()
+  postroll_bridge.texture=bridge_texture
+  postroll_bridge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  postroll_bridge.size=menu.size
+  postroll_bridge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  layer.add_child(postroll_bridge)
+  # Draw over the 3D world, below gameplay captions and prompts.
+  layer.move_child(postroll_bridge,3)
  distance=0.
  foot=0.
  pause=false
@@ -487,6 +510,7 @@ func board():
  say("last","Проводник   /   Давай руку! Всё, закрываю!",2.3)
 
 func finish(outside,story=false):
+ remove_postroll_bridge()
  leave_front()
  mode="end"
  stop_dialogue()
@@ -522,6 +546,7 @@ func input_event(e):
     game.switch_audio()
     game.amb.volume_db=-80
     bulletin.audio.volume_db=0 if game.vol>-50 else -80
+    bulletin.set_film_muted(game.vol<-50)
   return
  if mode=="menu" and menu.browsing:
   menu.browse_input(e)
@@ -802,7 +827,11 @@ func advance(dt):
   status.text="ЧИТА II    /    "+view[2]
   goal.text="←  →   сменить вид      Esc   меню"
  elif mode=="run":
-  fade.color.a=1.-smoothstep(0.,.26,age)
+  if postroll_bridge!=null:
+   postroll_bridge.modulate.a=1.-smoothstep(0.,.24,age)
+   if age>=.24:remove_postroll_bridge()
+  else:
+   fade.color.a=1.-smoothstep(0.,.26,age)
   walkers(dt)
   run(dt)
  elif mode=="lost":fade.color.a=.66
