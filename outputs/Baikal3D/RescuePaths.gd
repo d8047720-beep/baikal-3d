@@ -4,9 +4,16 @@ extends RefCounted
 const SPOTS=[Vector3(-9.34,0,-5.22),Vector3(-6.34,0,-4.88),Vector3(-4.52,0,-7.76),Vector3(9.25,0,-5.),Vector3(6.4,0,-4.77),Vector3(7.43,0,-7.93)]
 const SECTORS=["левая стена","между креслами слева","первая касса","правая стена","между креслами справа","дальняя дверь справа"]
 const STEP=.25
+const PATH_CACHE_LIMIT=4096
 var grid=AStarGrid2D.new()
+var path_cache:Dictionary={}
+var path_keys:Array[Vector4i]=[]
+var path_cursor:=0
 
 func build(obstacles):
+ path_cache.clear()
+ path_keys.clear()
+ path_cursor=0
  grid.region=Rect2i(-118,-40,263,102)
  grid.cell_size=Vector2.ONE*STEP
  grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -55,7 +62,17 @@ func path(a,b):
  var end=nearest(b)
  var out=[]
  if not clear(start) or not clear(end):return out
+ # The static grid and resolved endpoints fully determine the route.
+ var key=Vector4i(start.x,start.y,end.x,end.y)
+ if path_cache.has(key):return path_cache[key].duplicate()
  for pt in grid.get_point_path(start,end):out.append(Vector3(pt.x,0,pt.y))
+ if path_keys.size()==PATH_CACHE_LIMIT:
+  path_cache.erase(path_keys[path_cursor])
+  path_keys[path_cursor]=key
+  path_cursor=(path_cursor+1)%PATH_CACHE_LIMIT
+ else:
+  path_keys.append(key)
+ path_cache[key]=out.duplicate()
  return out
 
 func advance(unit,dest,dt,pace):
