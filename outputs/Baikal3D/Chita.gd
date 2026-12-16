@@ -49,8 +49,8 @@ var title_train=AudioStreamPlayer.new()
 var title_music_fade: Tween
 const TITLE_MUSIC_GAIN_DB=2.0
 const TITLE_TRAIN_GAIN_DB=-9.0
-const TITLE_TRAIN=preload("res://audio/menu_train.wav")
-const TITLE_MUSIC=preload("res://audio/menu_score.wav")
+var TITLE_TRAIN=AudioStreamWAV.load_from_file("res://audio/menu_train.wav")
+var TITLE_MUSIC=AudioStreamWAV.load_from_file("res://audio/menu_score.wav")
 var warm
 var fires=[]
 var batches={}

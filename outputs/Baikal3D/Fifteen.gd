@@ -27,7 +27,8 @@ func init(g):
  var sh=Shader.new()
  sh.code=FileAccess.get_file_as_string("res://sleeper.gdshader")
  mat.shader=sh
- var im=preload("res://atlas.png").get_image()
+ var im=Image.new()
+ im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://atlas.png"))
  im.generate_mipmaps()
  mat.set_shader_parameter("atlas",ImageTexture.create_from_image(im))
  mat.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))

@@ -160,20 +160,18 @@ func resolve(id:String) -> Dictionary:
  var key=canonical(id)
  if regex.search(key)==null:return {"id":key,"source":"missing","stream":null}
  var archived=key.begins_with("L") and key.substr(1) in ARCHIVE
- if archived or key in WIRED or key in CONTEXT_WIRED or (key==id and _asset("res://audio/"+key+".ogg")!=null):
-  var chosen=_selected(key)
-  if chosen!=null:return {"id":key,"source":"recorded","stream":chosen}
-  var authored=_asset("res://audio/"+key+".ogg") if not archived else null
-  var row=pack.get(key,{})
-  var is_retaken=row is Dictionary and str(row.get("file","")).begins_with("retakes/")
-  if authored!=null and not is_retaken:return {"id":key,"source":"legacy","stream":authored}
-  var generated=_synthetic(key)
-  if generated!=null:return {"id":key,"source":"synthetic","stream":generated}
+ # The chapter recording and its measured lip curve are a matched pair.
  var clip_name=key.substr(1) if archived else key
+ var authored=_asset("res://audio/"+clip_name+".ogg")
+ if authored!=null:return {"id":key,"source":"legacy","stream":authored}
  if key=="n34":
   return {"id":key,"source":"legacy","stream":_asset("res://audio/bulletin.ogg"),"from":160.89,"length":7.11}
- var fallback=_asset("res://audio/"+clip_name+".ogg")
- return {"id":key,"source":"legacy" if fallback!=null else "missing","stream":fallback}
+ if archived or key in WIRED or key in CONTEXT_WIRED:
+  var chosen=_selected(key)
+  if chosen!=null:return {"id":key,"source":"recorded","stream":chosen}
+  var generated=_synthetic(key)
+  if generated!=null:return {"id":key,"source":"synthetic","stream":generated}
+ return {"id":key,"source":"missing","stream":null}
 
 func clip(id):
  # Source-free UI/effect callers still obtain the same bundled assets.
