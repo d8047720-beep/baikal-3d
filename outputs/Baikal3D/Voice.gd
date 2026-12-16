@@ -13,6 +13,7 @@ const WIRED=["n34","S01_02","S01_03","S12_01","S12_05","S12_06","S12_09","S12_13
  "S13_01","S13_03","S13_05","S13_10","S13_11","S13_13","S13_14",
  "S12_02","S12_03","S12_04","S12_10","S13_02","S13_04","S13_06","S13_09","S13_12"]
 const CONTEXT_WIRED=["duty_boris_dark","duty_boris_job","duty_boris_tunnel","duty_boris_wait","duty_egor_dark","duty_egor_job","duty_egor_tunnel","duty_egor_wait","duty_fedor_dark","duty_fedor_job","duty_fedor_tunnel","duty_fedor_wait","duty_lesha_dark","duty_lesha_job","duty_lesha_tunnel","duty_lesha_wait","duty_pavel_dark","duty_pavel_job","duty_pavel_tunnel","duty_pavel_wait","duty_vitya_dark","duty_vitya_job","duty_vitya_tunnel","duty_vitya_wait","orlov_req_blanket_carry_main","orlov_req_blanket_find_main","orlov_req_driver_cab_twospoons","orlov_req_nina_twospoons","orlov_req_route"]
+const POLISHED_VOICE_IDS=["K12","Lalert","Larrive1","Ldriver3","Lgo","Llast","Lletter20","Lorlov3","Lplate0","Lsemen0","Lshutter","NPC_TIKHON_01","P153B","S01_06","S01_07","S06_08","S07_12","S08_03","S09_05","S11_09","S12_05","S12_09","S12_12","S12_13","S13_10","S13_12","S13_13","ST01_02","ST01_03","ST01_04","ST01_05","n0","n12","n31","outro"]
 const PHONE_IDS=["phone_ring","phone_keypad","phone_connect","phone_end"]
 const RADIO_IDS=["radio_squelch","radio_confirm"]
 const ROUTES={"near":&"DT In-world speech","ui":&"DT Personal speech","radio":&"DT Radio voice","phone":&"DT Phone voice","phone_fx":&"DT Phone buttons","radio_fx":&"DT Radio effects"}
@@ -112,11 +113,12 @@ func reload_voice_pack():
   pack=data.cues
 
 func _read_stream(path:String) -> AudioStream:
+ # Portable source installs may retain .import files without an editor cache.
+ if FileAccess.file_exists(path):
+  if path.ends_with(".wav"):return AudioStreamWAV.load_from_file(path)
+  if path.ends_with(".ogg"):return AudioStreamOggVorbis.load_from_file(path)
  if path.begins_with("res://") and ResourceLoader.exists(path):
   return ResourceLoader.load(path) as AudioStream
- if not FileAccess.file_exists(path):return null
- if path.ends_with(".wav"):return AudioStreamWAV.load_from_file(path)
- if path.ends_with(".ogg"):return AudioStreamOggVorbis.load_from_file(path)
  return null
 
 func _asset(path:String,changing:bool=false) -> AudioStream:
@@ -160,20 +162,28 @@ func resolve(id:String) -> Dictionary:
  var key=canonical(id)
  if regex.search(key)==null:return {"id":key,"source":"missing","stream":null}
  var archived=key.begins_with("L") and key.substr(1) in ARCHIVE
- # The chapter recording and its measured lip curve are a matched pair.
+ var opted=archived or key in WIRED or key in CONTEXT_WIRED or key in POLISHED_VOICE_IDS
+ # A user must explicitly select a take to override authored recording + lips.
+ if opted:
+  var chosen=_selected(key)
+  if chosen!=null:return {"id":key,"source":"recorded","stream":chosen}
  var clip_name=key.substr(1) if archived else key
  var authored=_asset("res://audio/"+clip_name+".ogg")
+ # The authored Two Spoons recording and its measured lip curve stay together.
  if authored!=null:return {"id":key,"source":"legacy","stream":authored}
  if key=="n34":
   return {"id":key,"source":"legacy","stream":_asset("res://audio/bulletin.ogg"),"from":160.89,"length":7.11}
- if archived or key in WIRED or key in CONTEXT_WIRED:
-  var chosen=_selected(key)
-  if chosen!=null:return {"id":key,"source":"recorded","stream":chosen}
+ if opted:
   var generated=_synthetic(key)
   if generated!=null:return {"id":key,"source":"synthetic","stream":generated}
  return {"id":key,"source":"missing","stream":null}
 
 func clip(id):
+ # Use the approved first sentence only in the opening broadcast. The
+ # original OGG is retained for unrelated legacy cues such as the phone.
+ if str(id)=="bulletin":
+  var approved=_asset("res://audio/bulletin_approved.wav")
+  if approved!=null and absf(approved.get_length()-168.)<.002:return approved
  # Source-free UI/effect callers still obtain the same bundled assets.
  return resolve(str(id)).stream
 

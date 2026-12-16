@@ -1118,9 +1118,21 @@ func update_all():
  pines.visible=power
  amb.pitch_scale=1.0 if power else .91
 
+func talk_to_tikhon():
+ if car!=15 or not is_instance_valid(loaded.get(15)):return
+ if not aim.is_colliding() or player.global_position.distance_to(aim.get_collision_point())>2.7:return
+ if voice.left>.10:return
+ var actor=loaded[15].get_node_or_null("Asleep")
+ if not is_instance_valid(actor):return
+ voice.say_at("NPC_TIKHON_01",aim.get_collision_point())
+ announce("Тихон   /   Я здесь. Дайте только минуту…",3.9)
+
 func interact():
  if watch.active and watch.requests.use(selected):return
  if selected=="":return
+ if selected=="sleep":
+  talk_to_tikhon()
+  return
  var walker=roster.find_actor(selected)
  if walker:
   walker.talk()
@@ -1137,7 +1149,6 @@ func interact():
   passage.interact(selected)
   return
  match selected:
-  "sleep":announce("Тише. Он впервые за двое суток уснул.")
   "sanka":talk()
   "sugar":
    if not sweet:
@@ -1280,13 +1291,17 @@ func _physics_process(dt):
  if selected=="blanket":
   if blanket!=17 or absf(aim.get_collision_point().z-watch.center(17)-1.77*watch.RATIO)>.866:selected="rest"
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
- var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
+ var prompts={"sleep":"Тихон  •  пассажир  /  Тихо позвать","sugar":"Сахарница","sanka":"Санька  •  попутчик  /  Поговорить","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Анна  •  медик  /  Связаться","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
  var worker=roster.find_actor(selected)
- if worker:prompts[selected]="Поговорить   •   "+worker.title
+ if worker:
+  prompts[selected]=roster.prompt(selected)
  if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
  if watch.active and selected in ["orlov","route"]:prompts[selected]=watch.requests.prompt(selected)
+ if selected=="kolya":prompts[selected]="Коля  •  пассажир  /  Поговорить"
+ if selected=="semen":prompts[selected]="Семён  •  пассажир  /  Поговорить"
+ if selected=="driver":prompts[selected]="Михалыч  •  машинист  /  Поговорить" if car==0 else "Михалыч  •  машинист  /  Вызвать по рации"
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="letter" and watch.active:prompts.letter="Открыть журнал рейса"
  if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"

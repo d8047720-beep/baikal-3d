@@ -5,6 +5,24 @@ const START=Vector3(6.6,.95,17.4)
 const GOLD="ffc36d"
 const IRON="30363c"
 const BRICK="784940"
+# Roles follow the visible actor slots, not the generated character mesh.
+# Slots 8–10 are infected and deliberately never offer dialogue.
+const STATION_CAST=[
+ ["Любовь","Мать Вити; ищет ребёнка","S01_06","Красная шапка! Кто видел девочку в красной шапке?"],
+ ["Витя","Пассажир","S01_07","Она у меня! Мам, сюда, сюда!"],
+ ["Галина","Дежурная по станции","ST01_02","Не задерживайтесь. Вагон с жёлтой дверью дальше по перрону."],
+ ["Лида","Пассажирка","ST01_03","Я оставила чемодан у лавки. Там ничего важнее билета."],
+ ["Аркадий","Носильщик на перроне","ST01_04","Край перрона не видно. Держитесь ближе к вагонам."],
+ ["Степан","Пассажир","ST01_05","Соседку уже посадили. Теперь мне бы до двери дойти."],
+ ["Соня","Пассажирка","",""],
+ ["Анатолий","Проводник; помогает Соне","",""]]
+var station_voice=AudioStreamPlayer3D.new()
+var station_hint:Label
+var station_caption:Label
+var station_target=-1
+var station_speaker=-1
+var station_seconds=0.
+var station_heard={}
 var game
 var car
 var yard
@@ -226,6 +244,10 @@ func ui():
  goal=text_at(layer,"",48,79,1280,40,20,GOLD)
  subtitle=text_at(layer,"",0,680,1440,96,26,"ffffff",true)
  subtitle.add_theme_constant_override("outline_size",6)
+ station_hint=text_at(layer,"",0,555,1440,38,19,GOLD,true)
+ station_hint.add_theme_constant_override("outline_size",5)
+ station_caption=text_at(layer,"",0,615,1440,48,21,"ffdda6",true)
+ station_caption.add_theme_constant_override("outline_size",5)
  fade=ColorRect.new()
  fade.size=menu.size
  fade.color=Color.BLACK
@@ -307,7 +329,13 @@ func build(g):
   var actor=preload("res://Runner.gd").new()
   actor.spawn(self,i,i>=8)
   crowd.append(actor)
- for sound in [bed,steps,fx,title_music,title_train]:add_child(sound)
+  if i<STATION_CAST.size():actor.set_meta("station_role",STATION_CAST[i][0])
+ for sound in [bed,steps,fx,title_music,title_train,station_voice]:add_child(sound)
+ station_voice.name="StationConversation"
+ station_voice.unit_size=3.
+ station_voice.max_distance=12.
+ station_voice.attenuation_filter_cutoff_hz=4000.
+ if game.voice.has_method("route_bus"):station_voice.bus=game.voice.route_bus("near")
  title_music.name="TitleMusic"
  title_train.name="TitleTrain"
  title_music.stream=whole_pcm16_loop(TITLE_MUSIC)
@@ -346,6 +374,7 @@ func sync_title_mix():
  title_music_fade.parallel().tween_property(title_train,"volume_db",TITLE_TRAIN_GAIN_DB,.75)
 
 func stop_dialogue():
+ clear_station_speech()
  if game.voice.has_method("stop_voice"):game.voice.stop_voice()
  else:game.voice.stop()
 
@@ -358,6 +387,7 @@ func silence():
   audio.stream=null
 
 func front():
+ clear_station_speech()
  mode="menu"
  age=0.
  pause=false
@@ -414,6 +444,8 @@ func start():
  pause=false
  last_call=false
  near=false
+ clear_station_speech()
+ station_heard.clear()
  remaining=26.
  danger=0.
  bed.volume_db=-9 if game.vol>-50 else -80
@@ -443,6 +475,7 @@ func sound(id):
 
 func board():
  if not near or mode!="run":return
+ clear_station_speech()
  mode="boarding"
  age=0.
  goal.text=""
@@ -528,6 +561,7 @@ func input_event(e):
    game.voice.stream_paused=pause
    bed.stream_paused=pause
    fx.stream_paused=pause
+   station_voice.stream_paused=pause
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if pause else Input.MOUSE_MODE_CAPTURED
    if pause:
     status.text="ПАУЗА    /    ЧИТА II"
@@ -538,7 +572,75 @@ func input_event(e):
     fx.stream_paused=false
     front()
   elif k in [KEY_ENTER,KEY_KP_ENTER]:finish(false,true)
-  elif k==KEY_E:board()
+  elif k==KEY_E:
+   if near:board()
+   else:hear_station_actor()
+
+func clear_station_speech():
+ station_target=-1
+ station_speaker=-1
+ station_seconds=0.
+ station_voice.stop()
+ station_voice.stream_paused=false
+ station_voice.stream=null
+ if station_hint!=null:station_hint.text=""
+ if station_caption!=null:station_caption.text=""
+
+func focused_station_actor() -> int:
+ if mode!="run" or pause or near or danger>0. or auto:return -1
+ var chosen=-1
+ var best=.35
+ var forward:Vector3=-eye.global_basis.z
+ for i in mini(STATION_CAST.size(),crowd.size()):
+  var actor=crowd[i]
+  if not actor.visible:continue
+  var focus:Vector3=actor.global_position+Vector3.UP*1.25
+  var offset:Vector3=focus-eye.global_position
+  var dist=offset.length()
+  if dist>4.6 or dist<.1 or not eye.is_position_in_frustum(focus):continue
+  var score=forward.dot(offset/dist)-dist*.062
+  if score>best:
+   chosen=i
+   best=score
+ return chosen
+
+func hear_station_actor() -> bool:
+ var i=focused_station_actor()
+ if i<0 or station_seconds>0. or STATION_CAST[i][2]=="" or station_heard.has(i):return false
+ var role=STATION_CAST[i]
+ station_heard[i]=true
+ station_speaker=i
+ station_voice.stop()
+ station_voice.global_position=crowd[i].global_position+Vector3.UP*1.3
+ station_voice.stream=game.voice.clip(role[2])
+ station_seconds=clampf(station_voice.stream.get_length()+.15 if station_voice.stream!=null else 3.2,1.7,8.)
+ station_caption.text="%s  /  %s"%[role[0],role[3]]
+ # Independent local emitter: never interrupts the station alert, Sonya,
+ # conductor, or boarding cue in the main dialogue player.
+ if station_voice.stream!=null and DisplayServer.get_name()!="headless":station_voice.play()
+ return true
+
+func update_station_actor(dt):
+ station_seconds=maxf(0.,station_seconds-dt)
+ if station_speaker>=0:
+  var actor=crowd[station_speaker]
+  if station_seconds<=0. or not actor.visible:
+   station_voice.stop()
+   station_voice.stream=null
+   station_speaker=-1
+   station_seconds=0.
+   station_caption.text=""
+  else:
+   station_voice.global_position=actor.global_position+Vector3.UP*1.3
+   var main_busy=game.voice.speaking() if game.voice.has_method("speaking") else game.voice.playing
+   station_voice.volume_db=-80. if game.vol< -50. else -14. if main_busy else -3.
+ station_target=focused_station_actor()
+ if station_target<0:
+  station_hint.text=""
+  return
+ var role=STATION_CAST[station_target]
+ var hint="    •    E  услышать" if role[2]!="" and not station_heard.has(station_target) and station_seconds<=0. else ""
+ station_hint.text="%s    ·    %s%s"%[role[0],role[1],hint]
 
 func walkers(dt):
  for i in crowd.size():
@@ -657,6 +759,7 @@ func run(dt):
   if danger==0.:sound("growl")
   danger+=dt
  else:danger=maxf(0.,danger-dt*3.)
+ update_station_actor(dt)
  if near and auto:board()
  elif remaining<=0.:lose("ЧИТА II    /    ПОЕЗД УШЁЛ")
  elif danger>.48:lose("ЧИТА II    /    ЗАРАЖЁННЫЙ ДОГНАЛ ДИМУ")
