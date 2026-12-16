@@ -132,7 +132,8 @@ func seat():
  var base=Vector3(-.91,0,6.978)
  var rot=Y*.99
  block(base+Y*.24,Vector3(.316,.48,.316),DARK,1)
- block(base+Y*.454,Vector3(.717,.124,.674),RUST,0,rot)
+ # Cosmetic: same seat base and collision proxy; reduce thigh/cushion interpenetration.
+ block(base+Y*.428,Vector3(.717,.072,.674),RUST,0,rot)
  block(base+Vector3(-.297,.83,-.19),Vector3(.716,.781,.124),RUST,0,rot)
  g.solid(base+Y*.42,Vector3(.76,.88,.707),"driver")
  preload("res://Crew.gd").new().sit(g,"driver",base,rot.y)

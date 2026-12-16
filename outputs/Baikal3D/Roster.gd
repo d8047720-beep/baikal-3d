@@ -42,6 +42,7 @@ func step(dt):
   if actor.low>actor.high:continue
   actor.tick(dt)
   if not actor.visible:continue
+  actor.npc_after_duty(dt,clampf(actor.speed/maxf(.001,actor.tempo),0.,1.),actor.wait>1.05 or actor.chat>.5)
   var door=roundi(14.5-actor.position.z/game.watch.LENGTH)
   if absf(actor.position.z-(14.5-door)*game.watch.LENGTH)<1.45 and game.doors.has(door):
    game.door_open[door]=maxf(.42,game.door_open.get(door,0.))
@@ -117,6 +118,7 @@ func talk_to_passenger(entry:PassengerInteraction):
  var base=story.passenger_code(entry.wagon,entry.slot)
  var code=base+("B" if watch.cleared and story.data.flags.has(base+"A") else "A")
  if not story.bank.has(code):return
+ if entry.actor.has_method("npc_notice"):entry.actor.npc_notice()
  if story.data.flags.has(code):
   story.enqueue([code],entry.wagon,0,"",entry.slot)
  else:

@@ -23,6 +23,10 @@ var station_target=-1
 var station_speaker=-1
 var station_seconds=0.
 var station_heard={}
+const STORY_GESTURES=preload("res://StoryGestures.gd")
+var station_gesture_mix:Dictionary={}
+var station_gesture_mouth:Dictionary={}
+var station_gesture_target:Dictionary={}
 var game
 var car
 var yard
@@ -473,6 +477,9 @@ func start(bridge_texture:Texture2D=null):
  near=false
  clear_station_speech()
  station_heard.clear()
+ station_gesture_mix.clear()
+ station_gesture_mouth.clear()
+ station_gesture_target.clear()
  remaining=26.
  danger=0.
  bed.volume_db=PLATFORM_DUCK_DB if game.vol>-50 else -80
@@ -673,6 +680,27 @@ func update_station_actor(dt):
  var hint="    •    E  услышать" if role[2]!="" and not station_heard.has(station_target) and station_seconds<=0. else ""
  station_hint.text="%s    ·    %s%s"%[role[0],role[1],hint]
 
+func update_story_gesture(i:int,actor:Node3D,dt:float)->void:
+ if i>=STATION_CAST.size():return
+ var live_local:bool=station_speaker==i and station_seconds>0.
+ # Only exact point-source platform cues; PA/boarding and out-of-frame Sanka have no mouth on these actors.
+ var cue:=str(game.voice.cue)
+ var live_script:bool=game.voice.left>0. and game.voice.stream!=null and not game.voice.stream_paused and ((i==6 and cue=="S01_02") or (i==7 and cue in ["S01_03","S01_05"]))
+ var weight:=float(station_gesture_mix.get(i,0.0))
+ if not live_local and not live_script and weight<=.0001:return
+ var voice_move:=0.
+ if live_local:
+  voice_move=STORY_GESTURES.local_voice_movement(station_voice)
+ elif live_script:
+  voice_move=float(game.voice.mouth())
+ if live_local or live_script:station_gesture_target[i]=eye.global_position
+ weight=lerpf(weight,1.0 if live_local or live_script else 0.,1.-exp(-dt*(6.2 if live_local or live_script else 4.5)))
+ station_gesture_mix[i]=weight
+ var phoneme:=lerpf(float(station_gesture_mouth.get(i,0.)),voice_move,1.-exp(-dt*12.))
+ station_gesture_mouth[i]=phoneme
+ var focus:Vector3=station_gesture_target.get(i,eye.global_position)
+ STORY_GESTURES.station_listener(actor,focus,weight,phoneme,sin(float(actor.clock)*1.76+float(i)*.97))
+
 func walkers(dt):
  for i in crowd.size():
   var actor=crowd[i]
@@ -722,17 +750,18 @@ func walkers(dt):
    actor.visible=age<11.8
    dir=Vector3(-1,0,-1) if i==6 else Vector3(1,0,1)
   if not actor.visible:continue
-  actor.move_runner(dt,Vector3(x,0,z),dir,pos)
+  var reach:=0.0
   if i in [6,7] and age>=7.6:
-   var reach=smoothstep(7.6,8.4,age)*(1.-smoothstep(9.8,11.1,age))
-   actor.position.y-=reach*(.52 if i==6 else .18)
-   actor.pose("Spine",Vector3(-.27-.42*reach,0,0))
-   actor.reach_arm(".R",Vector3(-.18,.74+reach*(.56 if i==6 else -.24),.4),Vector3(-.36,.79,-.08),Quaternion.IDENTITY)
+   reach=smoothstep(7.6,8.4,age)*(1.-smoothstep(9.8,11.1,age))
+  actor.move_runner(dt,Vector3(x,0,z),dir,pos,true,reach*(.52 if i==6 else .18))
+  if i in [6,7] and age>=7.6:
+   STORY_GESTURES.station_reach(actor,reach,i==6)
    if i==6 and age<11.1:
     var focus=actor.global_position+Vector3.UP
     if eye.is_position_in_frustum(focus) and eye.global_position.distance_to(focus)<8.:
      watched+=dt
      witnessed=watched>=.42
+  update_story_gesture(i,actor,dt)
 
 func lose(reason):
  mode="lost"

@@ -331,7 +331,9 @@ func assist():
   focus=6
   story.enqueue([["S08_01","S08_02"],["S08_05"],["S08_09"]][voice_id],neighbor,2,"",slot)
  elif helper_state==2:
-  if is_instance_valid(parcel):parcel.queue_free()
+  if is_instance_valid(parcel):
+   if not g.mechanism_motion.pick_parcel(g,parcel):parcel.queue_free()
+   parcel=null
   helper_state=3
   focus=6
   w.sound("relay")

@@ -36,7 +36,7 @@ func step(g,dt):
  var pivot=room.get_node("Pendant")
  pivot.rotation.z=tilt
  room.get_node("TeaLight").position=pivot.position+pivot.basis*Vector3(0,-.582,0)
- var mug=g.hands if g.cup else room.get_node("Mug")
+ var mug=g.hands.fps_mug if g.cup and not g.hands.fps_mug_on_table() else room.get_node("Mug")
  mug.get_node("Spoon").rotation.z=.055*rattle+.021*sway
  var surface=mug.get_node("Tea")
  var up=mug.global_basis.inverse()*Vector3.UP

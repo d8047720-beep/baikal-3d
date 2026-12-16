@@ -46,6 +46,8 @@ var arms={}
 var attention=0.
 var gaiter=Node3D.new()
 const TABLE=Vector3(.022,.911,.667)
+const STORY_GESTURES=preload("res://StoryGestures.gd")
+var story_mug_tuck:=0.
 var offset=0.
 var gaze=Vector3(.09,.23,.17)
 var expressions=[]
@@ -411,6 +413,17 @@ func animate(dt):
  var wrist=grasp.lerp(Vector3(.197,1.284+.013*sin(clock*11.),.423),cap)
  wrist+=Vector3(.135,.035,.092)*sin(PI*cap)
  var hand=mug.quaternion.slerp(Quaternion.from_euler(Vector3(.0,-.56,-.63)),cap)
+ # Story dialogue/tunnel and either authored contact own the hand. Idle may release it.
+ if drink>.00005 or cap>.00005:
+  story_mug_tuck=0.
+ elif busy:
+  story_mug_tuck=move_toward(story_mug_tuck,0.,dt*4.4)
+ else:
+  var target_tuck:=STORY_GESTURES.mug_idle_tuck(routine)
+  story_mug_tuck=move_toward(story_mug_tuck,target_tuck,dt*4.4)
+ if story_mug_tuck>.00001:
+  wrist+=STORY_GESTURES.setdown_offset(story_mug_tuck)
+  hand=hand.slerp(Quaternion.from_euler(Vector3(-.12,-.15,.095)),story_mug_tuck)
  reach_arm(".L",wrist,Vector3(.287+.14*cap,.911+.092*cap,.418),hand)
  exhale(dt,not g.power or tunnel,3.8)
 

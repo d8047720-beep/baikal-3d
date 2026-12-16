@@ -153,3 +153,9 @@
 !/outputs/Baikal3D/OneFilm/deathtrain.ogv
 !/outputs/Baikal3D/OneFilm/CREDITS.md
 !/checks/onefilm_smoke.gd
+
+# Character motion update: runtime curves, attributions and focused regression.
+!/outputs/Baikal3D/CreatureCurves.json
+!/outputs/Baikal3D/ANIMATION_CREDITS.md
+!/checks/animation_motion.gd
+!/checks/animation_checks.md

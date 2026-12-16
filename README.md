@@ -1,5 +1,7 @@
 # DEATH TRAIN
 
+[Анимации персонажей, опора в Чите и тесты](checks/animation_checks.md). Изменения в исходниках Godot. Готовый ZIP не пересобирался.
+
 [Актуальные исходники и запуск в Godot 4.5.1](outputs/Baikal3D/LOCAL_UPDATE.md). Старый ZIP ниже не пересобирался для этого обновления.
 
 [Прослушивание полного каталога 545 реплик (Windows)](VoicePreview/README.md).
