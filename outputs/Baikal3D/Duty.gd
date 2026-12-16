@@ -69,6 +69,34 @@ func join_shift(manager,i,row):
    g.mesh(item,Vector3(0,.04,-.096),Vector3(.086,.024,.007),trim_material("e2d9bf")).rotation.z=a
  visible=false
 
+const DUTY_TAGS=["lesha","pavel","vitya","egor","fedor","boris"]
+const REPEAT_LINES={
+ "duty_lesha_job":"Несу сводку Орлову.",
+ "duty_lesha_dark":"Свет пропал. Щит в двадцать пятом.",
+ "duty_lesha_tunnel":"Погоди. Над крышей что-то стучит.",
+ "duty_lesha_wait":"Дай минутку, закончу здесь.",
+ "duty_pavel_job":"В жилых просят одеяла.",
+ "duty_pavel_dark":"Темно. Питание у щита в двадцать пятом.",
+ "duty_pavel_tunnel":"Тише. По крыше пробежали.",
+ "duty_pavel_wait":"Сейчас закончу и пойду.",
+ "duty_vitya_job":"Проверяю, всем ли хватило чая.",
+ "duty_vitya_dark":"Света нет. Щит в двадцать пятом.",
+ "duty_vitya_tunnel":"Слышишь? Это над нами.",
+ "duty_vitya_wait":"Секунду, я тут не закончил.",
+ "duty_egor_job":"Опять стучит в котельной.",
+ "duty_egor_dark":"Питание пропало. Щит в двадцать пятом.",
+ "duty_egor_tunnel":"Постой. Стучит с крыши.",
+ "duty_egor_wait":"Погоди, я здесь занят.",
+ "duty_fedor_job":"Несу сухое бельё.",
+ "duty_fedor_dark":"Темно везде. Щит в двадцать пятом.",
+ "duty_fedor_tunnel":"Тише. Кто-то над вагоном.",
+ "duty_fedor_wait":"Дай доделать, потом поговорим.",
+ "duty_boris_job":"Анна ждёт перевязочный материал.",
+ "duty_boris_dark":"Света нет во всём составе. Щит в двадцать пятом.",
+ "duty_boris_tunnel":"Тише. Слышишь шаги?",
+ "duty_boris_wait":"Минуту. Здесь осталось немного.",
+}
+
 func talk():
  chat=3.4
  if g.watch.active:
@@ -76,7 +104,11 @@ func talk():
   var ids=["R%02d"%(11+runner_id)]
   if title=="Лёша" and not story.data.flags.has("ledger"):ids=story.seq(5,11,15)
   if title=="Фёдор" and g.blanket!=17:ids=story.seq(9,4,6)
-  story.once("duty"+title+ids[0],ids,g.car,2)
+  var tag="duty"+title+ids[0]
+  if not story.data.flags.has(tag):
+   story.once(tag,ids,g.car,2)
+  elif not story.occupied() and not g.watch.requests.outgoing_story_busy():
+   repeat_bark()
   return
  var end=roundi(15.-(high if direction>0 else low)/g.watch.LENGTH)
  var line=job+"  •  Иду в №%02d."%end
@@ -84,6 +116,17 @@ func talk():
  elif not g.power:line="Темно во всём составе. Щит в двадцать пятом."
  elif wait>0.:line="Дай минутку, закончу здесь."
  g.announce(title+"    /    "+line,chat)
+
+func repeat_bark():
+ var ending=roundi(15.-(high if direction>0 else low)/g.watch.LENGTH)
+ var phase="tunnel" if g.tunnel>0. else "dark" if not g.power else "wait" if wait>0. else "job"
+ var cue="duty_"+DUTY_TAGS[clampi(runner_id,0,DUTY_TAGS.size()-1)]+"_"+phase
+ if g.voice.has_method("say_at"):
+  if g.voice.cue!=cue or float(g.voice.get("left"))<=.08:g.voice.say_at(cue,global_position+Vector3.UP*.95)
+ elif FileAccess.file_exists("res://audio/"+cue+".ogg"):
+  g.voice.say(cue)
+ var hint="\nМаршрут: вагон №%02d."%ending if phase=="job" else ""
+ g.announce(title+"    /    "+str(REPEAT_LINES[cue])+hint,chat)
 
 func tick(dt):
  var dz=g.player.position.z-position.z

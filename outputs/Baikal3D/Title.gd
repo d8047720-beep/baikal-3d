@@ -22,7 +22,7 @@ var face=SystemFont.new()
 var heavy=SystemFont.new()
 var chalk=Color("e1e1d6")
 var rust=Color("ed3e21")
-var names={14:"Персонажи",13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание",12:"Виды меню   F3"}
+var names={14:"Персонажи",13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание"}
 
 func setup(h):
  host=h
@@ -106,7 +106,7 @@ func setup(h):
 
 func open(which,selected=-1):
  page=which
- host.menu_order=[0,8,6] if page==0 else [10,11,14,12,9]
+ host.menu_order=[0,8,6] if page==0 else [10,11,14,9]
  if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or host.get_tree().has_meta("load_duty") or "--resume-test" in OS.get_cmdline_user_args()):
   host.menu_order.push_front(13)
  arrange(reel.index)
@@ -312,3 +312,4 @@ func browse_input(e):
   browsing=false
   open(0)
   reel.display(reel.current)
+

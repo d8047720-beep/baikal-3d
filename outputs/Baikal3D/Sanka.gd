@@ -370,7 +370,7 @@ func build(builder):
  mug.get_child(0).material_override.albedo_color=Color("476668")
 
 func animate(dt):
- var speaking=g.voice.playing and g.voice.cue in ["safe","tea0","tea2","tea4","roof","shutter","saved"]
+ var speaking=g.voice.speaking() and g.voice.cue in ["safe","tea0","tea2","tea4","roof","shutter","saved"]
  var tunnel=g.tunnel>0.
  var elapsed=34.-g.tunnel
  var alarm=tunnel and elapsed>.55

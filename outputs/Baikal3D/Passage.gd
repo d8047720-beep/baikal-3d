@@ -99,6 +99,7 @@ func interact(id):
     clip="orlov8"
     text="Орлов    /    Дом связи, говоришь? Попробую вызвать их из рубки."
  if clip!="":
-  g.voice.say(clip)
+  if id in ["kolya","semen","orlov","driver"] and is_instance_valid(npc):g.voice.say_at(clip,npc.global_position+Vector3.UP*1.25)
+  else:g.voice.say(clip)
   g.announce(text,maxf(6.,g.voice.stream.get_length()+.34))
  else:g.announce(text,6.)

@@ -145,15 +145,7 @@ func animate(t,dt,cursor):
  intruder.visible=not gone
  var bump=maxf(0.,phase-6.12)
  camera.rotation.z+=ride*.028*sin(bump*42.)*exp(-bump*9.)
- var beat=1 if phase<6.12 else 2 if phase<10.36 else 3
- if beat!=last_beat:
-  last_beat=beat
-  if beat>1 and game.vol>-50 and DisplayServer.get_name()!="headless":
-   noise.stream=game.voice.clip("slam" if beat==2 else "roof")
-   noise.pitch_scale=.69 if beat==2 else .81
-   noise.volume_db=game.vol-4.
-   noise.play()
- if game.vol<-50:noise.stop()
+ # Title-set effects stay silent so only score and rolling rails are audible.
  var flash=.63+.16*sin(2.31*t)+.06*sin(12.6*t)+.48*strike
  var dark=smoothstep(9.84,10.26,phase)*(1.-smoothstep(10.85,11.65,phase))
  dark+=smoothstep(13.13,13.4,phase)*(1.-smoothstep(13.56,14.1,phase))

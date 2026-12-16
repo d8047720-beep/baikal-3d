@@ -27,7 +27,7 @@ func init(g):
  var sh=Shader.new()
  sh.code=FileAccess.get_file_as_string("res://sleeper.gdshader")
  mat.shader=sh
- var im=Image.load_from_file("res://atlas.png")
+ var im=preload("res://atlas.png").get_image()
  im.generate_mipmaps()
  mat.set_shader_parameter("atlas",ImageTexture.create_from_image(im))
  mat.set_shader_parameter("pat",g.metal.get_shader_parameter("pat"))
@@ -634,12 +634,14 @@ func hatch():
   b.set_meta("trimmed",true)
   for o in b.get_children():
    if o is MeshInstance3D or o is Label3D:o.hide()
+  # The carriage widens the portal/collider by PORT, but this custom artwork is authored at final width.
+  # Grow only the leaves outward; the glass, aperture and round valve keep their original proportions.
   if n==15:
    for side in [-1,1]:
-    soft(Vector3(side*.426,0,0),Vector3(.313,2.17,.076),.014,P,0)
-   blk(Vector3(0,-.55,0),Vector3(.54,1.07,.076),P)
-   blk(Vector3(0,.895,0),Vector3(.54,.38,.076),P)
-  else:soft(Vector3.ZERO,Vector3(1.165,2.17,.076),.032,P,0)
+    soft(Vector3(side*.600,0,0),Vector3(.660,2.20,.076),.014,P,0)
+   blk(Vector3(0,-.563,0),Vector3(.54,1.074,.076),P)
+   blk(Vector3(0,.907,0),Vector3(.54,.386,.076),P)
+  else:soft(Vector3.ZERO,Vector3(1.86,2.20,.076),.032,P,0)
   for k in [-1,1]:
    var q=Vector3(0,.348,.052*k)
    if n==15:

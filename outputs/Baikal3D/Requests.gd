@@ -156,6 +156,12 @@ func track(dt):
    pin.show()
 
 func prompt(id):
+ if id=="orlov":
+  if story.data.question=="reaction":return "Завершить разговор с Санькой в №15"
+  if radio==3 and ledger<0:return "Передать Орлову слова Кристины"
+  return "Поговорить с капитаном Орловым"
+ if id=="route":
+  return "Изучить карту и принять дежурство" if radio==3 and ledger==0 and story.data.flags.has("briefed") else "Изучить карту на столе"
  if id=="receiver":return "Послушать эфир"
  if id=="platform":return "Проверить наружный выход"
  return "Открыть журнал рейса"
@@ -226,7 +232,7 @@ func use(id):
    if not clinic:w.console.open("clinic")
   "orlov":
    if radio<3:story.once("manual",["manual"],story.COMMAND)
-   elif ledger==3:w.chart.open(w.distance_run)
+   elif ledger==3:captain_on_duty()
    elif ledger<0:
     focus=2
     ledger=0
@@ -261,6 +267,47 @@ func use(id):
   "platform":w.try_exit()
   _:return false
  return true
+
+const DUTY_CAPTAIN_LINES={
+ "orlov_req_nina_twospoons":"Нина ждёт ответа. Открой журнал, там последняя подсказка.",
+ "orlov_req_blanket_find_main":"Анне нужна помощь. Возьми синий плед в семнадцатом и отнеси в лазарет в шестнадцатом.",
+ "orlov_req_blanket_carry_main":"Плед у тебя. Отнеси Анне в лазарет в шестнадцатом, она запустит вентиляцию.",
+ "orlov_req_driver_cab_twospoons":"Михалыч в кабине, в нулевом вагоне. Поговори с ним о резерве.",
+ "orlov_req_route":"Маршрут принят. Держим курс на восток. Карта на столе.",
+ "orlov7":"Дим, нужен свет. Щит в двадцать пятом.",
+}
+
+func outgoing_story_busy() -> bool:
+ if story.current!="" or story.data.question!="":return true
+ for item in story.data.queue:
+  if item.where in [-1,g.car]:return true
+ return false
+
+func captain_on_duty():
+ # Never interrupt an authored scene or turn conversation into the map.
+ if outgoing_story_busy():return
+ var cue="orlov_req_route"
+ if w.wave.done and not story.data.arrived and story.data.outcome=="":
+  cue="orlov_req_nina_twospoons"
+ elif g.blanket==story.LINEN and not clinic:
+  cue="orlov_req_blanket_find_main"
+ elif g.blanket==-1:
+  cue="orlov_req_blanket_carry_main"
+ elif not g.power:
+  cue="orlov7"
+ elif repair in [-1,1]:
+  cue="orlov_req_driver_cab_twospoons"
+ var at=Vector3(-1.06,1.27,w.center(story.COMMAND)+.51*w.RATIO)
+ if g.voice.has_method("say_at"):
+  if g.voice.cue!=cue or float(g.voice.get("left"))<=.08:
+   if g.has_method("speak_near"):g.speak_near(cue,"orlov",at)
+   else:g.voice.say_at(cue,at)
+ elif FileAccess.file_exists("res://audio/"+cue+".ogg"):
+  g.voice.say(cue)
+ var room=g.loaded.get(story.COMMAND)
+ var actor=room.get_node_or_null("orlov") if is_instance_valid(room) else null
+ if is_instance_valid(actor):actor.speaking=4.2
+ say("Орлов   /   "+str(DUTY_CAPTAIN_LINES[cue]))
 
 func completed(mode):
  if mode=="radio":

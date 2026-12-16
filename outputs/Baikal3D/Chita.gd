@@ -44,6 +44,13 @@ var caption_time=0.
 var bed=AudioStreamPlayer.new()
 var steps=AudioStreamPlayer.new()
 var fx=AudioStreamPlayer.new()
+var title_music=AudioStreamPlayer.new()
+var title_train=AudioStreamPlayer.new()
+var title_music_fade: Tween
+const TITLE_MUSIC_GAIN_DB=2.0
+const TITLE_TRAIN_GAIN_DB=-9.0
+const TITLE_TRAIN=preload("res://audio/menu_train.wav")
+const TITLE_MUSIC=preload("res://audio/menu_score.wav")
 var warm
 var fires=[]
 var batches={}
@@ -231,6 +238,7 @@ func select(i):
  menu.queue_redraw()
 
 func leave_front():
+ stop_title_mix()
  menu.reel.clear()
  menu.reel.release_cast()
  menu.hide()
@@ -254,7 +262,6 @@ func choose(i):
   0:prologue()
   8:menu.open(i)
   9:menu.back()
-  12:menu.preview()
   10:
    var toggle=InputEventKey.new()
    toggle.physical_keycode=KEY_V
@@ -300,18 +307,53 @@ func build(g):
   var actor=preload("res://Runner.gd").new()
   actor.spawn(self,i,i>=8)
   crowd.append(actor)
- for sound in [bed,steps,fx]:add_child(sound)
+ for sound in [bed,steps,fx,title_music,title_train]:add_child(sound)
+ title_music.name="TitleMusic"
+ title_train.name="TitleTrain"
+ title_music.stream=whole_pcm16_loop(TITLE_MUSIC)
+ title_train.stream=whole_pcm16_loop(TITLE_TRAIN)
  bed.stream=game.voice.clip("platform")
  bed.stream.loop=true
  steps.stream=game.voice.clip("step")
- if DisplayServer.get_name()!="headless":bed.play()
  ui()
  front()
 
+func whole_pcm16_loop(source: AudioStreamWAV) -> AudioStreamWAV:
+ var score: AudioStreamWAV=source.duplicate()
+ score.loop_mode=AudioStreamWAV.LOOP_FORWARD
+ score.loop_begin=0
+ score.loop_end=score.data.size()/(4 if score.stereo else 2)
+ return score
+
+func stop_title_mix():
+ if title_music_fade and title_music_fade.is_valid():title_music_fade.kill()
+ title_music.stop()
+ title_train.stop()
+ title_music.volume_db=-60.
+ title_train.volume_db=-60.
+
+func sync_title_mix():
+ if mode!="menu" or game.vol<-50:
+  stop_title_mix()
+  return
+ if DisplayServer.get_name()=="headless" or (title_music.playing and title_train.playing):return
+ title_music.volume_db=-46.
+ title_train.volume_db=-48.
+ title_music.play()
+ title_train.play()
+ title_music_fade=create_tween()
+ title_music_fade.tween_property(title_music,"volume_db",TITLE_MUSIC_GAIN_DB,.75)
+ title_music_fade.parallel().tween_property(title_train,"volume_db",TITLE_TRAIN_GAIN_DB,.75)
+
+func stop_dialogue():
+ if game.voice.has_method("stop_voice"):game.voice.stop_voice()
+ else:game.voice.stop()
+
 func silence():
+ stop_title_mix()
  menu.reel.release_cast()
  compartment.noise.stop()
- for audio in [bed,steps,fx]:
+ for audio in [bed,steps,fx,title_music,title_train]:
   audio.stop()
   audio.stream=null
 
@@ -323,14 +365,18 @@ func front():
  menu.open(0)
  menu.reel.display(menu.reel.current)
  yard.sun.hide()
- game.amb.volume_db=game.vol-4.
+ game.amb.volume_db=-80.
  status.text=""
  goal.text=""
  subtitle.text=""
- game.voice.stop()
+ stop_dialogue()
  fx.stop()
+ steps.stop()
+ game.knock.stop()
+ compartment.noise.stop()
+ bed.stop()
  bed.stream_paused=false
- bed.volume_db=-22 if game.vol>-50 else -80
+ sync_title_mix()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  for actor in crowd:actor.hide()
 
@@ -341,6 +387,7 @@ func prologue():
   return
  get_tree().set_meta("bulletin_seen",true)
  mode="news"
+ stop_title_mix()
  menu.hide()
  fade.color.a=0.
  age=0.
@@ -370,13 +417,22 @@ func start():
  remaining=26.
  danger=0.
  bed.volume_db=-9 if game.vol>-50 else -80
+ if not bed.playing and DisplayServer.get_name()!="headless":bed.play()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if auto else Input.MOUSE_MODE_CAPTURED
  for actor in crowd:actor.show()
  walkers(0.)
  say("alert","Диспетчер   /   Внимание! В Чите прорван периметр. Эвакуация с первого пути!",4.45)
 
 func say(id,line,seconds):
- game.voice.say(id)
+ if id=="alert" and game.voice.has_method("say_channel"):
+  game.voice.say_channel(id,"radio")
+ elif id=="last" and game.voice.has_method("say_at"):
+  game.voice.say_at(id,to_global(EXIT+Vector3.UP*1.47))
+ elif id in ["S01_02","S01_03","S01_05"] and crowd.size()>7 and game.voice.has_method("say_at"):
+  var actor= crowd[6] if id=="S01_02" else crowd[7]
+  game.voice.say_at(id,actor.global_position+Vector3.UP*1.05)
+ else:
+  game.voice.say(id)
  subtitle.text=line
  caption_time=seconds
 
@@ -396,7 +452,7 @@ func board():
 func finish(outside,story=false):
  leave_front()
  mode="end"
- game.voice.stop()
+ stop_dialogue()
  game.voice.stream_paused=false
  silence()
  for prop in background_trees:prop.show()
@@ -446,14 +502,14 @@ func input_event(e):
   game.voice.volume_db=-80 if game.vol<-50 else -2
   game.knock.volume_db=game.vol
   game.save_options()
-  bed.volume_db=-80 if game.vol<-50 else -22 if mode=="menu" else -9
+  bed.volume_db=-80 if game.vol<-50 or mode=="menu" else -9
   fx.volume_db=game.vol+5.
   steps.volume_db=game.vol
  if mode=="menu":
   if k==KEY_V:
-   game.amb.volume_db=game.vol-4.
+   game.amb.volume_db=-80.
+   sync_title_mix()
    menu.queue_redraw()
-  if k==KEY_F3:menu.preview()
   if k==KEY_ESCAPE:menu.back()
   if k in [KEY_UP,KEY_W]:select(menu_order[wrapi(menu_order.find(choice)-1,0,menu_order.size())])
   if k in [KEY_DOWN,KEY_S]:select(menu_order[wrapi(menu_order.find(choice)+1,0,menu_order.size())])
@@ -547,7 +603,7 @@ func walkers(dt):
 
 func lose(reason):
  mode="lost"
- game.voice.stop()
+ stop_dialogue()
  status.text=reason
  goal.text="R   повторить посадку       Esc   главное меню"
  subtitle.text=""
@@ -647,3 +703,4 @@ func advance(dt):
    finish(false,true)
    return
  yard.flakes.position=yard.to_local(eye.global_position)+Vector3.UP*3.
+

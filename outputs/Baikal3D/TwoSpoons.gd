@@ -75,7 +75,7 @@ func active_choice():
 
 func interrupt():
  if current!="" and g.voice.cue==current:
-  g.voice.stop()
+  g.voice.stop_voice()
   g.voice.stream_paused=false
  current=""
  remaining=0.
@@ -101,6 +101,18 @@ func once(tag,ids,where=-1,priority=2,finish="",slot=-1):
 func alive(n,slot):
  return w.people.has(n) and slot in w.wave.slots(n)
 
+func play_line(id:String,who:String):
+ # Only spatialize a visible and identified speaker. Recorded calls keep
+ # the authored Voice.say radio rules and general narration remains centered.
+ if who=="Санька" and g.car==TEA and not id in ["S02_09","S06_06"]:
+  var room=g.loaded.get(TEA)
+  if is_instance_valid(room):
+   var actor=room.get_node_or_null("Sanka")
+   if is_instance_valid(actor) and actor.visible:
+    g.voice.say_at(id,actor.global_position+Vector3.UP*1.31)
+    return
+ g.voice.say(id)
+
 func play_next(dt):
  if data.question!="":return
  while data.queue.size():
@@ -125,13 +137,13 @@ func play_next(dt):
   var id=q.ids.front()
   var line=bank[id]
   if current=="":
-   if g.voice.playing:return
+   if g.voice.speaking():return
    g.timer=0.
    g.info.text=""
    current=id
    speaker_slot=q.slot
-   remaining=line.duration+.16
-   g.voice.say(id)
+   play_line(id,line.who)
+   remaining=(g.voice.length_effect if g.voice.length_effect>0. else line.duration)+.16
    r.speaker=line.who
    subtitle=line.who+"    /    "+line.text
    if id in ["S02_04","S03_05","S11_12","S13_10","S13_11"]:
@@ -144,7 +156,7 @@ func play_next(dt):
    return
   remaining-=dt
   r.speaker_time=maxf(.1,remaining)
-  if remaining>0. or g.voice.playing:return
+  if remaining>0. or g.voice.speaking():return
   q.ids.pop_front()
   if id in ["S09_10","S09_13"]:data.flags["46"]=true
   if q.ids.is_empty():
@@ -211,7 +223,7 @@ func input_key(key):
   connect_air()
   return true
  if key==KEY_ENTER and current!="" and data.queue.size():
-  g.voice.stop()
+  g.voice.stop_voice()
   remaining=0.
   play_next(0.)
   return true

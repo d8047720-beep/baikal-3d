@@ -637,7 +637,8 @@ func command(e):
   requests.cycle()
   return true
  if key==KEY_I:
-  game.pause_page("ЧИТА II    /    ТАЛОН НА ДВОИХ\n\nАС–001      Дима и Кристина\n\n"+story.OUTCOMES[story.data.outcome]+"\n\nEsc     закрыть")
+  game.pause_page("ЧИТА II    /    ТАЛОН НА ДВОИХ\n\nАС–001      Дима и Кристина\n\n"+story.OUTCOMES[story.data.outcome]+"\n\nP   голосовое сообщение     •     Esc   закрыть")
+  game.phone_note.set_letter(game.modal.text)
   return true
  if key==KEY_J:
   requests.journal()

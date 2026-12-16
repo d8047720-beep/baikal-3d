@@ -64,6 +64,8 @@ func open(kind,task=null):
  if mode=="radio":
   receiver=g.loaded[14].get_node("Receiver")
   receiver.camera.make_current()
+  noise.bus=g.voice.route_bus("radio_fx")
+  g.voice.play_effect("radio_squelch")
   noise.stream=g.voice.clip("hiss")
   noise.volume_db=g.vol-8.
   if DisplayServer.get_name()!="headless":noise.play()
@@ -96,6 +98,7 @@ func close(success=false):
  noise.stop()
  noise.stream=null
  if kind=="radio":
+  if success:g.voice.play_effect("radio_confirm")
   g.cam.make_current()
   receiver=null
  g.cam.fov=original_fov

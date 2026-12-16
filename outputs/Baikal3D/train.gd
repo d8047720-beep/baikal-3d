@@ -10,14 +10,17 @@ var yard
 var lining
 var sleeper
 var player=CharacterBody3D.new()
+var journey_audio=preload("res://JourneyAudio.gd").new()
 var cam=Camera3D.new()
 var watch=preload("res://Watch.gd").new()
 var intro
 var voice=preload("res://Voice.gd").new()
+var phone_note=preload("res://PhoneNote.gd").new()
 var ride=preload("res://Ride.gd").new()
 var torch=SpotLight3D.new()
 var aim=RayCast3D.new()
 var hud=CanvasLayer.new()
+var spoken_line: Label
 var top:Label
 var tip:Label
 var info:Label
@@ -118,7 +121,10 @@ func talk():
  tea=power
  update_all()
  var lines=["Санька    /    «Тебе как всегда? Покрепче и без сахара?»","Дима    /    «Кристинка кладёт две ложки. Даже когда сахара на дне одна».","Санька    /    «Маяк на письме тоже она нарисовала?»","Дима    /    «Угу. Велела искать её на вокзале. В столовой, у батареи».","Санька    /    «Найдём, Дим. Давай пока чай не остыл»."]
- voice.say("tea"+str(talk_index%lines.size()))
+ var line_id="tea"+str(talk_index%lines.size())
+ if line_id in ["tea0","tea2","tea4"]:
+  speak_near(line_id,"Sanka",Vector3(1.0,1.30,1.96))
+ else:voice.say(line_id)
  announce(lines[talk_index%lines.size()],6)
  talk_index+=1
  if talk_index<=5:chapter.save()
@@ -137,6 +143,13 @@ const CREAM="afa48b"
 const WOOD="6c4633"
 const RED="823e31"
 const BLACK="141d1c"
+
+func speak_near(id,speaker,fallback=Vector3.ZERO):
+ var actor=loaded.get(car)
+ var visible_actor=actor.get_node_or_null(speaker) if is_instance_valid(actor) else null
+ var point=fallback if fallback!=Vector3.ZERO else Vector3(1.03,1.45,watch.center(car))
+ if is_instance_valid(visible_actor):point=visible_actor.global_position+Vector3.UP*1.25
+ voice.say_at(id,point)
 
 func paint(c):
  if not mats.has(c):
@@ -446,14 +459,14 @@ func platform_door():
 func pad_num(n):
  return "%02d"%n
 func door(n):
- var b=solid(Vector3(0,1.08,-9),Vector3(1.16,2.16,.06),"door")
+ var b=solid(Vector3(0,1.105,-9),Vector3(1.24,2.20,.06),"door")
  b.set_meta("n",n)
  doors[n]=b
  var mat=StandardMaterial3D.new()
  mat.albedo_color=Color("385449")
  mat.roughness=.54
  mat.metallic=.23
- mesh(b,Vector3.ZERO,Vector3(1.16,2.16,.067),mat)
+ mesh(b,Vector3.ZERO,Vector3(1.24,2.20,.067),mat)
  var rim=StandardMaterial3D.new()
  rim.albedo_color=Color("142023")
  mesh(b,Vector3(0,.4,0),Vector3(.62,.67,.085),rim)
@@ -763,6 +776,9 @@ func _ready():
  objective_line.add_theme_color_override("font_color",Color("eadbc4"))
  tip=label_at(0,439,1440,44,19)
  info=label_at(0,718,1440,75,20)
+ spoken_line=label_at(170,635,1100,72,21)
+ spoken_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ spoken_line.hide()
  label_at(700,385,40,40,21).text="·"
  modal=label_at(210,130,1020,550,25)
  var bg=StyleBoxFlat.new()
@@ -773,6 +789,9 @@ func _ready():
  modal.hide()
  hud.add_child(notebook)
  add_child(voice)
+ voice.bind_listener(player)
+ phone_note.setup(self)
+ add_child(phone_note)
  voice.volume_db=-2
  sound_start()
  add_child(watch)
@@ -780,12 +799,15 @@ func _ready():
  weather.start(self)
  roster.start(self)
  chapter.setup(self)
+ add_child(journey_audio)
+ journey_audio.bind(self)
  var cfg=ConfigFile.new()
  if cfg.load("user://options.cfg")==OK:
   watch.wave.low_flash=cfg.get_value("options","soft_light",false)
   character_quality=clampi(int(cfg.get_value("options","characters",1)),0,2)
   ride.enabled=cfg.get_value("options","sway",true)
   if not cfg.get_value("options","sound",true):switch_audio()
+ AudioServer.set_bus_mute(0,vol < -50)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("",0.)
  if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--bench" in OS.get_cmdline_user_args():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -849,7 +871,7 @@ func mix_rails(dt):
  if rail_bus=="":return
  var bus=AudioServer.get_bus_index(rail_bus)
  if bus<0:return
- var voice_active=voice.playing and not voice.stream_paused
+ var voice_active=voice.speaking() and not voice.stream_paused
  var level=-9. if voice_active else 0.
  if car==15:level-=1.5
  if car>=25:level+=1.
@@ -944,6 +966,7 @@ func enter_tunnel():
  announce("Впереди тоннель. Ложка в стакане перестаёт звенеть.",2.)
 
 func pause_page(title):
+ phone_note.letter_open=false
  hud.show()
  running=false
  voice.stream_paused=true
@@ -951,6 +974,7 @@ func pause_page(title):
  modal.text=title
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func resume_play():
+ phone_note.letter_open=false
  notebook.hide()
  voice.stream_paused=false
  hud.visible=ui_on
@@ -959,6 +983,8 @@ func resume_play():
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func save_options():
+ # Apply sound setting immediately to all game streams.
+ AudioServer.set_bus_mute(0,vol < -50)
  var cfg=ConfigFile.new()
  cfg.set_value("options","sound",vol>-50)
  cfg.set_value("options","sway",ride.enabled)
@@ -982,13 +1008,17 @@ func main_menu():
  chapter.halt()
  amb.stop()
  knock.stop()
- voice.stop()
+ voice.stop_voice()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  get_tree().call_deferred("reload_current_scene")
 
 func _input(e):
  if intro:
   intro.input_event(e)
+  return
+ if phone_note.input_event(e):return
+ if not running and phone_note.letter_open and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_P:
+  phone_note.open_note()
   return
  if watch.command(e):return
  if weather.shortcut(e):return
@@ -1064,7 +1094,8 @@ func letter():
   return
  got_letter=true
  chapter.save()
- pause_page("КРИСТИНА    /    ПИСЬМО\n\n«Дим, как приедешь, иди в столовую на вокзале.\nЯ тебе место займу. У батареи, как всегда».\n\nНа обороте — маяк, нарисованный красным карандашом.\n\nEsc   закрыть")
+ pause_page("КРИСТИНА    /    ПИСЬМО\n\n«Дим, как приедешь, иди в столовую на вокзале.\nЯ тебе место займу. У батареи, как всегда».\n\nНа обороте — маяк, нарисованный красным карандашом.\n\nP   голосовое сообщение     •     Esc   закрыть")
+ phone_note.set_letter(modal.text)
 func swallow():
  sips+=1
  chapter.save()
@@ -1144,7 +1175,7 @@ func interact():
     blanket=16
     update_room(16)
     chapter.save()
-   voice.say("warm" if blanket==16 else "berth")
+   speak_near("warm" if blanket==16 else "berth","Anna",Vector3(-1.03,1.46,watch.center(car)+3.6))
    announce("Анна   /   Спасибо, Дима. Место готово. Одного возьмём отдельно." if blanket==16 else "Анна   /   Синий плед из №17 нужен для изолятора.")
   "panel":
    if power:announce("Освещение в норме.")
@@ -1167,7 +1198,6 @@ func interact():
    if tunnel>0:return
    var body=aim.get_collider()
    if body:door_open[body.get_meta("n")]=1.7
-   effect(.72)
 
 func _physics_process(dt):
  if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
@@ -1198,6 +1228,7 @@ func _physics_process(dt):
  if seated or check:velocity_xz=desired
  player.velocity=Vector3(velocity_xz.x,-1.5,velocity_xz.y)
  player.move_and_slide()
+ journey_audio.movement(crouch,speed>4.)
  if watch.active:player.position.z=maxf(player.position.z,watch.center(watch.tail)-6.68)
  var next=clampi(roundi(15-player.position.z/watch.LENGTH),0,30)
  if car!=next:
@@ -1221,7 +1252,8 @@ func _physics_process(dt):
    # Never close the sliding panel through a crew member crossing the threshold.
    target=1.81 if roster.crossing(b.global_position.z) else 0.
   b.position.x=move_toward(was,target,dt*5.45)
-  if was==0 and target>0 and distance<5.:effect(.59)
+  if was==0 and target>0 and distance<9.:journey_audio.panel(b.global_position,true)
+  elif was>0 and b.position.x==0 and distance<9.:journey_audio.panel(b.global_position,false)
  bob+=dt*velocity_xz.length()*3.1
  cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
  var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
@@ -1254,6 +1286,7 @@ func _physics_process(dt):
  var worker=roster.find_actor(selected)
  if worker:prompts[selected]="Поговорить   •   "+worker.title
  if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
+ if watch.active and selected in ["orlov","route"]:prompts[selected]=watch.requests.prompt(selected)
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="letter" and watch.active:prompts.letter="Открыть журнал рейса"
  if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"
@@ -1329,7 +1362,7 @@ func shutdown():
  if intro:
   intro.pause=true
   intro.silence()
- voice.stop()
+ voice.stop_voice()
  voice.stream=null
  running=false
  amb.stop()
@@ -1343,7 +1376,7 @@ func _exit_tree():
  var idx=AudioServer.get_bus_index(rail_bus) if rail_bus!="" else -1
  if idx>0:AudioServer.remove_bus(idx)
  if is_instance_valid(chapter):chapter.halt()
- voice.stop()
+ voice.stop_voice()
  voice.stream=null
  amb.stop()
  knock.stop()
@@ -1351,9 +1384,30 @@ func _exit_tree():
  knock.stream=null
 
 var mood=0.
+func update_spoken_line():
+ if not is_instance_valid(spoken_line):return
+ if intro!=null or not ui_on or voice.left<=0. or voice.stream_paused or not hud.visible:
+  spoken_line.hide()
+  return
+ if phone_note.active or (watch.active and watch.story.visible):
+  spoken_line.hide()
+  return
+ var row=voice.pack.get(voice.stable_cue,{})
+ if not row is Dictionary:
+  spoken_line.hide()
+  return
+ var line=str(row.get("text",""))
+ if line.is_empty() or (timer>0. and str(info.text).contains(line)):
+  spoken_line.hide()
+  return
+ spoken_line.text=str(row.get("speaker",""))+"   /   "+line
+ spoken_line.show()
+
 func _process(_delta):
+ update_spoken_line()
  mix_rails(_delta)
  weather.tick(_delta)
+ journey_audio.tick(_delta)
  if intro:
   intro.advance(_delta)
   return
@@ -1362,7 +1416,9 @@ func _process(_delta):
  chapter.advance(_delta)
  if chapter.mode!="":return
  if yard and yard.active:
-  if running:yard.walk(_delta)
+  if running:
+   yard.walk(_delta)
+   journey_audio.movement(Input.is_physical_key_pressed(KEY_CTRL),Input.is_physical_key_pressed(KEY_SHIFT),yard.view.global_position)
   return
  if "--crew-film" in OS.get_cmdline_user_args() and frames>0 and frames%104>=16 and frames%104<96:
   var image=get_viewport().get_texture().get_image()
