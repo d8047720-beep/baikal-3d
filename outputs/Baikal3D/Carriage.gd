@@ -172,8 +172,8 @@ static func curtain(g,room,side,z,med):
  material.cull_mode=BaseMaterial3D.CULL_DISABLED
  curtain.material_override=material
  curtain.position=Vector3(side*1.63,2.22,z-1.11)
- curtain.set_meta("drape",z+side)
  room.add_child(curtain)
+ register_sway(room,curtain,z+side,false)
  g.box(Vector3(side*1.63,2.25,z),Vector3(.032,2.34,.032),g.BRASS,1,Vector3(PI/2,0,0))
  for j in 7:g.box(curtain.position+Vector3(0,.016,.119*j*reach),Vector3(.024,.092,.03),g.DARK)
 
@@ -181,7 +181,7 @@ static func strap(g,s,z):
  var node=Node3D.new()
  g.root.add_child(node)
  node.position=Vector3(s*1.32,2.36,z)
- node.set_meta("strap",z*.35+s)
+ register_sway(g.root,node,z*.35+s,true)
  g.mesh(node,Vector3(0,-.106,0),Vector3(.03,.213,.042),g.paint("613e27"))
  var ring=MeshInstance3D.new()
  ring.mesh=TorusMesh.new()
@@ -194,10 +194,21 @@ static func strap(g,s,z):
  ring.rotation.x=PI*.5
  ring.position.y=-.278
 
+# Both decorations are permanent direct children of the streamed room.
+# The room owns the ordered index and frees it with those children.
+static func register_sway(room:Node3D,child:Node3D,phase:float,is_strap:bool):
+ if not room.has_meta(&"carriage_sway"):room.set_meta(&"carriage_sway",[])
+ var entries:Array=room.get_meta(&"carriage_sway")
+ entries.append([child,phase,is_strap])
+
 static func sway(g):
- for child in g.loaded[g.car].get_children():
-  if child.has_meta("drape"):child.rotation.z=.034*sin(g.ride.time*1.82+child.get_meta("drape"))+.026*g.ride.sway
-  if child.has_meta("strap"):
-   var phase=child.get_meta("strap")
+ var room:Node3D=g.loaded[g.car]
+ if not room.has_meta(&"carriage_sway"):return
+ var entries:Array=room.get_meta(&"carriage_sway")
+ for entry in entries:
+  var child:Node3D=entry[0]
+  var phase:float=entry[1]
+  if entry[2]:
    child.rotation.z=.092*sin(g.ride.time*2.2+phase)+.055*g.ride.sway
    child.rotation.x=.037*g.ride.shock
+  else:child.rotation.z=.034*sin(g.ride.time*1.82+phase)+.026*g.ride.sway

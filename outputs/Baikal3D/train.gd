@@ -1715,8 +1715,8 @@ func _physics_process(dt):
  pines.position.z=player.position.z
  for t in pines.get_children():
   if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13*watch.station.speed,-36,36)
- top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if watch.active and chapter.stopped else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
- top.text+="       •       "+weather.label()
+ var route_header="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if watch.active and chapter.stopped else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")+"       •       "+weather.label()
+ if top.text!=route_header:top.text=route_header
  if camera_turn_pending or not stick.is_zero_approx():aim.force_raycast_update()
  update_aim_selection()
  var prompts={"sleep":"Тихон  •  пассажир  /  Тихо позвать","sugar":"Сахарница","sanka":"Санька  •  попутчик  /  Поговорить","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Анна  •  медик  /  Связаться","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}

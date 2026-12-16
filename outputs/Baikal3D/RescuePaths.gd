@@ -60,14 +60,14 @@ func path(a,b):
 
 func advance(unit,dest,dt,pace):
  unit.plan-=dt
- if unit.plan<=0. or unit.route.is_empty():
+ if unit.plan<=0. or unit.route_cursor>=unit.route.size():
   unit.route=path(unit.pos,dest)
   unit.plan=.45+unit.id%4*.04
-  if unit.route.size()>1:unit.route.pop_front()
+  unit.route_cursor=1 if unit.route.size()>1 else 0
  var left=pace*dt
- while left>0. and unit.route.size():
-  var goal=unit.route.front()
+ while left>0. and unit.route_cursor<unit.route.size():
+  var goal=unit.route[unit.route_cursor]
   var d=unit.pos.distance_to(goal)
   unit.pos=unit.pos.move_toward(goal,left)
   left-=d
-  if left>=0.:unit.route.pop_front()
+  if left>=0.:unit.route_cursor+=1

@@ -50,6 +50,7 @@ var puff_velocities:=PackedVector3Array()
 var puff_history:=0
 var breath_time=0.
 var arms={}
+var arm_ik={}
 var attention=0.
 var gaiter=Node3D.new()
 const TABLE=Vector3(.022,.911,.667)
@@ -221,6 +222,11 @@ func setup(builder,actor):
   for part in ["UpperArm","Forearm","Hand"]:
    links.append(skeleton.get_bone_global_rest(joints[part+side]).origin)
   arms[side]=links
+  var upper:Vector3=links[1]-links[0]
+  var lower:Vector3=links[2]-links[1]
+  var upper_len:float=upper.length()
+  var lower_len:float=lower.length()
+  arm_ik[side]=[upper.normalized(),lower.normalized(),absf(upper_len-lower_len)+.001,upper_len+lower_len-.001,upper.length_squared(),lower.length_squared()]
  if "--portraits" in OS.get_cmdline_user_args():print(name," ",clip," ",joints.keys())
 
 func pose(bone,rot):
@@ -303,18 +309,16 @@ func orient(bone,q):
  skeleton.set_bone_pose_rotation(i,parent.basis.get_rotation_quaternion().inverse()*q*axes[bone])
 
 func reach_arm(side,target,pole,hand_q):
- var links=arms[side]
+ var rig:Array=arm_ik[side]
  var a=skeleton.get_bone_global_pose(joints["UpperArm"+side]).origin
- var upper=links[1]-links[0]
- var lower=links[2]-links[1]
  var delta=target-a
  var direction=delta.normalized()
- var length=clampf(delta.length(),absf(upper.length()-lower.length())+.001,upper.length()+lower.length()-.001)
- var along=(upper.length_squared()-lower.length_squared()+length*length)/(2.*length)
+ var length=clampf(delta.length(),rig[2],rig[3])
+ var along=(rig[4]-rig[5]+length*length)/(2.*length)
  var bend=(pole-a).slide(direction).normalized()
- var elbow=a+direction*along+bend*sqrt(maxf(0.,upper.length_squared()-along*along))
- orient("UpperArm"+side,Quaternion(upper.normalized(),(elbow-a).normalized()))
- orient("Forearm"+side,Quaternion(lower.normalized(),(a+direction*length-elbow).normalized()))
+ var elbow=a+direction*along+bend*sqrt(maxf(0.,rig[4]-along*along))
+ orient("UpperArm"+side,Quaternion(rig[0],(elbow-a).normalized()))
+ orient("Forearm"+side,Quaternion(rig[1],(a+direction*length-elbow).normalized()))
  orient("Hand"+side,hand_q)
 
 func setup_breath():

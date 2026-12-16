@@ -5,6 +5,7 @@ const AFTER_REPORT=240.
 const INTRO=10.
 const LIMIT=120.
 const PHASES=[[0.,20.,6],[20.,50.,10],[50.,80.,14],[80.,105.,16],[105.,120.,14]]
+const LANES=[-.55,.55,0.]
 const RESERVES=[24,27,29,30]
 const BOX=[24,52,13]
 const CALLS=[
@@ -320,8 +321,9 @@ func passenger(n,i):
 
 func slots(n):
  var result=[]
- for i in w.people[n]+missing.get(n,[]).size():
-  if i not in missing.get(n,[]):result.append(i)
+ var missing_slots=missing.get(n,[])
+ for i in w.people[n]+missing_slots.size():
+  if i not in missing_slots:result.append(i)
  return result
 
 # A single contact per coach. A killed or driven-off attacker releases its victim.
@@ -384,7 +386,7 @@ func advance(dt):
   var step=t.speed*dt
   var x=t.x
   var z=t.z
-  var lane=[-.55,.55,0.][t.id%3]
+  var lane=LANES[t.id%3]
   var biting=victim==null and distance<1.24
   t.rise=maxf(0.,t.rise-dt)
   if t.stun<=0 and t.rise<=0:
@@ -405,7 +407,9 @@ func advance(dt):
     x=move_toward(x,lerpf(clampf(target.x,-.82,.82),lane,smoothstep(1.,3.,absf(heading.z))),step)
   var row=floori(t.z)
   for k in range(row-1,row+2):
-   for other in buckets.get(k,[]):
+   var neighbors=buckets.get(k)
+   if neighbors==null:continue
+   for other in neighbors:
     if other.id==t.id:continue
     var away=Vector2(x-other.x,z-other.z)
     var d=away.length()

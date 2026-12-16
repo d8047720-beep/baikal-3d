@@ -245,7 +245,7 @@ func embark():
 func unit(pos,id,enemy):
  var actor=w.person(p,id+32 if not enemy else id+120,enemy)
  actor.move_runner(0.,pos,Vector3.BACK,p.walker.position,false)
- return {"pos":pos,"actor":actor,"id":id,"route":[],"plan":0.,"hp":92,"stun":0.,"bite":.6}
+ return {"pos":pos,"actor":actor,"id":id,"route":[],"route_cursor":0,"plan":0.,"hp":92,"stun":0.,"bite":.6}
 
 func direction(pos):
  var to=p.walker.basis.inverse()*(pos-p.walker.position)
@@ -463,6 +463,7 @@ func battle(dt,here):
   pending+=8
   speak("Danger")
  if pending:spawn()
+ var blockers=enemies+people
  hurt=maxf(0.,hurt-dt)
  danger=0.
  for a in enemies:
@@ -475,7 +476,7 @@ func battle(dt,here):
   if d<6.:danger=1.
   if d>1.08 and a.stun<=0.:
    nav.advance(a,dest,dt,(2.43 if finale else 1.74 if found else 1.26)+.14*(a.id%4))
-   separate(a,enemies+people)
+   separate(a,blockers)
   elif d<1.38 and a.bite<=0. and hurt<=0. and clear_line(a.pos,here):
    w.health=maxi(0,w.health-12)
    hurt=.85
