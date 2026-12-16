@@ -2,6 +2,8 @@
 
 [Актуальные исходники и запуск в Godot 4.5.1](outputs/Baikal3D/LOCAL_UPDATE.md). Старый ZIP ниже не пересобирался для этого обновления.
 
+[Прослушивание полного каталога 545 реплик (Windows)](VoicePreview/README.md).
+
 [Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео меню](outputs/DeathTrain.mp4) · [Вступление · 2 мин 48 с](outputs/BlackVein.mp4) · [История мира](outputs/BlackVein.md)
 
 ![Death Train](outputs/DeathTrain.png)
