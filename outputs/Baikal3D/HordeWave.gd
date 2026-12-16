@@ -17,6 +17,7 @@ const CALLS=[
  "Прорыв в тридцатом! Всем постам — тревога!"]
 var w
 var g
+const CREATURE_POSE := preload("res://CreaturePose.gd")
 var state=IDLE
 var done=false
 var clock=0.
@@ -433,11 +434,13 @@ func advance(dt):
   t.anim+=dt
   if not fresh and distance>8 and t.anim<.073:continue
   t.actor.move_runner(0. if fresh else t.anim,Vector3(t.x,0,t.z),heading,target,false)
+  var visual_dt:=float(t.anim)
   t.anim=0.
   if t.rise>0:
    t.actor.position.y-=1.85*smoothstep(0.,.75,t.rise)
   var strike=.54+.42*sin(t.phase*5.) if victim!=null else 1.-smoothstep(.15,.66,t.bite) if biting else 0.
   t.actor.strike_pose(strike,t.stun/.38)
+  CREATURE_POSE.overlay_actor(t.actor,visual_dt,strike,t.stun/.38)
   var glow=t.actor.get_node_or_null("InfectedGlow")
   if glow:glow.visible=distance<5. and t.id%2==0
 

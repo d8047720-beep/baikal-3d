@@ -8,6 +8,13 @@ var facing=false
 var gait=1.
 var growl=AudioStreamPlayer3D.new()
 var game
+var rig: Skeleton3D
+var visual_angles: Dictionary = {}
+var plant_positions: Dictionary = {}
+var plant_previous_phase: Dictionary = {}
+var visual_turn_lag := 0.
+var visual_clip := ""
+var visual_saved: Dictionary = {}
 
 func build(parent,kind):
  variant=kind
@@ -25,6 +32,7 @@ func build(parent,kind):
  body.scale=Vector3(2.57,2.2,2.26) if kind==0 else Vector3(1.59,1.72,1.6)
  gait=.77 if kind==0 else 1.02
  player=body.find_children("*","AnimationPlayer",true,false)[0]
+ rig=body.find_children("*","Skeleton3D",true,false)[0]
  player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  for clip in ["Stalk","Breathe"]:
   player.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
@@ -86,6 +94,9 @@ func silence_giant():
  growl.stream=null
 
 func pursue(dt,dest):
+ # Replay calls player.advance() directly, never this gameplay presentation path.
+ _restore_presentation()
+ var old_yaw:=float(rotation.y)
  growl.volume_db=game.vol
  var delta_pos=dest-position
  delta_pos.y=0.
@@ -109,4 +120,88 @@ func pursue(dt,dest):
    position.x=maxf(4.95 if variant==0 else 4.26,position.x)
   else:play("Breathe")
  player.advance(dt)
+ if dt>0. and game.intro==null:_follow_presentation(dt,wrapf(rotation.y-old_yaw,-PI,PI))
  return dist<3.35
+
+## Cosmetic post-mixer corrections. The world position, state timing, and all four authored assets are untouched.
+func _follow_presentation(dt:float,yaw_step:float) -> void:
+ if not is_instance_valid(rig):return
+ var now:=str(player.current_animation)
+ var d:=clampf(dt,.001,.12)
+ if now!=visual_clip:
+  visual_clip=now
+  plant_positions.clear()
+  plant_previous_phase.clear()
+ var bearing:=clampf(yaw_step/d*.072,-.14,.14)
+ visual_turn_lag=lerpf(visual_turn_lag,bearing,1.-exp(-d*5.8))
+ if now not in ["Stalk","Breathe"]:
+  # Legacy Lunge/Howl clip silhouettes and authored cues do not get additive treatment.
+  return
+ var phase:=player.current_animation_position/maxf(.001,player.current_animation_length)
+ var asymmetry:=.78 if variant==0 else 1.0
+ var wave:=sin(TAU*phase)*asymmetry
+ var incl:=cos(TAU*phase)
+ _turn_bone("chest",Vector3(.024*wave,-visual_turn_lag*.39,.046*wave if now=="Stalk" else .019*wave))
+ _turn_bone("neck",Vector3(-.018*wave,-visual_turn_lag*.21,-.022*wave))
+ _turn_bone("skull",Vector3(.014*incl,visual_turn_lag*.32,-.022*wave))
+ if now=="Stalk":
+  for label in ["L","R"]:
+   var offset:=0. if label=="L" else .5
+   var limb_phase:=fposmod(phase+offset,1.)
+   if limb_phase>=.50:
+    plant_positions.erase(label)
+    plant_previous_phase[label]=limb_phase
+    continue
+   _settle_foot(label,limb_phase)
+
+func _turn_bone(label:String,angles:Vector3) -> void:
+ var i:=rig.find_bone(label)
+ if i<0:return
+ if not visual_angles.has(label):
+  visual_angles[label]=rig.get_bone_global_rest(i).basis.orthonormalized().get_rotation_quaternion()
+ var axis:Quaternion=visual_angles[label]
+ _save_native(i)
+ var native:=rig.get_bone_pose_rotation(i)
+ rig.set_bone_pose_rotation(i,(native*axis.inverse()*Quaternion.from_euler(angles)*axis).normalized())
+
+func _settle_foot(label:String,phase:float) -> void:
+ var foot:=rig.find_bone("foot"+label)
+ var hock:=rig.find_bone("hock"+label)
+ if foot<0 or hock<0:return
+ var actual:=rig.to_global(rig.get_bone_global_pose(foot).origin)
+ var old_phase:=float(plant_previous_phase.get(label,phase))
+ plant_previous_phase[label]=phase
+ if not plant_positions.has(label) or old_phase>phase:
+  plant_positions[label]=actual
+  return
+ var world_error:Vector3=plant_positions[label]-actual
+ # Leave authored floor height and foot pitch intact; release over the final quarter of support.
+ world_error.y=0.
+ var soft:=smoothstep(.015,.092,phase)*(1.-smoothstep(.37,.50,phase))
+ var delta:Vector3=world_error.limit_length(.18 if variant==0 else .14)*soft
+ if delta.length_squared()<.0000001:return
+ # Spread at most a small correction over the digitigrade lower chain; no leg rewrites.
+ _translate_visual(hock,delta*.59)
+ _translate_visual(foot,delta*.41)
+
+func _translate_visual(bone:int,offset_world:Vector3) -> void:
+ var parent:=rig.get_bone_parent(bone)
+ if parent<0:return
+ _save_native(bone)
+ var global_parent:=rig.get_bone_global_pose(parent)
+ var delta:Vector3=global_parent.basis.inverse()*(rig.global_basis.inverse()*offset_world)
+ rig.set_bone_pose_position(bone,rig.get_bone_pose_position(bone)+delta)
+ 
+func _save_native(bone:int) -> void:
+ if not visual_saved.has(bone):
+  visual_saved[bone]=[rig.get_bone_pose_position(bone),rig.get_bone_pose_rotation(bone)]
+
+func _restore_presentation() -> void:
+ if visual_saved.is_empty() or not is_instance_valid(rig):return
+ # Some imported position tracks are constant and the mixer does not reapply them.
+ # Restoring the pre-layer pose avoids offset buildup even on clips with constant joints.
+ for bone in visual_saved:
+  var native:Array=visual_saved[bone]
+  rig.set_bone_pose_position(bone,native[0])
+  rig.set_bone_pose_rotation(bone,native[1])
+ visual_saved.clear()

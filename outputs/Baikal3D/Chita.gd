@@ -5,6 +5,28 @@ const START=Vector3(6.6,.95,17.4)
 const GOLD="ffc36d"
 const IRON="30363c"
 const BRICK="784940"
+# Roles follow the visible actor slots, not the generated character mesh.
+# Slots 8–10 are infected and deliberately never offer dialogue.
+const STATION_CAST=[
+ ["Любовь","Мать Вити; ищет ребёнка","S01_06","Красная шапка! Кто видел девочку в красной шапке?"],
+ ["Витя","Пассажир","S01_07","Она у меня! Мам, сюда, сюда!"],
+ ["Галина","Дежурная по станции","ST01_02","Не задерживайтесь. Вагон с жёлтой дверью дальше по перрону."],
+ ["Лида","Пассажирка","ST01_03","Я оставила чемодан у лавки. Там ничего важнее билета."],
+ ["Аркадий","Носильщик на перроне","ST01_04","Край перрона не видно. Держитесь ближе к вагонам."],
+ ["Степан","Пассажир","ST01_05","Соседку уже посадили. Теперь мне бы до двери дойти."],
+ ["Соня","Пассажирка","",""],
+ ["Анатолий","Проводник; помогает Соне","",""]]
+var station_voice=AudioStreamPlayer3D.new()
+var station_hint:Label
+var station_caption:Label
+var station_target=-1
+var station_speaker=-1
+var station_seconds=0.
+var station_heard={}
+const STORY_GESTURES=preload("res://StoryGestures.gd")
+var station_gesture_mix:Dictionary={}
+var station_gesture_mouth:Dictionary={}
+var station_gesture_target:Dictionary={}
 var game
 var car
 var yard
@@ -41,6 +63,7 @@ var goal
 var subtitle
 var fade
 var caption_time=0.
+var postroll_bridge:TextureRect
 var bed=AudioStreamPlayer.new()
 var steps=AudioStreamPlayer.new()
 var fx=AudioStreamPlayer.new()
@@ -49,6 +72,10 @@ var title_train=AudioStreamPlayer.new()
 var title_music_fade: Tween
 const TITLE_MUSIC_GAIN_DB=2.0
 const TITLE_TRAIN_GAIN_DB=-9.0
+const PLATFORM_BED_DB=-18.
+const PLATFORM_DUCK_DB=-27.
+const PLATFORM_FX_TRIM_DB=-6.
+const PLATFORM_STEPS_TRIM_DB=-8.
 var TITLE_TRAIN=AudioStreamWAV.load_from_file("res://audio/menu_train.wav")
 var TITLE_MUSIC=AudioStreamWAV.load_from_file("res://audio/menu_score.wav")
 var warm
@@ -226,6 +253,10 @@ func ui():
  goal=text_at(layer,"",48,79,1280,40,20,GOLD)
  subtitle=text_at(layer,"",0,680,1440,96,26,"ffffff",true)
  subtitle.add_theme_constant_override("outline_size",6)
+ station_hint=text_at(layer,"",0,555,1440,38,19,GOLD,true)
+ station_hint.add_theme_constant_override("outline_size",5)
+ station_caption=text_at(layer,"",0,615,1440,48,21,"ffdda6",true)
+ station_caption.add_theme_constant_override("outline_size",5)
  fade=ColorRect.new()
  fade.size=menu.size
  fade.color=Color.BLACK
@@ -307,7 +338,13 @@ func build(g):
   var actor=preload("res://Runner.gd").new()
   actor.spawn(self,i,i>=8)
   crowd.append(actor)
- for sound in [bed,steps,fx,title_music,title_train]:add_child(sound)
+  if i<STATION_CAST.size():actor.set_meta("station_role",STATION_CAST[i][0])
+ for sound in [bed,steps,fx,title_music,title_train,station_voice]:add_child(sound)
+ station_voice.name="StationConversation"
+ station_voice.unit_size=3.
+ station_voice.max_distance=12.
+ station_voice.attenuation_filter_cutoff_hz=4000.
+ if game.voice.has_method("route_bus"):station_voice.bus=game.voice.route_bus("near")
  title_music.name="TitleMusic"
  title_train.name="TitleTrain"
  title_music.stream=whole_pcm16_loop(TITLE_MUSIC)
@@ -346,6 +383,7 @@ func sync_title_mix():
  title_music_fade.parallel().tween_property(title_train,"volume_db",TITLE_TRAIN_GAIN_DB,.75)
 
 func stop_dialogue():
+ clear_station_speech()
  if game.voice.has_method("stop_voice"):game.voice.stop_voice()
  else:game.voice.stop()
 
@@ -358,6 +396,8 @@ func silence():
   audio.stream=null
 
 func front():
+ remove_postroll_bridge()
+ clear_station_speech()
  mode="menu"
  age=0.
  pause=false
@@ -396,7 +436,14 @@ func prologue():
  bulletin=preload("res://Bulletin.gd").new()
  bulletin.begin(self)
 
-func start():
+func remove_postroll_bridge():
+ if postroll_bridge!=null:
+  postroll_bridge.hide()
+  postroll_bridge.queue_free()
+  postroll_bridge=null
+
+func start(bridge_texture:Texture2D=null):
+ remove_postroll_bridge()
  if bulletin:
   bulletin.stop()
   bulletin=null
@@ -409,23 +456,42 @@ func start():
  pos=START
  yaw=.112
  pitch=-.078
+ # The current camera is painted immediately, even when the video finishes mid-frame.
+ eye.position=pos+Vector3(0,1.61,0)
+ eye.rotation=Vector3(pitch,yaw,0)
+ yard.flakes.position=yard.to_local(eye.global_position)+Vector3.UP*3.
+ fade.color.a=1. if bridge_texture==null else 0.
+ if bridge_texture!=null:
+  postroll_bridge=TextureRect.new()
+  postroll_bridge.texture=bridge_texture
+  postroll_bridge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  postroll_bridge.size=menu.size
+  postroll_bridge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  layer.add_child(postroll_bridge)
+  # Draw over the 3D world, below gameplay captions and prompts.
+  layer.move_child(postroll_bridge,3)
  distance=0.
  foot=0.
  pause=false
  last_call=false
  near=false
+ clear_station_speech()
+ station_heard.clear()
+ station_gesture_mix.clear()
+ station_gesture_mouth.clear()
+ station_gesture_target.clear()
  remaining=26.
  danger=0.
- bed.volume_db=-9 if game.vol>-50 else -80
+ bed.volume_db=PLATFORM_DUCK_DB if game.vol>-50 else -80
  if not bed.playing and DisplayServer.get_name()!="headless":bed.play()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if auto else Input.MOUSE_MODE_CAPTURED
  for actor in crowd:actor.show()
  walkers(0.)
- say("alert","Диспетчер   /   Внимание! В Чите прорван периметр. Эвакуация с первого пути!",4.45)
+ say("alert","Диктор вокзала   /   Внимание! В Чите прорван периметр. Эвакуация с первого пути!",4.40)
 
 func say(id,line,seconds):
  if id=="alert" and game.voice.has_method("say_channel"):
-  game.voice.say_channel(id,"radio")
+  game.voice.say_channel("CHITA_PA_ALERT","station_pa")
  elif id=="last" and game.voice.has_method("say_at"):
   game.voice.say_at(id,to_global(EXIT+Vector3.UP*1.47))
  elif id in ["S01_02","S01_03","S01_05"] and crowd.size()>7 and game.voice.has_method("say_at"):
@@ -438,11 +504,12 @@ func say(id,line,seconds):
 
 func sound(id):
  fx.stream=game.voice.clip(id)
- fx.volume_db=game.vol+5.
+ fx.volume_db=game.vol+PLATFORM_FX_TRIM_DB
  if DisplayServer.get_name()!="headless":fx.play()
 
 func board():
  if not near or mode!="run":return
+ clear_station_speech()
  mode="boarding"
  age=0.
  goal.text=""
@@ -450,6 +517,7 @@ func board():
  say("last","Проводник   /   Давай руку! Всё, закрываю!",2.3)
 
 func finish(outside,story=false):
+ remove_postroll_bridge()
  leave_front()
  mode="end"
  stop_dialogue()
@@ -485,6 +553,7 @@ func input_event(e):
     game.switch_audio()
     game.amb.volume_db=-80
     bulletin.audio.volume_db=0 if game.vol>-50 else -80
+    bulletin.set_film_muted(game.vol<-50)
   return
  if mode=="menu" and menu.browsing:
   menu.browse_input(e)
@@ -502,9 +571,11 @@ func input_event(e):
   game.voice.volume_db=-80 if game.vol<-50 else -2
   game.knock.volume_db=game.vol
   game.save_options()
-  bed.volume_db=-80 if game.vol<-50 or mode=="menu" else -9
-  fx.volume_db=game.vol+5.
-  steps.volume_db=game.vol
+  if mode in ["run","boarding","lost"]:
+   bed.volume_db=-80. if game.vol<-50 else (-29. if mode=="lost" else PLATFORM_DUCK_DB if game.voice.left>.04 else PLATFORM_BED_DB)
+  else:bed.volume_db=-80.
+  fx.volume_db=game.vol+PLATFORM_FX_TRIM_DB
+  steps.volume_db=game.vol+PLATFORM_STEPS_TRIM_DB
  if mode=="menu":
   if k==KEY_V:
    game.amb.volume_db=-80.
@@ -528,6 +599,7 @@ func input_event(e):
    game.voice.stream_paused=pause
    bed.stream_paused=pause
    fx.stream_paused=pause
+   station_voice.stream_paused=pause
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if pause else Input.MOUSE_MODE_CAPTURED
    if pause:
     status.text="ПАУЗА    /    ЧИТА II"
@@ -538,7 +610,96 @@ func input_event(e):
     fx.stream_paused=false
     front()
   elif k in [KEY_ENTER,KEY_KP_ENTER]:finish(false,true)
-  elif k==KEY_E:board()
+  elif k==KEY_E:
+   if near:board()
+   else:hear_station_actor()
+
+func clear_station_speech():
+ station_target=-1
+ station_speaker=-1
+ station_seconds=0.
+ station_voice.stop()
+ station_voice.stream_paused=false
+ station_voice.stream=null
+ if station_hint!=null:station_hint.text=""
+ if station_caption!=null:station_caption.text=""
+
+func focused_station_actor() -> int:
+ if mode!="run" or pause or near or danger>0. or auto:return -1
+ var chosen=-1
+ var best=.35
+ var forward:Vector3=-eye.global_basis.z
+ for i in mini(STATION_CAST.size(),crowd.size()):
+  var actor=crowd[i]
+  if not actor.visible:continue
+  var focus:Vector3=actor.global_position+Vector3.UP*1.25
+  var offset:Vector3=focus-eye.global_position
+  var dist=offset.length()
+  if dist>4.6 or dist<.1 or not eye.is_position_in_frustum(focus):continue
+  var score=forward.dot(offset/dist)-dist*.062
+  if score>best:
+   chosen=i
+   best=score
+ return chosen
+
+func hear_station_actor() -> bool:
+ var i=focused_station_actor()
+ if i<0 or station_seconds>0. or STATION_CAST[i][2]=="" or station_heard.has(i):return false
+ var role=STATION_CAST[i]
+ station_heard[i]=true
+ station_speaker=i
+ station_voice.stop()
+ station_voice.global_position=crowd[i].global_position+Vector3.UP*1.3
+ station_voice.stream=game.voice.clip(role[2])
+ station_seconds=clampf(station_voice.stream.get_length()+.15 if station_voice.stream!=null else 3.2,1.7,8.)
+ station_caption.text="%s  /  %s"%[role[0],role[3]]
+ # Independent local emitter: never interrupts the station alert, Sonya,
+ # conductor, or boarding cue in the main dialogue player.
+ if station_voice.stream!=null and DisplayServer.get_name()!="headless":station_voice.play()
+ return true
+
+func update_station_actor(dt):
+ station_seconds=maxf(0.,station_seconds-dt)
+ if station_speaker>=0:
+  var actor=crowd[station_speaker]
+  if station_seconds<=0. or not actor.visible:
+   station_voice.stop()
+   station_voice.stream=null
+   station_speaker=-1
+   station_seconds=0.
+   station_caption.text=""
+  else:
+   station_voice.global_position=actor.global_position+Vector3.UP*1.3
+   var main_busy=game.voice.speaking() if game.voice.has_method("speaking") else game.voice.playing
+   station_voice.volume_db=-80. if game.vol< -50. else -14. if main_busy else -3.
+ station_target=focused_station_actor()
+ if station_target<0:
+  station_hint.text=""
+  return
+ var role=STATION_CAST[station_target]
+ var hint="    •    E  услышать" if role[2]!="" and not station_heard.has(station_target) and station_seconds<=0. else ""
+ station_hint.text="%s    ·    %s%s"%[role[0],role[1],hint]
+
+func update_story_gesture(i:int,actor:Node3D,dt:float)->void:
+ if i>=STATION_CAST.size():return
+ var live_local:bool=station_speaker==i and station_seconds>0.
+ # Only exact point-source platform cues; PA/boarding and out-of-frame Sanka have no mouth on these actors.
+ var cue:=str(game.voice.cue)
+ var live_script:bool=game.voice.left>0. and game.voice.stream!=null and not game.voice.stream_paused and ((i==6 and cue=="S01_02") or (i==7 and cue in ["S01_03","S01_05"]))
+ var weight:=float(station_gesture_mix.get(i,0.0))
+ if not live_local and not live_script and weight<=.0001:return
+ var voice_move:=0.
+ if live_local:
+  voice_move=STORY_GESTURES.local_voice_movement(station_voice)
+ elif live_script:
+  voice_move=float(game.voice.mouth())
+ if live_local or live_script:station_gesture_target[i]=eye.global_position
+ weight=lerpf(weight,1.0 if live_local or live_script else 0.,1.-exp(-dt*(6.2 if live_local or live_script else 4.5)))
+ station_gesture_mix[i]=weight
+ var phoneme:=lerpf(float(station_gesture_mouth.get(i,0.)),voice_move,1.-exp(-dt*12.))
+ station_gesture_mouth[i]=phoneme
+ var focus:Vector3=station_gesture_target.get(i,eye.global_position)
+ STORY_GESTURES.station_listener(actor,focus,weight,phoneme,sin(float(actor.clock)*1.76+float(i)*.97))
 
 func walkers(dt):
  for i in crowd.size():
@@ -589,17 +750,18 @@ func walkers(dt):
    actor.visible=age<11.8
    dir=Vector3(-1,0,-1) if i==6 else Vector3(1,0,1)
   if not actor.visible:continue
-  actor.move_runner(dt,Vector3(x,0,z),dir,pos)
+  var reach:=0.0
   if i in [6,7] and age>=7.6:
-   var reach=smoothstep(7.6,8.4,age)*(1.-smoothstep(9.8,11.1,age))
-   actor.position.y-=reach*(.52 if i==6 else .18)
-   actor.pose("Spine",Vector3(-.27-.42*reach,0,0))
-   actor.reach_arm(".R",Vector3(-.18,.74+reach*(.56 if i==6 else -.24),.4),Vector3(-.36,.79,-.08),Quaternion.IDENTITY)
+   reach=smoothstep(7.6,8.4,age)*(1.-smoothstep(9.8,11.1,age))
+  actor.move_runner(dt,Vector3(x,0,z),dir,pos,true,reach*(.52 if i==6 else .18))
+  if i in [6,7] and age>=7.6:
+   STORY_GESTURES.station_reach(actor,reach,i==6)
    if i==6 and age<11.1:
     var focus=actor.global_position+Vector3.UP
     if eye.is_position_in_frustum(focus) and eye.global_position.distance_to(focus)<8.:
      watched+=dt
      witnessed=watched>=.42
+  update_story_gesture(i,actor,dt)
 
 func lose(reason):
  mode="lost"
@@ -607,10 +769,20 @@ func lose(reason):
  status.text=reason
  goal.text="R   повторить посадку       Esc   главное меню"
  subtitle.text=""
- bed.volume_db=-22 if game.vol>-50 else -80
+ bed.volume_db=-29 if game.vol>-50 else -80
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+func update_platform_mix(dt):
+ # PA first; after dialogue, fade ambience back without changing title or Master.
+ if game.vol<-50:
+  bed.volume_db=-80.
+  return
+ var duck=game.voice.left>.04 and not game.voice.stream_paused
+ var target=PLATFORM_DUCK_DB if duck else PLATFORM_BED_DB
+ bed.volume_db=lerpf(bed.volume_db,target,1.-exp(-dt*(15. if duck else 2.8)))
+
 func run(dt):
+ update_platform_mix(dt)
  var previous=age-dt
  if previous<4.6 and age>=4.6:say("S01_08","Санька   /   Димка! Жёлтая дверь! Да справа от тебя!",3.)
  if previous<7.8 and age>=7.8:say("S01_02","Соня   /   Нога… У меня ботинок застрял!",2.36)
@@ -638,7 +810,7 @@ func run(dt):
  if foot<0.:
   foot=.87 if speed>4 else .73
   steps.pitch_scale=rng.randf_range(.91,1.09)
-  steps.volume_db=game.vol+3.
+  steps.volume_db=game.vol+PLATFORM_STEPS_TRIM_DB
   if DisplayServer.get_name()!="headless":steps.play()
  eye.position=pos+Vector3(0,1.61+sin(distance*4.1)*minf(.042,moved*1.2),0)
  eye.rotation=Vector3(pitch,yaw,0)
@@ -657,6 +829,7 @@ func run(dt):
   if danger==0.:sound("growl")
   danger+=dt
  else:danger=maxf(0.,danger-dt*3.)
+ update_station_actor(dt)
  if near and auto:board()
  elif remaining<=0.:lose("ЧИТА II    /    ПОЕЗД УШЁЛ")
  elif danger>.48:lose("ЧИТА II    /    ЗАРАЖЁННЫЙ ДОГНАЛ ДИМУ")
@@ -683,7 +856,11 @@ func advance(dt):
   status.text="ЧИТА II    /    "+view[2]
   goal.text="←  →   сменить вид      Esc   меню"
  elif mode=="run":
-  fade.color.a=1.-smoothstep(0.,.26,age)
+  if postroll_bridge!=null:
+   postroll_bridge.modulate.a=1.-smoothstep(0.,.24,age)
+   if age>=.24:remove_postroll_bridge()
+  else:
+   fade.color.a=1.-smoothstep(0.,.26,age)
   walkers(dt)
   run(dt)
  elif mode=="lost":fade.color.a=.66

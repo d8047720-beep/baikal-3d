@@ -114,6 +114,17 @@ func play_line(id:String,who:String):
    if is_instance_valid(actor) and actor.visible:
     g.voice.say_at(id,actor.global_position+Vector3.UP*1.31)
     return
+ if speaker_slot>=0:
+  var chair=bank.get(passenger_code(g.car,speaker_slot)+"A",{})
+  var room=g.loaded.get(g.car)
+  var refugees=room.get_node_or_null("Refugees") if is_instance_valid(room) else null
+  if refugees!=null and who!="Дима" and chair.get("who","")==who:
+   for actor in refugees.get_children():
+    if actor is Node3D and actor.visible and actor.get_meta("seat",-1)==speaker_slot:
+     g.voice.say_at(id,actor.global_position+Vector3.UP*1.21)
+     return
+  # Different role, missing seat, or speech from the player: no passenger lip-sync or faux location.
+  speaker_slot=-1
  g.voice.say(id)
 
 func play_next(dt):

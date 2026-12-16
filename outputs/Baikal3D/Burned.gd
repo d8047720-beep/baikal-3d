@@ -31,7 +31,13 @@ func animate(dt):
   return
  var drop=smoothstep(.35,1.66,t)*(1.-smoothstep(4.78,5.19,t))
  position=Vector3(-2.945,2.24-.969*drop+.013*sin(5*t),1.436+.042*sin(t*2.))
- face(dt,Vector3(.15*cos(t*3.),-.43+.41*smoothstep(1.5,2.46,t)-.53*smoothstep(4.14,4.54,t),-.15+.15*sin(t*3.7)),.58+.39*sin(11*t))
+ # Hold an uneasy sightline through the window, then release it, instead of a perpetual head wiggle.
+ var hold:=smoothstep(1.12,1.82,t)*(1.-smoothstep(3.83,4.56,t))
+ var flick:=smoothstep(2.62,2.85,t)*(1.-smoothstep(3.13,3.54,t))
+ var nod:=Vector3(.073*cos(t*2.7)*(1.-hold)-.047*flick,-.43+.41*smoothstep(1.5,2.46,t)-.53*smoothstep(4.14,4.54,t)+.082*flick,-.105+.052*sin(t*2.85)*(1.-.67*hold))
+ face(dt,nod,.58+.39*sin(11*t))
+ # Reach IK below still solves to the same glass/pane hand anchors.
+ pose("Spine",Vector3(.087*hold-.041*flick,.051*hold,-.048*hold))
  glow.light_energy=.39+.09*sin(t*4.)
 
  var cling=smoothstep(.63,1.36,t)*(1.-smoothstep(4.6,4.97,t))

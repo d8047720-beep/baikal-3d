@@ -11,6 +11,7 @@ var draw_age=0.
 var finishes={}
 var zoom=0.
 var switch_age=0.
+var fps_carried_stow=0.
 var requests=preload("res://Requests.gd").new()
 var calm=0.
 const TASKS=["Привод шлюза","Фильтр вентиляции","Реле освещения","Заряд генератора","Наружный уплотнитель"]
@@ -259,7 +260,7 @@ func equip():
   left.position=Vector3(.046,-.06,-.095)
  pose()
 
-func pose():
+func pose(dt: float=0.):
  var cycle=[.65,.32,1.05][weapon]
  var u=clampf(1.-delay/cycle,0.,1.)
  var kick=sin(PI*sqrt(u))*(1.-u) if weapon else 0.
@@ -270,7 +271,18 @@ func pose():
  var aim=zoom
  viewmodel.position=Vector3(.235*(1.-aim)-swing*.45+walk*.011*cos(game.bob*.63),-.168+breath+kick*.069-lift*.305-swing*.035,-.46+kick*.14-.08*swing)
  viewmodel.rotation=Vector3(.64-swing*.82 if weapon==0 else .085+kick*(.23 if weapon==1 else .41) ,lerpf(.28,.11,aim)+.57*swing,-.07-.14*lift+swing*1.04+kick*.065)
- viewmodel.visible=not game.cup and not outside() and lost=="" and not game.seated and console.mode==""
+ # View only: Preserve the authored action pose, dispatch and mechanical timeline.
+ var in_cabin: bool=sortie==null and game.cam.current and not outside()
+ var can_present: bool=not game.cup and in_cabin and lost=="" and not game.seated and console.mode==""
+ var acting:=windup>0. or delay>.035
+ var cover: bool=game.hands.fps_touch_active() or game.hands.flashlight.visible
+ fps_carried_stow=move_toward(fps_carried_stow,1. if in_cabin and cover and not acting else 0.,dt*10.)
+ if in_cabin and can_present:
+  var variation: float=(1.-clampf(aim,0.,1.))*(0. if acting else 1.)
+  var lean: Vector2=game.hands.fps_turn()
+  viewmodel.position+=game.hands.fps_locomotion()*variation*.56+Vector3(0.,-.23,.036)*fps_carried_stow
+  viewmodel.rotation+=Vector3(lean.y*.48,-lean.x*.54,lean.x*.36)*variation
+ viewmodel.visible=not game.cup and not outside() and lost=="" and not game.seated and console.mode=="" and (not in_cabin or fps_carried_stow<.98)
 
 func outside():
  return active and game.yard and game.yard.active
@@ -789,6 +801,7 @@ func advance_enemies(dt):
   if here and distance<1.4:
    lunge=1.-smoothstep(.25,.62,t.bite) if t.bite>.25 else 1.-smoothstep(.0,.25,.25-t.bite)
   t.actor.strike_pose(lunge,t.stun/.38)
+  preload("res://CreaturePose.gd").overlay_actor(t.actor,0. if fresh else dt,lunge,t.stun/.38)
 
 func finish_job(j):
  if j not in jobs:return
@@ -871,7 +884,7 @@ func tick(dt):
  if windup>0.:
   windup=maxf(0.,windup-dt)
   if windup==0.:resolve_attack()
- pose()
+ pose(dt)
  murmur-=dt
  if murmur<=0 and not wave.busy() and wave.recovery<=0:
   murmur=randf_range(8.,18.)

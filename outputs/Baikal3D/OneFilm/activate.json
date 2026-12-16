@@ -1,0 +1,21 @@
+{
+  "schema": "DEATH_TRAIN_ONEFILM_V1",
+  "clip": "deathtrain.ogv",
+  "version": "gameonly",
+  "match_chita": true,
+  "duration": 90.0,
+  "bytes": 57531394,
+  "sha256": "ff13acdebd1eadc673a2ca98ed3c362b23ff6c4fcc7760e7d6a1f7527d39f508",
+  "source_sha256": "782ac7aefa90b8fcb946952eb9cddeb0d8510df0ca8827fe290abb0a29018843",
+  "source_video_stream_sha256": "79eb52ac81d76bd349f1968a7be2220cfb18efa7f2dc97792473e07b93abee86",
+  "vorbis_stream_sha256": "9d9a6f8fc77ae64070ad7b32de879a31ebb8c26ca231e86354f4ec29fc39e76f",
+  "decoded_pcm_sha256": "78b92c94e4b1346ea23b6545d3862f84ad979071f859dcf55cfa3ccca42b4a93",
+  "integrated_lufs": -18.7,
+  "true_peak_dbtp": -2.7,
+  "nominal_frames_24fps": 2160,
+  "decoded_stored_frames": 2121,
+  "video_sec": 90.0,
+  "audio_sec": 90.0,
+  "video": "1280x720 24fps Theora",
+  "audio": "original 48 kHz stereo Vorbis bitstream"
+}

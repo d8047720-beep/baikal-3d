@@ -55,6 +55,7 @@ var frames=0
 var bench_start=0
 var doors={}
 var door_open={}
+var mechanism_motion=preload("res://MechanismMotion.gd").new()
 var seated=false
 var sitmix=0.
 var saved_yaw=0.
@@ -470,7 +471,7 @@ func door(n):
  var rim=StandardMaterial3D.new()
  rim.albedo_color=Color("142023")
  mesh(b,Vector3(0,.4,0),Vector3(.62,.67,.085),rim)
- mesh(b,Vector3(-.4,-.01,0),Vector3(.17,.048,.22),paint("836948"))
+ mesh(b,Vector3(-.4,-.01,0),Vector3(.17,.048,.22),paint("836948")).name="DoorGrip"
  for k in [-1,1]:
   var t=Label3D.new()
   b.add_child(t)
@@ -644,6 +645,7 @@ func machine(z,k,n,i):
   var lamp_pos=p+Vector3(-.442,.567,0.)
   mesh(root,lamp_pos,Vector3(.089,.094,.094),paint("ff572d"),2).name="PowerIndicator"
   box(lamp_pos+Vector3(.024,0,0),Vector3(.044,.144,.158),DARK)
+  mechanism_motion.add_panel_control(self,root,lamp_pos+Vector3(-.041,-.23,.23),power)
   for s in [-1,1]:
    for i_mark in 5:box(p+Vector3(-.412,.548,s*(.184+.106*i_mark)),Vector3(.023,.126,.06),"ebad4f",0,Vector3(.38,0,0))
  sign3("СВЕТ   /   25" if panel else "АС–001",p+Vector3(-k*.431,.75,0),.096,-k*PI/2)
@@ -660,7 +662,7 @@ func update_room(n):
  var m=loaded[n].get_node_or_null("Mug")
  if m:
   if m.has_node("Tea"):sleeper.level(m)
-  m.visible=not cup
+  m.visible=hands.fps_mug_on_table() if n==15 and hands.has_method("fps_mug_on_table") else not cup
   m.collision_layer=0 if cup else 1
 
 func stream_rooms():
@@ -1113,7 +1115,7 @@ func swallow():
  sips+=1
  chapter.save()
  announce("На дне осталась заварка." if sips>=3 else "Сладко. Как любит Кристина." if sweet else "Горячий чай. Наконец-то можно согреть руки.")
- sleeper.level(hands)
+ sleeper.level(hands.fps_mug if hands.has_method("fps_mug_on_table") else hands)
  sleeper.level(loaded[15].get_node("Mug"))
  effect(2.7)
 
@@ -1131,9 +1133,21 @@ func update_all():
  pines.visible=power
  amb.pitch_scale=1.0 if power else .91
 
+func talk_to_tikhon():
+ if car!=15 or not is_instance_valid(loaded.get(15)):return
+ if not aim.is_colliding() or player.global_position.distance_to(aim.get_collision_point())>2.7:return
+ if voice.left>.10:return
+ var actor=loaded[15].get_node_or_null("Asleep")
+ if not is_instance_valid(actor):return
+ voice.say_at("NPC_TIKHON_01",aim.get_collision_point())
+ announce("Тихон   /   Я здесь. Дайте только минуту…",3.9)
+
 func interact():
  if watch.active and watch.requests.use(selected):return
  if selected=="":return
+ if selected=="sleep":
+  talk_to_tikhon()
+  return
  var walker=roster.find_actor(selected)
  if walker:
   walker.talk()
@@ -1150,10 +1164,10 @@ func interact():
   passage.interact(selected)
   return
  match selected:
-  "sleep":announce("Тише. Он впервые за двое суток уснул.")
   "sanka":talk()
   "sugar":
    if not sweet:
+    cue_visible_touch("sugar")
     sweet=true
     chapter.save()
     announce("Один кусочек в чай. Второй оставлю Саньке.")
@@ -1175,6 +1189,7 @@ func interact():
    if not power:announce("Нет питания. Щит в №25.")
   "blanket":
    if blanket==17:
+    cue_visible_touch("blanket")
     blanket=-1
     update_room(17)
     chapter.save()
@@ -1193,6 +1208,7 @@ func interact():
   "panel":
    if power:announce("Освещение в норме.")
    else:
+    cue_panel_control()
     repaired=true
     power=true
     update_all()
@@ -1210,7 +1226,28 @@ func interact():
   "door":
    if tunnel>0:return
    var body=aim.get_collider()
-   if body:door_open[body.get_meta("n")]=1.7
+   if body:
+    door_open[body.get_meta("n")]=1.7
+    var grip: Node3D=body.get_node_or_null("DoorGrip")
+    if is_instance_valid(grip):
+     var side:=1. if grip.to_local(cam.global_position).z>=0. else -1.
+     var surface:=grip.to_global(Vector3(0.,0.,.11*side))
+     if hands.has_method("fps_touch"):hands.fps_touch(surface,grip.global_basis.z*side,grip,"door")
+     mechanism_motion.press_grip(grip,side)
+
+func cue_visible_touch(kind):
+ if aim.is_colliding() and hands.has_method("fps_touch"):
+  hands.fps_touch(aim.get_collision_point(),aim.get_collision_normal(),null,kind)
+
+func cue_panel_control():
+ var train_car: Node3D=loaded.get(25)
+ if not is_instance_valid(train_car):return
+ var button: Node3D=train_car.get_node_or_null("PowerControl")
+ if not is_instance_valid(button):return
+ var grip: Node3D=button.get_node("Toggle/TouchGrip")
+ if hands.has_method("fps_touch"):
+  hands.fps_touch(grip.global_position,button.global_basis.x*-1.,grip,"panel")
+ mechanism_motion.press_panel(button)
 
 func _physics_process(dt):
  if watch.station.p!=null:
@@ -1282,6 +1319,8 @@ func _physics_process(dt):
  if watch.active and watch.wave.busy() and ride.enabled:cam.position.y+=watch.wave.shake*.036*sin(watch.draw_age*57.)
  if cup:hands.advance(dt,v.length())
  hands.hold_light(dt,v.length())
+ if hands.has_method("fps_tick"):hands.fps_tick(dt,v,velocity_xz.length(),crouch,speed>4.)
+ mechanism_motion.step(dt,doors,loaded.get(25),power)
  pines.visible=power and car!=0
  pines.position.z=player.position.z
  for t in pines.get_children():
@@ -1296,13 +1335,17 @@ func _physics_process(dt):
  if selected=="blanket":
   if blanket!=17 or absf(aim.get_collision_point().z-watch.center(17)-1.77*watch.RATIO)>.866:selected="rest"
  if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
- var prompts={"sleep":"Посмотреть на пассажира","sugar":"Сахарница","sanka":"Поговорить с Санькой","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Связаться с Анной","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
+ var prompts={"sleep":"Тихон  •  пассажир  /  Тихо позвать","sugar":"Сахарница","sanka":"Санька  •  попутчик  /  Поговорить","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Анна  •  медик  /  Связаться","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
  var worker=roster.find_actor(selected)
- if worker:prompts[selected]="Поговорить   •   "+worker.title
+ if worker:
+  prompts[selected]=roster.prompt(selected)
  if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
  if watch.active and selected in ["orlov","route"]:prompts[selected]=watch.requests.prompt(selected)
+ if selected=="kolya":prompts[selected]="Коля  •  пассажир  /  Поговорить"
+ if selected=="semen":prompts[selected]="Семён  •  пассажир  /  Поговорить"
+ if selected=="driver":prompts[selected]="Михалыч  •  машинист  /  Поговорить" if car==0 else "Михалыч  •  машинист  /  Вызвать по рации"
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="letter" and watch.active:prompts.letter="Открыть журнал рейса"
  if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"

@@ -39,6 +39,10 @@ func setup(watch):
  add_child(noise)
  hide()
 
+var fps_grip=0.
+var fps_turn_value=0.
+var fps_last_value=0.
+
 func open(kind,task=null):
  if mode!="":return
  if w.threats.size():
@@ -81,6 +85,9 @@ func open(kind,task=null):
   order=job.order
   plugs=job.plugs
  value=.14
+ fps_grip=0.
+ fps_last_value=value
+ fps_turn_value=0.
  target=randf_range(.57,.86)
  if mode=="radio":
   pass_no=w.story.data.channels.size()
@@ -91,6 +98,7 @@ func open(kind,task=null):
 
 func close(success=false):
  if mode=="":return
+ g.hands.fps_control_hide()
  var kind=mode
  var task=job
  mode=""
@@ -180,6 +188,12 @@ func tick(dt):
   if mode=="radio":
    var strength=clampf(1.-delta*3.4,0.,1.)
    receiver.radio_pose(500.+250.*value,strength,pass_no)
+   # Existing in-world tuning knob. Wires/general dials are CanvasLayer only.
+   var step=value-fps_last_value
+   fps_grip=move_toward(fps_grip,1. if dragging or absf(step)>.0001 or absf(move)>.01 else 0.,dt*(6. if dragging or absf(step)>.0001 else 2.4))
+   fps_turn_value=lerpf(fps_turn_value,clampf(step*9.,-.31,.31),1.-exp(-dt*12.))
+   fps_last_value=value
+   g.hands.fps_present_control(receiver.camera,receiver.knob.global_position,receiver.global_basis.z,fps_grip,fps_turn_value)
    noise.volume_db=g.vol-4.-strength*15.
   if delta<tolerance():progress+=dt
   else:progress=maxf(0.,progress-2.*dt)

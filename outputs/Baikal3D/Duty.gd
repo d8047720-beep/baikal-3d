@@ -15,10 +15,12 @@ var tempo
 var item
 var activity=0.
 var job
+const ROLES=["дежурный по составу","помощник жилых вагонов","помощник столовой","дежурный техник","ответственный за бельё","помощник лазарета"]
 
 func join_shift(manager,i,row):
  title=row[0]
  job=row[1]
+ set_meta("duty_role",ROLES[i])
  low=manager.game.watch.center(row[3])-3.2
  high=manager.game.watch.center(row[2])+3.2
  var work_at=row[4]*manager.game.watch.RATIO
