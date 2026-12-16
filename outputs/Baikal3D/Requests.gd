@@ -49,19 +49,38 @@ func setup(watch):
  pin.add_theme_constant_override("outline_size",5)
  pin.hide()
 
+func receiver_guidance():
+ if w.wave.done:
+  if story.data.phase=="live":return "Нина на связи"
+  if story.data.phase!="":return "Посмотреть итог эфира в журнале"
+  return "Вызвать Нину"
+ if radio==0:return "Сначала поговори с Санькой в №15"
+ if radio==1:return "Настроить две частоты"
+ return "Обе записи в журнале (J, затем ← и →)"
+
+func blanket_guidance():
+ if g.blanket==story.WARD:
+  return "Плед у Анны; вентиляция работает" if clinic else "Плед у Анны. Запусти вентиляцию у телефона в №16"
+ if g.blanket==-1:
+  return "Отнеси плед Анне в №16. Вентиляция уже работает" if clinic else "Отнеси плед Анне в №16 и запусти вентиляцию"
+ return "Вентиляция работает. Забери синий плед в №17" if clinic else "Забери синий плед с нижней полки в №17"
+
 func tasks():
  if w.mission==5:
   return [[8,w.exit_car(),"exit","Авария","К выходу №00 или №15"]]
  var cards=[]
- if w.wave.done and story.data.phase=="":cards.append([9,story.RADIO,"receiver","Одна минута на двоих","Ответь Нине    •    Y по рации" if story.portable else "Ответь Нине у окна"])
+ if w.wave.done and story.data.phase=="":cards.append([9,story.RADIO,"receiver","Одна минута на двоих","Ответь Нине по рации: Y. Возвращаться не нужно" if story.portable else "Выйди на связь с Ниной у окна в №14"])
  if w.tail>=15 and radio<3:
-  if radio==1:cards.append([0,story.RADIO,"receiver","Голос в эфире","Настрой приёмник у окна"])
-  else:cards.append([0,story.TEA,"sanka","Две ложки" if radio==0 else "Голос в эфире","Сядь с Санькой за стол" if radio==0 else "Расскажи Саньке о записи"])
+  if radio==1:cards.append([0,story.RADIO,"receiver","Голос в эфире","У окна настрой обе частоты, в любом порядке"])
+  else:
+   var step="Поговори с Санькой у стола" if radio==0 else "Вернись к Саньке с обеими записями"
+   if story.data.question=="reaction":step="Ответь Саньке: Z или X"
+   cards.append([0,story.TEA,"sanka","Две ложки" if radio==0 else "Голос в эфире",step])
  if radio<3:return cards
- if ledger<0:return [[2,story.COMMAND,"orlov","Приказ капитана","Передай Орлову слова Кристины"]]
- if ledger==0:return [[2,story.COMMAND,"route","Курс на восток","Открой карту на столе Орлова"]]
+ if ledger<0:return [[2,story.COMMAND,"orlov","Приказ капитана","Расскажи Орлову о письме Кристины"]]
+ if ledger==0:return [[2,story.COMMAND,"route","Курс на восток","Карта на столе: принять дежурство" if story.data.flags.has("briefed") else "Дослушай Орлова. Затем открой карту на его столе"]]
  if not clinic or g.blanket!=story.WARD:
-  cards.append([1,story.LINEN,"blanket","Лазарет","Забери синий плед с нижней полки"] if g.blanket==17 else [1,story.WARD,"doctor","Лазарет","Позвони Анне и запусти вентиляцию"])
+  cards.append([1,story.LINEN,"blanket","Лазарет",blanket_guidance()] if g.blanket==story.LINEN else [1,story.WARD,"doctor","Лазарет",blanket_guidance()])
  if w.mission==4 and not gossip.has("survivors"):
   cards.append([7,story.WARD,"doctor","Пятеро","Передай Анне просьбу Орлова"])
  if repair!=2:
@@ -120,6 +139,16 @@ func track(dt):
   for c in list:
    if c[0]==focus:card=c
   focus=card[0]
+ if w.wave.done and story.data.phase=="live":
+  title="КАРЫМСКАЯ    /    НИНА НА СВЯЗИ"
+  prompt_line="" if story.data.question=="air" else "Дослушай Нину и Марка"
+  return
+ # A short portable radio callback takes visual priority over a bookmarked errand.
+ # Keep the existing saved focus and Q behavior for when the live window closes.
+ if story.portable and story.data.phase=="" and list.size() and list.front()[0]==9:
+  title="КАРЫМСКАЯ    /    ВЫЗОВ НИНЫ"
+  prompt_line=list.front()[4]
+  return
  if w.jobs.size():
   var j=w.jobs[0]
   for other in w.jobs:
@@ -132,6 +161,7 @@ func track(dt):
  var n=card[1]
  title=card[3].to_upper()+("   /   №%02d"%n if n>=0 else "")+("     ·     Q   другая цель" if list.size()>1 and card[0]!=5 else "")
  prompt_line=card[4]
+ if card[0]==9 and story.portable:return
  if n<0:return
  var pos=locate(card[2],n)
  if card[2]=="fault":pos=Vector3(0,2.,w.center(n))
@@ -145,8 +175,11 @@ func track(dt):
   return
  if card[2]=="exit" and w.at_exit():prompt_line="E   выйти с бригадой"
  elif card[2]=="sanka" and absf(g.player.position.z-1.96*w.RATIO)<2.35:
-  prompt_line=("E   поговорить с Санькой" if g.selected=="sanka" else "Посмотри на Саньку и нажми E") if g.seated else "Пробел   сесть к Саньке"
+  if story.data.question=="reaction":prompt_line="Z / X   ответить Саньке"
+  elif g.selected=="sanka":prompt_line="E   поговорить с Санькой"+("" if g.seated else "   •   Пробел   сесть")
+  else:prompt_line="Посмотри на Саньку у стола и нажми E"
  elif card[0]==6 and in_reach():prompt_line="C   "+card[4]
+ elif card[2]=="route" and not story.data.flags.has("briefed"):prompt_line=card[4]
  elif g.selected==card[2] or (card[2]=="fault" and w.near_job()!=null):prompt_line="E    "+card[4]
  else:prompt_line+="   ·   %s, %d м"%[turn,meters]
  if local.z<-.2 and g.ui_on and g.selected!=card[2] and not g.seated:
@@ -159,11 +192,13 @@ func prompt(id):
  if id=="platform" and w.station.phase!="":return "Выйти на перрон" if w.station.phase=="ready" else "Дождаться остановки"
  if id=="orlov":
   if story.data.question=="reaction":return "Завершить разговор с Санькой в №15"
-  if radio==3 and ledger<0:return "Передать Орлову слова Кристины"
+  if radio==3 and ledger<0:return "Рассказать Орлову о письме Кристины"
   return "Поговорить с капитаном Орловым"
  if id=="route":
-  return "Изучить карту и принять дежурство" if radio==3 and ledger==0 and story.data.flags.has("briefed") else "Изучить карту на столе"
- if id=="receiver":return "Послушать эфир"
+  if radio==3 and ledger==0:
+   return "Изучить карту и принять дежурство" if story.data.flags.has("briefed") else "Карта откроется после инструктажа"
+  return "Изучить карту на столе"
+ if id=="receiver":return receiver_guidance()
  if id=="platform":return "Проверить наружный выход"
  return "Открыть журнал рейса"
 
@@ -176,17 +211,23 @@ func say(text):
 func journal():
  var rows=["АС–001    /    ПУТЕВОЙ ЖУРНАЛ","Чита   —   Карымская    •    Дежурная смена",""]
  rows.append_array(story.notes())
- rows.append("Санька    /    "+["Поговорить у стола в №15","Настроить приёмник в №14","Вернуться к Саньке в №15","Запись опознана"][radio])
- if radio==3:rows.append("Орлов    /    "+("Передать сообщение в №13" if ledger<0 else "Изучить карту на столе" if ledger==0 else "Маршрут принят   •   M   карта"))
+ var tea_step=["Поговорить у стола в №15","Настроить обе частоты в №14, в любом порядке","Вернуться с обеими записями в №15","Запись опознана"][radio]
+ if story.data.question=="reaction":tea_step="Вернись в №15 и ответь Саньке: Z или X"
+ rows.append("Санька    /    "+tea_step)
+ if radio==3:
+  var order="Рассказать о письме Орлову в №13" if ledger<0 else "Дежурство принято   •   M   карта"
+  if ledger==0:order="E на карте: принять дежурство" if story.data.flags.has("briefed") else "Дослушать инструктаж в №13; потом открыть карту"
+  rows.append("Орлов    /    "+order)
  if not on_duty():
   rows.append("\nДежурство начнётся после инструктажа у капитана.\n\nJ   закрыть")
   g.pause_page("\n".join(rows))
   return
- rows.append("Анна    /    "+("Вентиляция работает" if clinic else "Передать плед в лазарет №16" if g.blanket==-1 else "Забрать синий плед в №17 для лазарета №16"))
+ rows.append("Анна    /    "+blanket_guidance())
  if w.mission==5:rows.append("АВАРИЯ    /    Иди к выходу №00 или №15 и нажми E.")
  if w.mission in [3,4]:rows.append("Вылазка   /   Пятеро вернулись. Паша пропал у насыпи." if gossip.has("survivors") else "Вылазка   /   Доложи Анне в №16 о группе")
  rows.append("Михалыч    /    "+("Кабина №00" if repair<0 else "Резерв подключён" if repair==2 else "Доложить в №00" if repair==1 else "Устранить любую неисправность"))
- if helper_state>=2:rows.append(NEEDS[voice_id][0]+"   /   "+("Красная сумка в №%02d"%parcel_car if helper_state==2 else "Вернись в №%02d"%neighbor))
+ if helper_state>=2:rows.append(NEEDS[voice_id][0]+"   /   "+("Красная сумка в №%02d"%parcel_car if helper_state==2 else "Припасы при тебе. Вернись в №%02d"%neighbor))
+ elif helped>0:rows.append("Красная сумка    /    Припасы переданы")
  rows.append("\nJ    закрыть     •     F1    управление в рейсе")
  g.pause_page("\n".join(rows))
 

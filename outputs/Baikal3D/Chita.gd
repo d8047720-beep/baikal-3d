@@ -74,6 +74,7 @@ const TITLE_MUSIC_GAIN_DB=2.0
 const TITLE_TRAIN_GAIN_DB=-9.0
 const PLATFORM_BED_DB=-18.
 const PLATFORM_DUCK_DB=-27.
+const STATION_FIRE_STEADY_ENERGY=2.4
 const PLATFORM_FX_TRIM_DB=-6.
 const PLATFORM_STEPS_TRIM_DB=-8.
 var TITLE_TRAIN=AudioStreamWAV.load_from_file("res://audio/menu_train.wav")
@@ -210,7 +211,7 @@ func station():
  for p in [Vector3(14,1,8.4),Vector3(13,1,-11),Vector3(8,1,-29),Vector3(-6,1,-9),Vector3(16,7.7,-1),Vector3(-7,1,-35)]:
   plume(p,false)
   plume(p+Vector3.UP*2,true)
-  fires.append(lamp(p+Vector3.UP*2,"ff5d21",6.,12.))
+  fires.append(lamp(p+Vector3.UP*2,"ff5d21",STATION_FIRE_STEADY_ENERGY if game.watch.wave.low_flash else 6.,12.))
  for j in 16:
   var p=Vector3(rng.randf_range(10,14),1.13,rng.randf_range(-24,17))
   box(p,Vector3(.68,.4,.96),IRON,Vector3(.11,j,.25))
@@ -279,8 +280,19 @@ func leave_front():
  eye.make_current()
  game.amb.volume_db=-80
 
+func refresh_subtitle_preferences()->void:
+ if game.player_settings==null:return
+ if is_instance_valid(subtitle):game.player_settings.apply_subtitle(subtitle,26)
+ if is_instance_valid(station_caption):game.player_settings.apply_subtitle(station_caption,21)
+
+func open_about_page()->void:
+ menu.open(16)
+
 func choose(i):
  if mode!="menu":return
+ if i==15:
+  game.open_player_settings()
+  return
  if i not in menu_order:return
  if i!=choice:select(i)
  match i:
@@ -293,6 +305,7 @@ func choose(i):
   0:prologue()
   8:menu.open(i)
   9:menu.back()
+  16:open_about_page()
   10:
    var toggle=InputEventKey.new()
    toggle.physical_keycode=KEY_V
@@ -345,6 +358,7 @@ func build(g):
  station_voice.max_distance=12.
  station_voice.attenuation_filter_cutoff_hz=4000.
  if game.voice.has_method("route_bus"):station_voice.bus=game.voice.route_bus("near")
+ if game.player_settings!=null:game.player_settings.link_intro_audio(self)
  title_music.name="TitleMusic"
  title_train.name="TitleTrain"
  title_music.stream=whole_pcm16_loop(TITLE_MUSIC)
@@ -353,6 +367,7 @@ func build(g):
  bed.stream.loop=true
  steps.stream=game.voice.clip("step")
  ui()
+ refresh_subtitle_preferences()
  front()
 
 func whole_pcm16_loop(source: AudioStreamWAV) -> AudioStreamWAV:
@@ -516,6 +531,11 @@ func board():
  status.text=""
  say("last","Проводник   /   Давай руку! Всё, закрываю!",2.3)
 
+func _clue_key(action:StringName, default_label:String)->String:
+ var configured:String=game.input_router.binding_label(action)
+ if configured.is_empty():return default_label
+ return "Пробел" if configured==OS.get_keycode_string(KEY_SPACE) else configured
+
 func finish(outside,story=false):
  remove_postroll_bridge()
  leave_front()
@@ -536,7 +556,7 @@ func finish(outside,story=false):
   game.watch.story.data.seen=witnessed
   game.watch.story.data.flags["rescued"]=true
   game.voice.say("tea")
-  game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?    [Пробел]   сесть",8.)
+  game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?    ["+_clue_key(&"seat","Пробел")+"]   сесть",8.)
  hide()
  layer.hide()
  queue_free()
@@ -562,10 +582,12 @@ func input_event(e):
   menu.pointer(e)
   return
  if mode=="run" and not pause and e is InputEventMouseMotion and not auto:
-  yaw-=e.relative.x*.0022
-  pitch=clampf(pitch-e.relative.y*.0022,-1.34,1.34)
- if not (e is InputEventKey and e.pressed and not e.echo):return
- var k=e.physical_keycode
+  var look:Vector2=game.input_router.mouse_look(e)
+  yaw-=look.x
+  pitch=clampf(pitch-look.y,-1.34,1.34)
+ var k:int=game.input_router.key(e) if mode=="run" and not pause else game.input_router.raw_key(e)
+ if pause and e is InputEventJoypadButton:k=game.input_router.key(e)
+ if k==KEY_NONE:return
  if k==KEY_V:
   game.vol=-80 if game.vol>-50 else -12
   game.voice.volume_db=-80 if game.vol<-50 else -2
@@ -677,7 +699,7 @@ func update_station_actor(dt):
   station_hint.text=""
   return
  var role=STATION_CAST[station_target]
- var hint="    •    E  услышать" if role[2]!="" and not station_heard.has(station_target) and station_seconds<=0. else ""
+ var hint="    •    "+_clue_key(&"interact","E")+"  услышать" if role[2]!="" and not station_heard.has(station_target) and station_seconds<=0. else ""
  station_hint.text="%s    ·    %s%s"%[role[0],role[1],hint]
 
 func update_story_gesture(i:int,actor:Node3D,dt:float)->void:
@@ -790,9 +812,12 @@ func run(dt):
  if previous<14.1 and age>=14.1 and witnessed:say("S01_04","Дима   /   Держу её. Сами-то как?",2.4)
  if previous<16.75 and age>=16.75 and witnessed:say("S01_05","Проводник   /   Потом посмотрю. Пошёл!",2.)
  if previous<5.4 and age>=5.4:sound("growl")
- var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
- v=v.rotated(Vector3.UP,yaw)
- var speed=5.35 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.25
+ if not auto:
+  var look:Vector2=game.input_router.stick_look(dt)
+  yaw-=look.x
+  pitch=clampf(pitch-look.y,-1.34,1.34)
+ var v:Vector3=game.input_router.movement().rotated(Vector3.UP,yaw)
+ var speed=5.35 if game.input_router.held(&"sprint") else 3.25
  if auto:
   v=(EXIT-pos).normalized() if age>1.3 else Vector3.ZERO
   yaw=lerp_angle(yaw,atan2(pos.x-EXIT.x,pos.z-EXIT.z),dt*4.)
@@ -812,19 +837,19 @@ func run(dt):
   steps.pitch_scale=rng.randf_range(.91,1.09)
   steps.volume_db=game.vol+PLATFORM_STEPS_TRIM_DB
   if DisplayServer.get_name()!="headless":steps.play()
- eye.position=pos+Vector3(0,1.61+sin(distance*4.1)*minf(.042,moved*1.2),0)
+ eye.position=pos+Vector3(0,1.61+(sin(distance*4.1)*minf(.042,moved*1.2) if game.ride.enabled else 0.),0)
  eye.rotation=Vector3(pitch,yaw,0)
  var d=pos.distance_to(EXIT)
  near=d<2.32
  remaining=26.-age
  status.text=("ТАЛОН НА ДВОИХ     /     ЧИТА    •    " if age<6. else "")+"До отправления    00:%02d     •     Enter   пропустить посадку"%maxi(0,ceili(remaining))
- goal.text="E    Сесть в вагон №30" if near else "К жёлтой двери    ·    %d м"%ceili(d) if age<5. or d<9. or Input.is_key_pressed(KEY_ALT) else ""
+ goal.text=_clue_key(&"interact","E")+"    Сесть в вагон №30" if near else "К жёлтой двери    ·    %d м"%ceili(d) if age<5. or d<9. or Input.is_key_pressed(KEY_ALT) else ""
  var gap=100.
  for i in [8,9,10]:
   var p=crowd[i].position
   gap=minf(gap,Vector2(p.x-pos.x,p.z-pos.z).length())
  if gap<2.1 and not near:
-  goal.text="Заражённый рядом!     Shift   бежать вдоль поезда"
+  goal.text="Заражённый рядом!     "+_clue_key(&"sprint","Shift")+"   бежать вдоль поезда"
  if gap<.97:
   if danger==0.:sound("growl")
   danger+=dt
@@ -840,7 +865,11 @@ func advance(dt):
  age+=dt
  caption_time-=dt
  if caption_time<=0.:subtitle.text=""
- for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
+ if game.watch.wave.low_flash:
+  # Keep the location and diffuse light, but remove fast high-amplitude pulses.
+  for fire in fires:fire.light_energy=STATION_FIRE_STEADY_ENERGY
+ else:
+  for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
  if mode=="news":
   bulletin.advance(dt)
   return

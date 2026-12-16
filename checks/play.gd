@@ -47,7 +47,12 @@ func run():
  press(KEY_E)
  press(KEY_SPACE)
  await snap("stand")
- assert(w.requests.radio==1 and "приёмник" in w.requests.prompt_line)
+ var tasks:Array=w.requests.tasks()
+ var receiver_task:bool=false
+ for task in tasks:
+  if task[1]==14 and task[2]=="receiver" and not str(task[4]).is_empty():receiver_task=true
+ print("RADIO TARGET ",w.requests.radio," action=receiver remaining=",receiver_task," prompt=",w.requests.prompt_line)
+ assert(w.requests.radio==1 and receiver_task and not w.requests.prompt_line.is_empty())
  visit(14,3.)
  await snap("dining")
  g.selected="receiver"

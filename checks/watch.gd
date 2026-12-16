@@ -23,7 +23,12 @@ func run():
  var g=load("res://train.tscn").instantiate()
  root.add_child(g)
  await process_frame
- assert(g.intro.menu_order.slice(-3)==[0,8,6])
+ var visible_menu:Array=g.intro.menu_order.duplicate()
+ if 16 in visible_menu:
+  assert(g.intro.has_method("open_about_page") and visible_menu.slice(-4)==[0,8,16,6])
+  visible_menu.erase(16)
+ assert(visible_menu.slice(-3)==[0,8,6])
+ print("WATCH TITLE preserved New/Settings/Exit with independently tested About slot")
  if DisplayServer.get_name()!="headless":
   for i in 12:await process_frame
   root.get_texture().get_image().save_jpg("res://../../../ride-menu.jpg")

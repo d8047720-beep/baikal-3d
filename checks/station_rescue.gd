@@ -236,6 +236,16 @@ func test_cover():
  s.queue.clear()
 func return_to_menu():
  key(KEY_TAB)
+ # QA adapter only: live Tab now enters pause; finished/lost Tab keeps its existing path.
+ if is_instance_valid(g.get("pause_panel")) and g.pause_panel.visible:
+  assert(current_scene==g and g.pause_panel.view==&"root" and g.pause_panel.active_action()==&"resume","Live Tab must show pause without abandoning the rescue")
+  key(KEY_UP)
+  assert(g.pause_panel.active_action()==&"title","Up from Resume reaches the title option")
+  key(KEY_ENTER)
+  assert(current_scene==g and g.pause_panel.view==&"confirm" and g.pause_panel.active_action()==&"cancel","Title requires explicit confirmation, cancel is safe default")
+  key(KEY_DOWN)
+  assert(g.pause_panel.active_action()==&"accept")
+  key(KEY_ENTER)
  for i in 12:
   await process_frame
   if current_scene and current_scene!=g:break

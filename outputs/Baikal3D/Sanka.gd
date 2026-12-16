@@ -3,6 +3,9 @@ extends Node3D
 static var templates={}
 static var cloth_shader:Shader
 static var mist_shader:Shader
+static var mist_material:ShaderMaterial
+static var mist_quad:QuadMesh
+static var driver_materials:Dictionary={}
 var brow=0.
 var phoneme=0.
 var eyes=Vector2.ZERO
@@ -40,7 +43,11 @@ var mug:Node3D
 var routine=0.
 var drink=0.
 var cap=0.
-var puff=[]
+const BREATH_TRAIL:=12
+var puff_batch:MultiMeshInstance3D
+var puff_origins:=PackedVector3Array()
+var puff_velocities:=PackedVector3Array()
+var puff_history:=0
 var breath_time=0.
 var arms={}
 var attention=0.
@@ -70,24 +77,31 @@ static func load_body(actor):
   model.free()
  return templates[actor].instantiate()
 
+static func stock_driver_materials()->Dictionary:
+ if not driver_materials.is_empty():return driver_materials
+ var source=load_body("Sanka")
+ if source==null:return driver_materials
+ for obj in source.find_children("*","MeshInstance3D",true,false):
+  for i in obj.mesh.get_surface_count():
+   var material=obj.mesh.surface_get_material(i)
+   if material!=null:driver_materials[material.resource_name]=material
+ source.free()
+ return driver_materials
+
 func setup(builder,actor):
  g=builder.game
  name=actor
  builder.car.add_child(self)
  var body=load_body(actor)
- # The driver GLB shares the portrait and jacket textures with Sanka.
+ # The driver GLB shares the exact stock portrait and jacket textures with Sanka.
+ # Keep immutable references rather than unpacking another copy per passing NPC.
  if actor=="Driver":
-  var source=load_body("Sanka")
-  var materials={}
-  for obj in source.find_children("*","MeshInstance3D",true,false):
-   for i in obj.mesh.get_surface_count():
-    var material=obj.mesh.surface_get_material(i)
-    materials[material.resource_name]=material
+  var materials:=stock_driver_materials()
   for obj in body.find_children("*","MeshInstance3D",true,false):
    for i in obj.mesh.get_surface_count():
-    var key=obj.mesh.surface_get_material(i).resource_name
-    if key in materials:obj.mesh.surface_set_material(i,materials[key])
-  source.free()
+    var material=obj.mesh.surface_get_material(i)
+    if material!=null and materials.has(material.resource_name) and material!=materials[material.resource_name]:
+     obj.mesh.surface_set_material(i,materials[material.resource_name])
  add_child(body)
  portrait_kind=actor
  if not cloth_shader:
@@ -228,9 +242,10 @@ func face(dt,look,mouth,squint=0.):
  if camera:distance_sq=global_position.distance_squared_to(camera.global_position)
  var limit=[4.5,8.,14.][g.character_quality]
  var detailed=distance_sq<pow(limit+(.65 if lid_detail else 0.),2)
- if headwear and wears_cap and is_visible_in_tree() and name!="Asleep":
-  var cap_dist=limit*.56
-  var fine=distance_sq<cap_dist*cap_dist
+ if headwear and distant_cap and wears_cap and is_visible_in_tree() and name!="Asleep":
+  # Slight camera/rail movement must not alternate two very different meshes every frame.
+  var cap_dist:float=limit*.56+(.36 if headwear.visible else -.23)
+  var fine:bool=distance_sq<cap_dist*cap_dist
   if fine!=headwear.visible:
    headwear.visible=fine
    distant_cap.visible=not fine
@@ -303,54 +318,94 @@ func reach_arm(side,target,pole,hand_q):
  orient("Hand"+side,hand_q)
 
 func setup_breath():
- if not mist_shader:
+ if mist_shader==null:
   mist_shader=Shader.new()
   mist_shader.code="""shader_type spatial;
  render_mode unshaded,blend_mix,cull_disabled,depth_draw_never;
+ varying float breath_alpha;
  void vertex(){
+  breath_alpha=INSTANCE_CUSTOM.r;
+  VERTEX.xy*=INSTANCE_CUSTOM.g;
   MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0],INV_VIEW_MATRIX[1],INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
-
  }
  void fragment(){
   vec2 p=UV*2.-1.;
   float r=dot(p,p)+.055*sin(12.*p.x+sin(7.*p.y))*sin(9.*p.y);
   ALBEDO=vec3(.69,.78,.85);
-  ALPHA=.064*pow(max(0.,1.-r),2.);
+  ALPHA=.064*breath_alpha*pow(max(0.,1.-r),2.);
  }"""
- var mist=ShaderMaterial.new()
- mist.shader=mist_shader
- for i in 12:
-  var w=MeshInstance3D.new()
-  w.mesh=QuadMesh.new()
-  w.material_override=mist
-  w.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-  add_child(w)
-  w.hide()
-  puff.append(w)
+  mist_quad=QuadMesh.new()
+  mist_quad.size=Vector2(1.3,1.)
+  mist_material=ShaderMaterial.new()
+  mist_material.shader=mist_shader
+ var data:=MultiMesh.new()
+ data.transform_format=MultiMesh.TRANSFORM_3D
+ data.use_custom_data=true
+ data.mesh=mist_quad
+ data.instance_count=BREATH_TRAIL
+ data.visible_instance_count=0
+ data.custom_aabb=AABB(Vector3(-1.12,-1.7,-1.12),Vector3(2.24,4.0,2.52))
+ puff_batch=MultiMeshInstance3D.new()
+ puff_batch.name="ColdBreath"
+ puff_batch.multimesh=data
+ puff_batch.material_override=mist_material
+ puff_batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(puff_batch)
+ puff_batch.hide()
+ puff_origins.resize(BREATH_TRAIL)
+ puff_velocities.resize(BREATH_TRAIL)
+
+func hide_breath():
+ if puff_batch!=null and puff_batch.visible:
+  puff_batch.hide()
+  puff_batch.multimesh.visible_instance_count=0
+ puff_history=0
 
 func exhale(dt,cold,period):
- if puff.is_empty():
-  if not cold:return
-  setup_breath()
  if not cold:
   breath_time=0.
-  for w in puff:w.hide()
+  hide_breath()
   return
+ # Keep the authored phase even while camera distance suppresses presentation.
  breath_time=fmod(breath_time+dt,period)
- for i in puff.size():
-  var w=puff[i]
-  var t=breath_time-i*.052
-  w.visible=t>=0 and t<1.12
-  if not w.visible:continue
-  if t<=dt or not w.has_meta("origin"):
-   var id=joints.Head
-   var head=skeleton.get_bone_global_pose(id)*skeleton.get_bone_global_rest(id).affine_inverse()
-   var mouth=skeleton.get_bone_global_rest(id).origin+Vector3(0,-.013,.126)
-   w.set_meta("origin",head*mouth)
-   w.set_meta("flow",head.basis*Vector3(.025*sin(i*2.7),-.027,.16))
-  w.position=w.get_meta("origin")+w.get_meta("flow")*(1.-exp(-3.*t))+Vector3(.034*sin(i+t*3.)*t,.105*t*t,0)
-  w.mesh.size=Vector2(1.3,1.)*(.032+.14*t)
-  w.transparency=1.-smoothstep(0.,.11,t)*(1.-smoothstep(.24,1.12,t))
+ var camera:=get_viewport().get_camera_3d()
+ var bound:float=[6.8,10.5,15.][clampi(int(g.character_quality),0,2)]
+ var distance_sq:float=camera.global_position.distance_squared_to(global_position) if camera!=null else INF
+ if not is_visible_in_tree() or distance_sq>=bound*bound:
+  hide_breath()
+  return
+ var begin:=bound-2.0
+ var fade:=1.-smoothstep(begin*begin,bound*bound,distance_sq)
+ if puff_batch==null:setup_breath()
+ var data:=puff_batch.multimesh
+ var was_hold:=puff_history
+ puff_history=0
+ var count:=0
+ var have_head:=false
+ var head:=Transform3D.IDENTITY
+ var mouth:=Vector3.ZERO
+ var id:int=joints.Head
+ for i in BREATH_TRAIL:
+  var t:float=breath_time-i*.052
+  if t<0. or t>=1.12:continue
+  var flag:=1<<i
+  puff_history|=flag
+  if t<=dt or not (was_hold&flag):
+   if not have_head:
+    head=skeleton.get_bone_global_pose(id)*skeleton.get_bone_global_rest(id).affine_inverse()
+    mouth=skeleton.get_bone_global_rest(id).origin+Vector3(0,-.013,.126)
+    have_head=true
+   puff_origins[i]=head*mouth
+   puff_velocities[i]=head.basis*Vector3(.025*sin(i*2.7),-.027,.16)
+  var alpha:=smoothstep(0.,.11,t)*(1.-smoothstep(.24,1.12,t))*fade
+  if alpha<=.001:continue
+  var point:=puff_origins[i]+puff_velocities[i]*(1.-exp(-3.*t))+Vector3(.034*sin(i+t*3.)*t,.105*t*t,0)
+  data.set_instance_transform(count,Transform3D(Basis.IDENTITY,point))
+  # Shader-driven alpha also works in OpenGL Compatibility, unlike geometry transparency.
+  data.set_instance_custom_data(count,Color(alpha,.032+.14*t,0.,1.))
+  count+=1
+ if count!=data.visible_instance_count:data.visible_instance_count=count
+ puff_batch.visible=count>0
 
 func build(builder):
  setup(builder,"Sanka")
@@ -449,6 +504,7 @@ func trim_material(hex):
 func apply_portrait(id):
  wears_cap=id<8 or id%4 in [0,1]
  if headwear:headwear.visible=wears_cap
+ if distant_cap:distant_cap.hide()
  if hair_mat:
   hair_mat.albedo_color=Color(["55392b","39271e","664636","33292a","726251","47311e"][posmod(id,6)])
  motion_rng.seed=7919+abs(id)*811

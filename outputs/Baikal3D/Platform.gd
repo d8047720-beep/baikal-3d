@@ -245,31 +245,29 @@ func interact():
   "notice":game.announce("Объявление    /    Обогрев в зале ожидания. Посадка через хвостовой вагон. Не выходить на пути.",6.)
   "barrier":game.announce("За оградой скребут по металлу. Лучше держаться ближе к составу.",4.)
 
+func reset_scoped_view()->void:
+ if is_instance_valid(camera):camera.fov=66.
+
 func command(e):
+ if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:
+  game.input_router.cancel_scope()
+  reset_scoped_view()
  if not game.running and not paused:return
  if slip.visible:
   if e is InputEventKey and e.pressed and not e.echo or e is InputEventMouseButton and e.pressed:
    slip.hide()
    game.hud.visible=game.ui_on
-   if e is InputEventKey and e.physical_keycode==KEY_TAB:game.main_menu()
   return
- if e is InputEventKey and e.pressed and not e.echo:
-  var k=e.physical_keycode
-  if k==KEY_TAB:
-   game.main_menu()
+ var k:int=game.input_router.raw_key(e) if paused and e is InputEventKey else game.input_router.key(e)
+ if k!=KEY_NONE:
+  if k in [KEY_TAB,KEY_ESCAPE,KEY_J]:
+   game.open_pause_menu()
    return
-  if k==KEY_ESCAPE or k==KEY_J:
-   paused=not paused
-   if paused:
-    game.pause_page("КАРЫМСКАЯ     /     ПУТЬ 1\n\nWASD    идти      Shift    бег      ПКМ    присмотреться\nE   действие      F   фонарь      H   интерфейс      V   звук\n\nВокзал открыт. Кассы и обогрев в зале ожидания.\n"+("Квитанция из кассы №2 с рисунком маяка. Кристина была здесь." if story.receipt else "Проверить, остались ли у кассы следы Кристины.")+"\n\nДля посадки подойди к жёлтой двери вагона №30.\n\nEsc    продолжить      Tab    меню      Q    выход")
-   else:game.resume_play()
-   for sound in [wind,foot,device]:sound.stream_paused=paused
-   return
-  if paused:
-   if k==KEY_Q:game.shutdown()
-   return
+  if paused:return
   match k:
-   KEY_E:interact()
+   KEY_E:
+    ray.force_raycast_update()
+    interact()
    KEY_F:torch.visible=not torch.visible
    KEY_H:
     game.ui_on=not game.ui_on
@@ -281,16 +279,24 @@ func command(e):
    KEY_B:game.announce("К жёлтой двери №30 на первом пути. Нажми E у ступеней.",3.)
  if paused:return
  if e is InputEventMouseMotion:
-  walker.rotation.y-=e.relative.x*.0022
-  camera.rotation.x=clampf(camera.rotation.x-e.relative.y*.0022,-1.47,1.47)
+  var look:Vector2=game.input_router.mouse_look(e)
+  walker.rotation.y-=look.x
+  camera.rotation.x=clampf(camera.rotation.x-look.y,-1.47,1.47)
  if e is InputEventMouseButton:
-  if e.button_index==MOUSE_BUTTON_RIGHT:camera.fov=41. if e.pressed else 66.
-  elif e.button_index==MOUSE_BUTTON_LEFT and e.pressed:interact()
+  if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
+   game.input_router.set_scope(&"platform")
+   if game.input_router.scope_active(&"platform"):camera.fov=41.
+  elif e.button_index==MOUSE_BUTTON_LEFT and e.pressed:
+   ray.force_raycast_update()
+   interact()
 
 func walk(dt):
  if paused or slip.visible or not game.running:return
- var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0.,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
- move(dt,v,Input.is_physical_key_pressed(KEY_SHIFT))
+ var look:Vector2=game.input_router.stick_look(dt)
+ walker.rotation.y-=look.x
+ camera.rotation.x=clampf(camera.rotation.x-look.y,-1.47,1.47)
+ var v:Vector3=game.input_router.movement()
+ move(dt,v,game.input_router.held(&"sprint"))
 
 func move(dt,v,sprint):
  var speed=5.1 if sprint else 2.96
@@ -321,7 +327,7 @@ func refresh(dt=0.):
  game.top.text="КАРЫМСКАЯ     /     "+zone+"       •       "+("Выход к поезду у часов" if inside else "Вагон №30    "+direction+"     "+str(dist)+" м" if dist>2 else "Посадка в №30")
  var action=prompt(nearby())
  game.guidance(dt,"Карымская    /    "+zone.capitalize(),"К поезду — через выход у часов" if inside else "Посадка в №30")
- game.tip.text="" if action=="" else "[E]    "+action
+ game.tip.text="" if action=="" else "["+game.input_router.binding_label(&"interact")+"]    "+action
 
 func advance(dt):
  if paused or not game.running:return

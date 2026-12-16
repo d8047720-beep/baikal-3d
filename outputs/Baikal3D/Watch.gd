@@ -366,6 +366,10 @@ func checkpoint(manual=false):
  var ok=Save.save(self)
  autosave=0.
  if manual or not ok:tell("Рейс сохранён" if ok else "Не удалось записать рейс",3.)
+ return ok
+
+func can_manual_checkpoint()->bool:
+ return active and not lost and not finished and mission not in [2,3,5] and not wave.pending() and not wave.busy() and console.mode=="" and not outside() and threats.is_empty() and jobs.is_empty()
 
 func start_sortie():
  mission=2
@@ -611,14 +615,18 @@ func fragment(a,part):
 
 func command(e):
  if not active:return false
- var key=e.physical_keycode if e is InputEventKey and e.pressed and not e.echo else 0
+ # UI/job phases still own their raw keys. Gameplay routes use only the shared canonical actions.
+ var original_minigame:bool=sortie!=null and is_instance_valid(sortie.repair) and sortie.repair.visible
+ var key:int=game.input_router.raw_key(e) if chart.visible or console.mode!="" or wave.state==wave.VICTORY or lost or finished or original_minigame else game.input_router.key(e)
  if key==KEY_F9 and Save.fetch_checkpoint()!=null:
   get_tree().set_meta("retry_station_checkpoint",true)
   get_tree().set_meta("load_duty",true)
   game.main_menu()
   return true
  if station.phase!="" and not finished and not lost and not chart.visible:
-  if station.command(e,key):return true
+  # The finale is a confirmation, not the rebindable gameplay seat action.
+  var station_key:int=game.input_router.raw_key(e) if station.phase=="epilogue" and e is InputEventKey else key
+  if station.command(e,station_key):return true
  if wave.state==wave.VICTORY:
   if key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]:wave.acknowledge()
   return true
@@ -695,7 +703,7 @@ func command(e):
   game.pause_page("АС-001     /     ВАГОН №%02d     /     ХВОСТ №%02d\n\nНомера растут к хвосту. Ремонт биты в №%02d.\n\nТайники    %s\n\nEsc    вернуться"%[game.car,tail,mini(5,tail),"   ".join(places)])
   return true
  if key in [KEY_ESCAPE,KEY_F1]:
-  game.pause_page("DEATH TRAIN    /    "+str(population())+" пассажиров\n\nShift   бег     •     E   открыть щит у лампы\nF5   сохранить    •    F9   загрузить     •     J   просьбы   •   Q   цель\n1 / 2 / 3    бита / пистолет / дробовик     •     ЛКМ   удар\nC   помочь пассажиру    •    R   забрать запас    •    M   маршрут\nN   тайники    •    F8   ослабить мерцание при тревоге\n\nEsc    вернуться     •     Tab    меню     •     Q    выйти")
+  game.open_pause_menu()
   return true
  if key in [KEY_1,KEY_2,KEY_3]:
   if windup>0:return true
@@ -900,7 +908,7 @@ func tick(dt):
  ttl-=dt
  delay=maxf(0.,delay-dt)
  draw_age+=dt
- zoom=move_toward(zoom,.76 if game.cam.fov==49 and weapon>0 else 0.,dt*5.7)
+ zoom=move_toward(zoom,.76 if game.input_router.scope_active(&"train") and weapon>0 else 0.,dt*5.7)
  switch_age=maxf(0.,switch_age-dt)
  if windup>0.:
   windup=maxf(0.,windup-dt)

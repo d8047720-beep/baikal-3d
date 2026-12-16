@@ -12,9 +12,10 @@ const OPTIONS={
  "reaction":["Двое суток. И ты молчал?","После «он» что было?"],
  "air":["Прочтите письмо","Сначала людей"],
  "list":["Вписать себя","Передать карандаш Саньке"]}
-const OUTCOMES={"letter":"Старый дом связи в Урульге. Посадка не подтверждена.",
- "manifest":"Приняты все девятнадцать, включая Кристину. Адрес оборвался.",
- "silent":"Не ответил Нине. Связь оборвалась.","missed":"Эфир прошёл без меня.","":""}
+const OUTCOMES={"letter":"Эфир: в письме указан старый дом связи в Урульге. Посадку Кристины не подтвердили.",
+ "manifest":"Эфир: приняты все девятнадцать, включая Кристину. Урульгу назвали, точный адрес оборвался.",
+ "silent":"Эфир: связь оборвалась до ответа. Не услышал ни письмо, ни ведомость.",
+ "missed":"Эфир: не вышел на связь с Ниной вовремя. Письмо и ведомость не прозвучали.","":""}
 var w
 var g
 var r
@@ -254,10 +255,15 @@ func transcript():
 
 func notes():
  var lines=["Эфир   %d/2    •    ← →   записи"%data.channels.size()]
- if data.flags.has("46"):lines.append("Бирка на пледе    /    первый эшелон №46")
+ if data.flags.has("46"):lines.append("Первый эшелон    /    Анна назвала №46")
  if w.wave.done:lines.append(loss_note())
  if data.outcome!="":lines.append(OUTCOMES[data.outcome])
- elif w.wave.done:lines.append("Нина ждёт на связи в столовой №14.")
+ elif w.wave.done:
+  if data.phase=="live":
+   lines.append("Нина на связи. Закрой журнал и ответь: Z или X." if data.question=="air" else "Нина на связи. Дослушай её и Марка.")
+  elif data.phase=="":
+   lines.append("Утихает тревога. Дождись вызова." if w.wave.recovery>0 else "Нина доступна по рации: Y. Приёмник в №14 не нужен." if portable else "Нина ждёт у приёмника в столовой №14.")
+ if data.writer!="":lines.append("Кто вписал Диму    /    "+data.writer)
  return lines
 
 func loss_note():

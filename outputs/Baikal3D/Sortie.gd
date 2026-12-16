@@ -50,6 +50,8 @@ func light(p,color,power,r):
  lamp.omni_range=r
  return lamp
 
+const CREW_SNOW_Y:=-.08
+
 func begin(owner_watch):
  w=owner_watch
  g=w.game
@@ -71,7 +73,13 @@ func begin(owner_watch):
  w.mood.bed.stream_paused=true
  yard.add_child(root)
  # The outdoor snow is visual geometry. Give the ragdolls a collision surface.
- g.solid(Vector3(5.,-.17,-282.),Vector3(10.,.18,38.),"",root)
+ g.solid(Vector3(5.,CREW_SNOW_Y-.09,-282.),Vector3(10.,.18,38.),"",root)
+ # Bind the outdoor human route to the actual snow level before foot IK.
+ # Leave the backdrop, effects, and every encounter/timer on their original root.
+ var crew_support:=Node3D.new()
+ crew_support.name="CrewSnowSupport"
+ root.add_child(crew_support)
+ crew_support.position.y=CREW_SNOW_Y
  repair.scene=self
  add_child(repair)
  add_child(music)
@@ -109,7 +117,7 @@ func begin(owner_watch):
  handlamp=light(Vector3(5,1.3,-278),"fff0ba",1.,4.)
 
  for i in 5:
-  var actor=w.person(root,31+i,false)
+  var actor=w.person(crew_support,31+i,false)
   actor.hide()
   crew.append(actor)
  for i in 9:
@@ -282,7 +290,7 @@ func cinematic(dt):
   var fresh=not a.visible
   a.visible=t<13.45 or i!=4
   a.move_runner(0. if fresh else dt,p,Vector3.RIGHT if t>11. else Vector3.FORWARD,eye.position,false)
-  a.position.y+=.91*(1.-leave)-.085
+  a.position.y+=.91*(1.-leave)-.005
   if i==4:
    a.rotation.z=-snatch*1.35
    a.position.y+=snatch*.26
@@ -458,7 +466,6 @@ func defend(dt):
    var dest=Vector3(4.84+.37*i,0,-270.4-i*.64)
    var start=Vector3(6.6+i%2+.32*sin(age*2+i),0,-278.-2.4*i-line_shift)
    ally.move_runner(dt,start.lerp(dest,escape),Vector3.RIGHT if escape<.9 else Vector3.FORWARD,eye.position,false)
-  ally.position.y=ally.scale.y*(.916-.54)-.08
  flash_time-=dt
  flare.light_energy=6.*smoothstep(.19,.28,flash_time)
  next_noise-=dt
@@ -490,9 +497,10 @@ func action(e,key):
  if repair.visible:
   repair.action(e,key)
   return
- if e is InputEventMouseMotion and e.relative.length()<500:
-  eye.rotation.y-=e.relative.x*.0022
-  eye.rotation.x=clampf(eye.rotation.x-e.relative.y*.0022,-1.3,1.3)
+ if e is InputEventMouseMotion:
+  var look:Vector2=g.input_router.mouse_look(e)
+  eye.rotation.y-=look.x
+  eye.rotation.x=clampf(eye.rotation.x-look.y,-1.3,1.3)
  if phase==4:
   if key in [KEY_1,KEY_2,KEY_3]:
    w.weapon=key-KEY_1
@@ -565,11 +573,14 @@ func step(dt):
   if repair.visible:
    repair.advance(dt)
   else:
-   var move=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,eye.rotation.y)
-   var travel=move*(5.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.2)*minf(.12,dt)
+   var look:Vector2=g.input_router.stick_look(dt)
+   eye.rotation.y-=look.x
+   eye.rotation.x=clampf(eye.rotation.x-look.y,-1.3,1.3)
+   var move:Vector3=g.input_router.movement().rotated(Vector3.UP,eye.rotation.y)
+   var travel=move*(5.6 if g.input_router.held(&"sprint") else 3.2)*minf(.12,dt)
    bob+=travel.length()*2.5
    eye.position=(eye.position+travel).clamp(Vector3(3.43,1.,-298.),Vector3(6.25,2.,-267.))
-   eye.position.y=1.62+.04*sin(bob)
+   eye.position.y=1.62+(.04*sin(bob) if g.ride.enabled else 0.)
    if travel.length()>0 and clock>score_time:
     score_time=clock+.36
     w.mood.nearby("step",eye.global_position-Vector3.UP,-4.,.93)

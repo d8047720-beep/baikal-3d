@@ -183,7 +183,39 @@ func plant(side,ankle,roll,contact,platform=false):
    roll=0.
   else:anchors.erase(side)
  else:anchors.erase(side)
+ # Anatoliy's route reaches the outer end of the actual carriage treads,
+ # where the generic root ramp differs from the surface under each boot.
+ # Keep the authored root, yaw and the anchor XZ; resolve only sole clearance.
+ if platform and runner_id==7 and g.intro==get_parent() and position.x<3.53:
+  var lead_in:=1.-smoothstep(3.44,3.53,position.x)
+  ankle=ankle.lerp(clear_boarding_tread(side,hip,ankle,roll),lead_in)
  solve_leg(side,ankle,roll)
+
+func clear_boarding_tread(side:String,hip:Vector3,ankle:Vector3,roll:float)->Vector3:
+ # Rig-space bounds of the approved Sanka outsole, measured from Boot.L/R.
+ var sx:float=1. if side==".L" else -1.
+ var stage=get_parent()
+ var exit:Vector3=stage.EXIT
+ var into_station:Transform3D=stage.global_transform.affine_inverse()*skeleton.global_transform
+ var pitches:=Quaternion(Vector3.RIGHT,roll)
+ var lift:=0.
+ # This boot releases its lower-step plant into the upper riser. Lead that
+ # existing transfer before its XZ anchor changes, rather than snapping up.
+ var upper_transfer:=1.-smoothstep(exit.x+.255,exit.x+.42,position.x) if side==".R" else 0.
+ for x in [-.040,.018,.078]:
+  for z in [-.075,.060,.155,.224]:
+   var mid:Vector3=into_station*(hip+ankle+pitches*Vector3(x*sx,-.1002,z))
+   # These are the rendered lower and upper edges from Chita.station().
+   # Raise the shoe at the approach to a riser, not on the switch frame.
+   var z_out:=absf(mid.z-exit.z)-.775
+   var low_out:=maxf(absf(mid.x-exit.x-.38)-.595,z_out)
+   var high_out:=maxf(absf(mid.x-exit.x-.07)-.335,z_out)
+   var low:=1.-smoothstep(-.006,.14,low_out)
+   var high:=1.-smoothstep(-.006,.14,high_out)
+   var surface:=exit.y+maxf(.174*low,.291*high)
+   if upper_transfer>0. and low>.5:surface=maxf(surface,exit.y+.174+.117*upper_transfer)
+   lift=maxf(lift,surface-mid.y)
+ return ankle+Vector3.UP*(minf(lift,.318)/maxf(.01,into_station.basis.y.length()))
 
 func solve_leg(side,ankle,roll):
  var length1=legs[side][2]

@@ -19,6 +19,15 @@ var phone_note=preload("res://PhoneNote.gd").new()
 var ride=preload("res://Ride.gd").new()
 var torch=SpotLight3D.new()
 var aim=RayCast3D.new()
+var input_router=preload("res://InputRouter.gd").new()
+var player_settings:RefCounted
+var control_panel
+var pause_panel
+var pause_restore:Dictionary={}
+var pause_exit_pending:=false
+var controls_restore:Dictionary={}
+var camera_turn_pending:=false
+var standing_eye_height:=1.61
 var hud=CanvasLayer.new()
 var spoken_line: Label
 var top:Label
@@ -730,6 +739,7 @@ func sky():
 
 func _ready():
  get_tree().auto_accept_quit=false
+ initialize_control_preferences()
  if "--crew-film" in OS.get_cmdline_user_args():Engine.physics_ticks_per_second=24
  check="--test" in OS.get_cmdline_user_args()
  setup_material()
@@ -809,6 +819,13 @@ func _ready():
   character_quality=clampi(int(cfg.get_value("options","characters",1)),0,2)
   ride.enabled=cfg.get_value("options","sway",true)
   if not cfg.get_value("options","sound",true):switch_audio()
+ if player_settings!=null:
+  player_settings.link_game_audio(self)
+  player_settings.apply_mix()
+  player_settings.apply_frame_cap()
+  if player_settings.has_method("apply_render"):player_settings.apply_render(get_viewport())
+  player_settings.apply_window(false)
+  refresh_subtitle_preferences()
  AudioServer.set_bus_mute(0,vol < -50)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  announce("",0.)
@@ -980,15 +997,31 @@ func enter_tunnel():
  effect(.51)
  announce("Впереди тоннель. Ложка в стакане перестаёт звенеть.",2.)
 
-func pause_page(title):
+func _active_control_guide(page:String)->String:
+ var re:=RegEx.new()
+ # Bound labels are standalone tokens from the controls page only, not dialogue.
+ re.compile("(?<![A-Za-zА-Яа-я0-9])(?:WASD|Shift|Ctrl|Пробел|E|F|R)(?=  )")
+ var walk_label:="/".join([input_router.binding_label(&"move_forward"),input_router.binding_label(&"move_left"),input_router.binding_label(&"move_back"),input_router.binding_label(&"move_right")])
+ var labels={"WASD":walk_label,"Shift":input_router.binding_label(&"sprint"),"Ctrl":input_router.binding_label(&"crouch"),"Пробел":input_router.binding_label(&"seat"),"E":input_router.binding_label(&"interact"),"F":input_router.binding_label(&"flashlight"),"R":input_router.binding_label(&"item_return")}
+ var out:=page
+ var found:=re.search_all(page)
+ for i in range(found.size()-1,-1,-1):
+  var m:RegExMatch=found[i]
+  out=out.substr(0,m.get_start())+str(labels[m.get_string()])+out.substr(m.get_end())
+ if player_settings!=null:out+=char(10)+char(10)+"F10   параметры игры"
+ return out
+
+func pause_page(title,control_guide:=false):
+ cancel_live_scope()
  phone_note.letter_open=false
  hud.show()
  running=false
  voice.stream_paused=true
  modal.show()
- modal.text=title
+ modal.text=_active_control_guide(str(title)) if control_guide else title
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func resume_play():
+ cancel_live_scope()
  phone_note.letter_open=false
  notebook.hide()
  voice.stream_paused=false
@@ -1018,6 +1051,8 @@ func switch_audio():
  announce("Звук выключен" if vol< -50 else "Звук включён")
 
 func main_menu():
+ _release_pause()
+ cancel_live_scope()
  for actor in roster.workers:actor.footfall.stop()
  running=false
  chapter.halt()
@@ -1027,7 +1062,351 @@ func main_menu():
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  get_tree().call_deferred("reload_current_scene")
 
+func initialize_control_preferences()->void:
+ # Isolated engines without the optional preferences scripts still start with standard controls.
+ if ResourceLoader.exists("res://PlayerSettings.gd","Script"):
+  var prefs_source:Script=load("res://PlayerSettings.gd")
+  if prefs_source!=null:
+   player_settings=prefs_source.new()
+   player_settings.load_from_disk()
+   player_settings.ensure_mix_buses()
+ input_router.configure(player_settings.export_controls() if player_settings!=null else {})
+
+func refresh_subtitle_preferences()->void:
+ if player_settings==null:return
+ if is_instance_valid(spoken_line):player_settings.apply_subtitle(spoken_line,21)
+ if is_instance_valid(intro) and intro.has_method("refresh_subtitle_preferences"):intro.refresh_subtitle_preferences()
+
+func _legacy_control_preferences()->Dictionary:
+ return {"sway":ride.enabled,"soft_light":watch.wave.low_flash}
+
+func _apply_legacy_control_preferences(settings:Dictionary)->void:
+ ride.enabled=bool(settings.get("sway",ride.enabled))
+ watch.wave.low_flash=bool(settings.get("soft_light",watch.wave.low_flash))
+ save_options()
+
+func _settings_are_open()->bool:
+ return is_instance_valid(control_panel) and control_panel.visible
+
+func _controls_panel_allowed(from_pause:=false)->bool:
+ if intro!=null:return intro.mode=="menu" and not intro.menu.browsing
+ if watch.station.phase!="":return false
+ if watch.sortie!=null or watch.console.mode!="" or chapter.mode!="" or tunnel>0.:return false
+ if watch.active and (watch.chart.visible or watch.wave.busy() or watch.wave.pending() or not watch.lost.is_empty() or watch.finished or not watch.jobs.is_empty() or not watch.threats.is_empty()):return false
+ if phone_note.letter_open or (voice.speaking() and not from_pause):return false
+ return true
+
+func open_player_settings(from_pause:=false)->bool:
+ if from_pause and not _pause_active():return false
+ if player_settings==null or not _controls_panel_allowed(from_pause) or not ResourceLoader.exists("res://SettingsPanel.gd","Script"):return false
+ if not is_instance_valid(control_panel):
+  var source:Script=load("res://SettingsPanel.gd")
+  if source==null:return false
+  control_panel=source.new()
+  control_panel.bind(player_settings)
+  control_panel.legacy_reader=Callable(self,"_legacy_control_preferences")
+  control_panel.legacy_apply=Callable(self,"_apply_legacy_control_preferences")
+  control_panel.settings_applied.connect(_controls_panel_applied)
+  control_panel.closed.connect(_controls_panel_closed)
+  add_child(control_panel)
+ if control_panel.visible and not controls_restore.is_empty():return false
+ controls_restore={"running":running,"mouse":Input.mouse_mode,"voice_paused":voice.stream_paused}
+ cancel_live_scope()
+ if intro==null:
+  running=false
+  voice.stream_paused=true
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ control_panel.present()
+ return true
+
+func _controls_panel_applied()->void:
+ if player_settings==null:return
+ input_router.configure(player_settings.export_controls())
+ player_settings.apply_mix()
+ player_settings.apply_frame_cap(true)
+ if player_settings.has_method("apply_render"):player_settings.apply_render(get_viewport())
+ player_settings.apply_window(false)
+ refresh_subtitle_preferences()
+
+func _controls_panel_closed()->void:
+ if controls_restore.is_empty():return
+ running=bool(controls_restore.running)
+ voice.stream_paused=bool(controls_restore.voice_paused)
+ Input.mouse_mode=int(controls_restore.mouse)
+ controls_restore.clear()
+ input_router.neutral_before_move=true
+ input_router.guard_next_mouse=true
+ if _pause_active():pause_panel.present(pause_info(),true)
+
+func _pause_active()->bool:
+ return not pause_restore.is_empty()
+
+func _pause_panel_is_open()->bool:
+ return _pause_active() and is_instance_valid(pause_panel) and pause_panel.visible
+
+func _pause_route()->StringName:
+ if not running or _settings_are_open() or phone_note.active or phone_note.letter_open:return &""
+ if intro!=null:
+  return &"chita" if intro.mode=="run" and not intro.auto and not intro.pause else &""
+ if watch.chart.visible or watch.console.mode!="" or watch.wave.state==watch.wave.VICTORY or watch.lost or watch.finished:return &""
+ if watch.station.phase in ["arrival","ready","opening","search","epilogue"]:
+  return &"station"
+ if watch.sortie!=null:
+  return &"sortie" if not watch.sortie.repair.visible else &""
+ if chapter.mode=="walk" and is_instance_valid(chapter.platform):
+  return &"platform" if not chapter.platform.slip.visible else &""
+ if chapter.mode!="":return &""
+ if is_instance_valid(yard) and yard.active:return &"yard"
+ return &"train"
+
+func _pause_save_allowed()->bool:
+ return pause_restore.get("route",&"")==&"train" and watch.can_manual_checkpoint() and watch.station.phase==""
+
+func _pause_load_allowed()->bool:
+ return watch.active and watch.Save.fetch()!=null
+
+func _pause_settings_allowed()->bool:
+ return player_settings!=null and ResourceLoader.exists("res://SettingsPanel.gd","Script") and _controls_panel_allowed(true)
+
+func _pause_key_label(action:StringName)->String:
+ var name_label:String=input_router.binding_label(action)
+ return "Пробел" if name_label==OS.get_keycode_string(KEY_SPACE) else name_label
+
+func _pause_row(key:String,label:String,section:String)->Dictionary:
+ return {"key":key,"label":label,"section":section}
+
+func _pause_control_rows(route:StringName)->Array[Dictionary]:
+ var move:=" / ".join([_pause_key_label(&"move_forward"),_pause_key_label(&"move_left"),_pause_key_label(&"move_back"),_pause_key_label(&"move_right")])
+ var rows:Array[Dictionary]=[]
+ var locomotion:="Движение"
+ var tasks:="Действия"
+ var menus:="Меню"
+ rows.append(_pause_row(move,"Движение",locomotion))
+ rows.append(_pause_row(_pause_key_label(&"sprint"),"Бег",locomotion))
+ if route==&"sortie":
+  rows.append(_pause_row(_pause_key_label(&"interact"),"Действие у щита или двери",tasks))
+ else:
+  if route in [&"train",&"yard"]:rows.append(_pause_row(_pause_key_label(&"crouch"),"Пригнуться",locomotion))
+  if route==&"train":rows.append(_pause_row(_pause_key_label(&"seat"),"Сесть или встать",locomotion))
+  var interaction:="Действие"
+  if route==&"chita":interaction="Услышать или сесть в поезд"
+  if route==&"station":
+   interaction="Выйти из вагона" if watch.station.phase in ["arrival","ready"] else "Позвать людей"
+   if watch.station.phase=="ready":rows.append(_pause_row(_pause_key_label(&"item_return"),"Запас у двери",tasks))
+  rows.append(_pause_row(_pause_key_label(&"interact"),interaction,tasks))
+  if route in [&"train",&"station",&"platform",&"yard"]:
+   rows.append(_pause_row(_pause_key_label(&"flashlight"),"Фонарь",tasks))
+  if route==&"train":
+   rows.append(_pause_row(_pause_key_label(&"item_return"),"Запас или вернуть кружку" if watch.active else "Вернуть кружку",tasks))
+   rows.append(_pause_row("ЛКМ","Действие или глоток",tasks))
+   rows.append(_pause_row("ПКМ","Присмотреться",tasks))
+   rows.append(_pause_row("J","Блокнот",menus))
+   rows.append(_pause_row("M","Маршрут",menus))
+   if watch.active:
+    rows.append(_pause_row("Q","Следующая цель",menus))
+    rows.append(_pause_row("F5 / F9","Сохранить / загрузить доступную точку",menus))
+ if route in [&"station",&"platform",&"yard"]:rows.append(_pause_row("ПКМ","Присмотреться",tasks))
+ rows.append(_pause_row("Esc / Tab","Пауза / назад",menus))
+ if _pause_settings_allowed():rows.append(_pause_row("F10","Настройки",menus))
+ return rows
+
+func pause_info()->Dictionary:
+ var route:StringName=pause_restore.get("route",&"")
+ var where:="В ПОЕЗДЕ · ВАГОН №%02d"%car
+ var detail:String=TYPES[car]
+ match route:
+  &"chita":
+   where="ЧИТА II"
+   detail="Вокзал"
+  &"station":
+   where="КАРЫМСКАЯ"
+   detail="Эвакуация · в вагоне %d из 6"%watch.station.boarded
+  &"platform":
+   where="КАРЫМСКАЯ"
+   detail="Перрон · путь 1"
+  &"yard":
+   where="У СОСТАВА"
+   detail="Вне вагона"
+  &"sortie":
+   where="ВНЕ СОСТАВА"
+   detail="Текущая вылазка"
+  _:
+   if watch.active:detail+=" · %d пассажиров"%watch.population()
+ var can_save:=_pause_save_allowed()
+ var can_load:=_pause_load_allowed()
+ var can_settings:=_pause_settings_allowed()
+ var save_hint:="Только в безопасном вагоне" if watch.active else "Сохранение в этом эпизоде недоступно"
+ if route==&"station":save_hint="Контрольная точка создаётся перед выходом"
+ return {"context":where,"detail":detail,"settings":can_settings,"save":can_save,"load":can_load,"title":true,
+  "save_hint":"" if can_save else save_hint,"load_hint":"" if can_load else "Нет доступной контрольной точки",
+  "settings_hint":"" if can_settings else "Настройки недоступны в этом эпизоде","controls":_pause_control_rows(route)}
+
+func _pause_stage_flag(route:StringName)->Array:
+ match route:
+  &"chita":return [intro,&"pause"]
+  &"station":return [watch.station,&"paused"]
+  &"sortie":return [watch.sortie,&"freeze"]
+  &"platform":return [chapter.platform,&"paused"]
+ return []
+
+func _pause_audio_snapshot()->Array[Dictionary]:
+ var sounds:Array[Dictionary]=[]
+ for audio_type in ["AudioStreamPlayer","AudioStreamPlayer2D","AudioStreamPlayer3D"]:
+  for emitter in find_children("*",audio_type,true,false):
+   if emitter.playing or emitter.stream_paused:
+    sounds.append({"player":emitter,"paused":emitter.stream_paused})
+ return sounds
+
+func _pause_hide_world_ui(route:StringName)->Array[Dictionary]:
+ var controls:Array=[hud,watch.status,watch.hint,watch.requests.pin]
+ if route==&"chita":
+  controls.append_array([intro.status,intro.goal,intro.subtitle,intro.station_hint,intro.station_caption])
+ var states:Array[Dictionary]=[]
+ for item in controls:
+  if is_instance_valid(item):
+   states.append({"ui":item,"visible":item.visible})
+   item.hide()
+ return states
+
+func open_pause_menu()->bool:
+ if _pause_active() or get_tree().paused:return false
+ var route:=_pause_route()
+ if route==&"":return false
+ if not is_instance_valid(pause_panel):
+  var source:Script=load("res://PausePanel.gd") if ResourceLoader.exists("res://PausePanel.gd","Script") else null
+  if source==null:return false
+  pause_panel=source.new()
+  pause_panel.process_mode=Node.PROCESS_MODE_ALWAYS
+  pause_panel.action_requested.connect(_pause_action)
+  add_child(pause_panel)
+ var stage:=_pause_stage_flag(route)
+ var nodes:Array[Node]=[]
+ for node in get_children():
+  if node==pause_panel or node==control_panel:continue
+  # The host routes events while the overlay is open. Do not let its authored
+  # scene nodes inherit that temporary PROCESS_MODE_ALWAYS.
+  if node.process_mode==Node.PROCESS_MODE_INHERIT:
+   nodes.append(node)
+   node.process_mode=Node.PROCESS_MODE_PAUSABLE
+ pause_restore={"route":route,"running":running,"mouse":Input.mouse_mode,"voice_paused":voice.stream_paused,
+  "node_mode":process_mode,"tree_paused":get_tree().paused,"nodes":nodes,"stage":stage,"audio":_pause_audio_snapshot(),"world_ui":_pause_hide_world_ui(route)}
+ if not stage.is_empty():
+  pause_restore.stage_value=stage[0].get(stage[1])
+  stage[0].set(stage[1],true)
+ cancel_live_scope()
+ running=false
+ voice.stream_paused=true
+ process_mode=Node.PROCESS_MODE_ALWAYS
+ get_tree().paused=true
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ pause_panel.present(pause_info())
+ return true
+
+func _release_pause()->void:
+ if not _pause_active():return
+ var state:=pause_restore
+ pause_restore={}
+ if is_instance_valid(pause_panel):pause_panel.suspend()
+ var stage:Array=state.stage
+ if not stage.is_empty() and is_instance_valid(stage[0]):stage[0].set(stage[1],state.stage_value)
+ running=bool(state.running)
+ process_mode=int(state.node_mode)
+ for node in state.nodes:
+  if is_instance_valid(node):node.process_mode=Node.PROCESS_MODE_INHERIT
+ get_tree().paused=bool(state.tree_paused)
+ for record in state.world_ui:
+  if is_instance_valid(record.ui):record.ui.visible=bool(record.visible)
+ # Godot sends audio pause/unpause notifications when world processing
+ # changes. Reapply authored stream-specific pause states afterwards.
+ for sound in state.audio:
+  if is_instance_valid(sound.player):sound.player.stream_paused=bool(sound.paused)
+ voice.stream_paused=bool(state.voice_paused)
+ Input.mouse_mode=int(state.mouse)
+ input_router.neutral_before_move=true
+ input_router.guard_next_mouse=true
+ camera_turn_pending=false
+
+func _pause_action(action:StringName)->void:
+ if not _pause_panel_is_open() or _settings_are_open():return
+ match action:
+  &"resume":_release_pause()
+  &"settings":
+   if _pause_settings_allowed() and open_player_settings(true):pause_panel.suspend()
+   else:pause_panel.set_status("Настройки недоступны в этом эпизоде")
+  &"save":
+   if not _pause_save_allowed():
+    pause_panel.set_status("Сохранение доступно только в безопасном вагоне")
+    return
+   var ok:bool=watch.checkpoint(true)
+   if ok:pause_panel.present(pause_info(),true)
+   pause_panel.set_status("Рейс сохранён" if ok else "Не удалось записать рейс")
+  &"load":
+   if _pause_load_allowed():
+    pause_exit_pending=true
+    get_tree().set_meta("load_duty",true)
+    main_menu()
+   else:pause_panel.set_status("Нет доступной контрольной точки")
+  &"title":
+   main_menu()
+
+func cancel_live_scope()->void:
+ input_router.cancel_scope()
+ cam.fov=lerpf(68.,51.,sitmix)
+ if is_instance_valid(watch.station.p):
+  # The retreat cutscene owns its camera after search. Never restore its FOV from a stale release.
+  if watch.station.phase=="search":watch.station.p.reset_scoped_view()
+ elif is_instance_valid(yard) and yard.active and yard.has_method("reset_scoped_view"):yard.reset_scoped_view()
+ if chapter!=null and chapter.mode=="walk" and is_instance_valid(chapter.platform):chapter.platform.reset_scoped_view()
+
+func _control_focus_notification(what:int)->void:
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+  input_router.set_focused(false)
+  cancel_live_scope()
+  camera_turn_pending=false
+ elif what==NOTIFICATION_APPLICATION_FOCUS_IN:
+  input_router.set_focused(true)
+
+func _interior_player_control()->bool:
+ return running and intro==null and watch.station.p==null and not (is_instance_valid(yard) and yard.active) and chapter.mode=="" and watch.console.mode=="" and watch.sortie==null and (not watch.active or not watch.chart.visible)
+
+func _freshen_aim_after_turn()->void:
+ if not camera_turn_pending or not _interior_player_control():return
+ player.rotation.y=yaw
+ cam.rotation.x=pitch
+ aim.force_raycast_update()
+ update_aim_selection()
+
+func update_aim_selection()->void:
+ selected=""
+ if aim.is_colliding() and is_instance_valid(aim.get_collider()):selected=aim.get_collider().get_meta("act","")
+ if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
+  selected="sanka"
+ if selected=="lamp" and not power:selected=""
+ if selected=="blanket":
+  if blanket!=17 or absf(aim.get_collision_point().z-watch.center(17)-1.77*watch.RATIO)>.866:selected="rest"
+ if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
+ camera_turn_pending=false
+
 func _input(e):
+ if pause_exit_pending:return
+ if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:
+  # Releases are global, even when the press owner is now behind pause, chart or a cut.
+  cancel_live_scope()
+ if _settings_are_open():
+  if control_panel.consume_key(e):get_viewport().set_input_as_handled()
+  return
+ if _pause_panel_is_open():
+  if pause_panel.consume_event(e):get_viewport().set_input_as_handled()
+  return
+ var raw:int=input_router.raw_key(e)
+ if raw==KEY_F10 and open_player_settings():
+  get_viewport().set_input_as_handled()
+  return
+ var pad_pause:bool=e is InputEventJoypadButton and input_router.key(e)==KEY_ESCAPE
+ var legacy_pause:bool=raw==KEY_J and chapter.mode=="walk"
+ if (raw in [KEY_ESCAPE,KEY_TAB] or (raw==KEY_F1 and watch.active) or pad_pause or legacy_pause) and open_pause_menu():
+  get_viewport().set_input_as_handled()
+  return
  if intro:
   intro.input_event(e)
   return
@@ -1035,14 +1414,18 @@ func _input(e):
  if not running and phone_note.letter_open and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_P:
   phone_note.open_note()
   return
- if watch.command(e):return
+ var control_key:int=input_router.key(e)
+ if control_key==KEY_E or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT):
+  _freshen_aim_after_turn()
+ if watch.command(e):
+  if not _interior_player_control() and not (is_instance_valid(yard) and yard.active and running):cancel_live_scope()
+  return
  if weather.shortcut(e):return
  if chapter.command(e):return
  if not running:
-  if e is InputEventKey and e.pressed and not e.echo:
-   if e.physical_keycode==KEY_TAB:main_menu()
-   elif e.physical_keycode==KEY_Q:shutdown()
-   elif e.physical_keycode in [KEY_ESCAPE,KEY_J,KEY_I,KEY_M,KEY_N,KEY_ENTER,KEY_F1]:resume_play()
+  var menu_key:int=input_router.raw_key(e) if e is InputEventKey else control_key
+  if menu_key!=KEY_NONE:
+   if menu_key in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_I,KEY_M,KEY_N,KEY_ENTER,KEY_F1]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()
   return
  if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_B:
@@ -1055,10 +1438,11 @@ func _input(e):
   yard.input_event(e)
   return
  if e is InputEventMouseMotion:
-  if e.relative.length()>550. or (watch.active and watch.draw_age<.14):return
   if "--crew" in OS.get_cmdline_user_args() or "--reel" in OS.get_cmdline_user_args() or "--portraits" in OS.get_cmdline_user_args() or "--capture" in OS.get_cmdline_user_args():return
-  yaw-=e.relative.x*.0022
-  pitch=clamp(pitch-e.relative.y*.0022,-1.47,1.47)
+  var look:Vector2=input_router.mouse_look(e)
+  yaw-=look.x
+  pitch=clampf(pitch-look.y,-1.47,1.47)
+  camera_turn_pending=camera_turn_pending or not look.is_zero_approx()
  if e is InputEventMouseButton and e.pressed:
   if e.button_index==MOUSE_BUTTON_LEFT and cup:
    if sips>=3:
@@ -1066,12 +1450,11 @@ func _input(e):
     return
    hands.sip()
   elif e.button_index==MOUSE_BUTTON_LEFT:interact()
-  elif e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=49
- if e is InputEventMouseButton and not e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:cam.fov=68
- if e is InputEventKey and e.pressed and not e.echo:
-  match e.physical_keycode:
-   KEY_ESCAPE:pause_page("DEATH TRAIN    /    ПАУЗА\n\nWASD   идти     •     Shift   ускориться     •     Ctrl   пригнуться\nE   действие     •     ЛКМ   действие или глоток     •     ПКМ   присмотреться\nF   фонарь     •     R   вернуть кружку     •     T   отключить свет\nAlt   цель    •    J   блокнот    •    I   письмо    •    M   схема    •    V   звук    •    K   покачивание\n\nПробел   сесть / встать     •     B   стоянка    •    G   тоннель     •     H   интерфейс\n\nEsc   вернуться           Tab   главное меню           Q   выйти")
-   KEY_TAB:main_menu()
+  elif e.button_index==MOUSE_BUTTON_RIGHT:
+   input_router.set_scope(&"train")
+   if input_router.scope_active(&"train"):cam.fov=49.
+ if control_key!=KEY_NONE:
+  match control_key:
    KEY_E:interact()
    KEY_SPACE:seat()
    KEY_H:
@@ -1181,7 +1564,7 @@ func interact():
    tea=power
    hands.take()
    update_all()
-   announce("ЛКМ   отпить чай     •     R   поставить кружку" if cup else "Кружка на столе.")
+   announce("ЛКМ   отпить чай     •     "+input_router.binding_label(&"item_return")+"   поставить кружку" if cup else "Кружка на столе.")
   "letter":letter()
   "lamp":
    tea=not tea
@@ -1250,29 +1633,36 @@ func cue_panel_control():
  mechanism_motion.press_panel(button)
 
 func _physics_process(dt):
+ if _pause_active():return
  if watch.station.p!=null:
+  if input_router.scope_active(&"train"):cancel_live_scope()
   if watch.station.phase=="search":watch.station.p.walk(dt)
   return
- if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible):return
- if intro:
+ if watch.console.mode!="" or watch.sortie!=null or (watch.active and watch.chart.visible) or intro or not running:
+  if input_router.scope_active(&"train"):cancel_live_scope()
   return
- if not running:return
  if chapter.mode=="walk":
+  if input_router.scope_active(&"train"):cancel_live_scope()
   chapter.platform.walk(dt)
   return
  if yard and yard.active:return
- if chapter.mode!="":return
+ if chapter.mode!="":
+  if input_router.scope_active(&"train"):cancel_live_scope()
+  return
  if power:passage.station_seconds=maxf(0.,passage.station_seconds-dt)
+ var stick:Vector2=input_router.stick_look(dt)
+ yaw-=stick.x
+ pitch=clampf(pitch-stick.y,-1.47,1.47)
  player.rotation.y=yaw
  cam.rotation.x=pitch
- var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
- crouch=Input.is_key_pressed(KEY_CTRL)
+ var v:Vector3=input_router.movement()
+ crouch=input_router.held(&"crouch")
  if car==15:
   breach.advance(dt)
  if seated and v.length()>0:seat()
  sitmix=move_toward(sitmix,1. if seated else 0.,dt*2.7)
  if check:v=Vector3(0,0,-1) if frames<11000 else Vector3.ZERO
- var speed=4.8 if check else 1.55 if crouch else 4.85 if Input.is_key_pressed(KEY_SHIFT) else 2.85
+ var speed=4.8 if check else 1.55 if crouch else 4.85 if input_router.held(&"sprint") else 2.85
  var motion=roster.steer(player.position,player.basis*v*speed,dt)
  var velocity_xz=Vector2(player.velocity.x,player.velocity.z)
  var desired=Vector2(motion.x,motion.z)
@@ -1308,10 +1698,10 @@ func _physics_process(dt):
   if was==0 and target>0 and distance<9.:journey_audio.panel(b.global_position,true)
   elif was>0 and b.position.x==0 and distance<9.:journey_audio.panel(b.global_position,false)
  bob+=dt*velocity_xz.length()*3.1
- cam.position.y=lerpf(cam.position.y,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),minf(1,dt*13))
- var center=Vector3(0,(1.13 if crouch else 1.61)+sin(bob)*.022*v.length(),0)
+ standing_eye_height=lerpf(standing_eye_height,1.13 if crouch else 1.61,1.-exp(-dt*13.))
+ var center=Vector3(0,standing_eye_height+(sin(bob)*.022*v.length() if ride.enabled else 0.),0)
  cam.position=center.lerp(player.to_local(Vector3(-1.72,1.282,2.415*watch.RATIO)),smoothstep(0.,1.,sitmix))
- if cam.fov!=49:cam.fov=lerpf(68.,51.,sitmix)
+ cam.fov=49. if input_router.scope_active(&"train") else lerpf(68.,51.,sitmix)
  if not chapter.stopped:
   ride.step(self,dt)
   preload("res://Carriage.gd").sway(self)
@@ -1327,14 +1717,8 @@ func _physics_process(dt):
   if not chapter.stopped and t.mesh is CylinderMesh:t.position.z=wrapf(t.position.z+dt*13*watch.station.speed,-36,36)
  top.text="АС–001     /     "+pad_num(car)+"    "+TYPES[car]+"       •       "+("Свет отключён" if not power else "Карымская • стоянка" if watch.active and chapter.stopped else "Курс на "+watch.next_stop() if watch.active else "Карымская • стоянка" if chapter.stopped else "Карымская — восток" if chapter.completed() else "Чита — Карымская")
  top.text+="       •       "+weather.label()
- selected=""
- if aim.is_colliding() and is_instance_valid(aim.get_collider()):selected=aim.get_collider().get_meta("act","")
- if seated and absf(wrapf(yaw,-PI,PI))<.62 and pitch>-.32 and pitch<.26 and selected in ["","rest","seat"]:
-  selected="sanka"
- if selected=="lamp" and not power:selected=""
- if selected=="blanket":
-  if blanket!=17 or absf(aim.get_collision_point().z-watch.center(17)-1.77*watch.RATIO)>.866:selected="rest"
- if car==15 and selected=="rest" and aim.get_collision_point().z>1. and aim.get_collision_point().z<2.8 and aim.get_collision_point().x>.5 and aim.get_collision_point().y<1.38:selected="sleep"
+ if camera_turn_pending or not stick.is_zero_approx():aim.force_raycast_update()
+ update_aim_selection()
  var prompts={"sleep":"Тихон  •  пассажир  /  Тихо позвать","sugar":"Сахарница","sanka":"Санька  •  попутчик  /  Поговорить","frost":"Посмотреть в окно","door":"Открыть переход","seat":"Осмотреть лавку","tea":"Поставить кружку" if cup else "Взять чай","cup":"Взять кружку","lamp":"Лампа","letter":"Письмо Кристины","rest":"Осмотреть полку","blanket":"Синий плед","doctor":"Анна  •  медик  /  Связаться","panel":"Проверить щит" if power else "Восстановить свет","drum":"Осмотреть бочку","crate":"Прочесть бирку","fan":"Осмотреть схему","motor":"Прислушаться","table":"Осмотреть листок"}
  if car==15:prompts.seat="Сесть напротив Саньки" if not seated else "Встать"
  prompts.merge(passage.PROMPTS)
@@ -1349,7 +1733,7 @@ func _physics_process(dt):
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
  if selected=="letter" and watch.active:prompts.letter="Открыть журнал рейса"
  if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"
- tip.text="[E]   "+prompts[selected] if selected in prompts else ""
+ tip.text="["+input_router.binding_label(&"interact")+"]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()
  guidance(dt,"№%02d    %s"%[car,TYPES[car]],chapter.objective()[1] if chapter.enabled and not watch.active and tunnel<=0 else "")
  timer-=dt
@@ -1394,10 +1778,14 @@ func test_step():
  frames+=1
  if frames==1:
   print("BOOT_OK ",loaded.keys())
-  var license_file=FileAccess.open("res://LICENSES.txt",FileAccess.WRITE)
-  license_file.store_string(Engine.get_license_text()+"\n"+JSON.stringify(Engine.get_copyright_info(),"  ")+"\n")
-  for key in Engine.get_license_info():license_file.store_string(key+"\n"+Engine.get_license_info()[key]+"\n")
-  license_file.close()
+  var license_file:=FileAccess.open("user://godot-third-party-check.txt",FileAccess.WRITE)
+  if license_file!=null:
+   license_file.store_string(Engine.get_license_text()+char(10)+JSON.stringify(Engine.get_copyright_info(),"  ")+char(10))
+   var licenses:=Engine.get_license_info()
+   for key in licenses:license_file.store_string(key+char(10)+licenses[key]+char(10))
+   license_file.close()
+  else:
+   push_warning("Engine license check could not write to its user data directory: %s"%FileAccess.get_open_error())
   yaw=0
   player.position.x=0
  if frames==3650:
@@ -1409,9 +1797,11 @@ func test_step():
   print("ALL_CARS_OK")
   shutdown()
 func _notification(what):
+ _control_focus_notification(what)
  if what==NOTIFICATION_WM_CLOSE_REQUEST:
   shutdown()
 func shutdown():
+ _release_pause()
  set_process(false)
  watch.stop_sounds()
  for actor in roster.workers:
@@ -1463,6 +1853,8 @@ func update_spoken_line():
  spoken_line.show()
 
 func _process(_delta):
+ if _pause_active():return
+ if _settings_are_open() and intro==null:return
  update_spoken_line()
  mix_rails(_delta)
  weather.tick(_delta)
@@ -1478,7 +1870,7 @@ func _process(_delta):
  if yard and yard.active:
   if running:
    yard.walk(_delta)
-   journey_audio.movement(Input.is_physical_key_pressed(KEY_CTRL),Input.is_physical_key_pressed(KEY_SHIFT),yard.view.global_position)
+   journey_audio.movement(input_router.held(&"crouch"),input_router.held(&"sprint"),yard.view.global_position)
   return
  if "--crew-film" in OS.get_cmdline_user_args() and frames>0 and frames%104>=16 and frames%104<96:
   var image=get_viewport().get_texture().get_image()

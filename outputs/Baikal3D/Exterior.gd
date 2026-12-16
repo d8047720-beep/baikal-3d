@@ -480,6 +480,7 @@ func home():
 
 func show_yard(on):
  if active==on:return
+ g.cancel_live_scope()
  if not on:tour_stop()
  active=on
  visible=on
@@ -512,20 +513,30 @@ func show_yard(on):
   g.cam.fov=68.
   g.amb.volume_db=g.vol
 
+func reset_scoped_view()->void:
+ if touring:previous_fov=54.
+ else:view.fov=54.
+
 func input_event(e):
  if touring:
   if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT:
-   previous_fov=36. if e.pressed else 54.
+   if e.pressed:g.input_router.set_scope(&"yard")
+   else:g.input_router.cancel_scope()
+   previous_fov=36. if g.input_router.scope_active(&"yard") else 54.
   if e is InputEventKey and e.pressed and not e.echo:tour_stop()
   return
  if e is InputEventMouseMotion and not yard_test:
-  view.rotation.y-=e.relative.x*.0022
-  view.rotation.x=clampf(view.rotation.x-e.relative.y*.0022,-1.42,1.42)
+  var look:Vector2=g.input_router.mouse_look(e)
+  view.rotation.y-=look.x
+  view.rotation.x=clampf(view.rotation.x-look.y,-1.42,1.42)
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT:
-  view.fov=36. if e.pressed else 54.
- if e is InputEventKey and e.pressed and not e.echo:
-  match e.physical_keycode:
-   KEY_ESCAPE:g.pause_page("АС-001   /   СТОЯНКА\n\nWASD   идти    •    Shift   ускориться    •    Ctrl   пригнуться\nПКМ   приблизить    •    F   фонарь    •    H   интерфейс\n1   локомотив    •    2   вагон №15    •    3   хвост    •    4   облёт\nB   вернуться в игру\n\nEsc   продолжить    •    Q   выход")
+  if e.pressed:g.input_router.set_scope(&"yard")
+  else:g.input_router.cancel_scope()
+  view.fov=36. if g.input_router.scope_active(&"yard") else 54.
+ var control_key:int=g.input_router.key(e)
+ if control_key!=KEY_NONE:
+  match control_key:
+   KEY_ESCAPE:g.pause_page("АС-001   /   СТОЯНКА\n\nWASD   идти    •    Shift   ускориться    •    Ctrl   пригнуться\nПКМ   приблизить    •    F   фонарь    •    H   интерфейс\n1   локомотив    •    2   вагон №15    •    3   хвост    •    4   облёт\nB   вернуться в игру\n\nEsc   продолжить    •    Q   выход",true)
    KEY_H:
     g.ui_on=not g.ui_on
     g.hud.visible=g.ui_on
@@ -546,8 +557,12 @@ func walk(dt):
   tour_move(dt)
   return
  var p=view.position
- var v=Vector3(Input.get_axis("ui_left","ui_right")+float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,Input.get_axis("ui_up","ui_down")+float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
- var speed=9. if Input.is_physical_key_pressed(KEY_SHIFT) else 3.26
+ if not yard_test:
+  var look:Vector2=g.input_router.stick_look(dt)
+  view.rotation.y-=look.x
+  view.rotation.x=clampf(view.rotation.x-look.y,-1.42,1.42)
+ var v:Vector3=g.input_router.movement(true)
+ var speed=9. if g.input_router.held(&"sprint") else 3.26
  if yard_test:v=Vector3.ZERO
  var step=v.rotated(Y,view.rotation.y)*speed*minf(dt,.083)
  var next=p+step
@@ -557,7 +572,7 @@ func walk(dt):
   if absf(p.x)>=3.21:next.x=signf(p.x)*3.21
   else:next.z=2.11 if p.z>0 else -558.41
  bob+=step.length()*2.6
- next.y=lerpf(p.y,(.967 if Input.is_physical_key_pressed(KEY_CTRL) else 1.676)+sin(bob)*.026*v.length(),minf(1.,dt*10.))
+ next.y=lerpf(p.y,(.967 if g.input_router.held(&"crouch") else 1.676)+(sin(bob)*.026*v.length() if g.ride.enabled else 0.),minf(1.,dt*10.))
  view.position=next
  flakes.position=next+Y*3.1
  var n=clampi(floori(-next.z/18.),0,30)
@@ -565,7 +580,7 @@ func walk(dt):
  g.tip.text=""
  g.info.text=""
  g.guidance(dt,"Байкал    /    Стоянка","B    Вернуться в поезд")
- if not g.watch.active and (next.z>-.7 or absf(next.x)<3.68):g.tip.text="[E]    Вернуться в поезд"
+ if not g.watch.active and (next.z>-.7 or absf(next.x)<3.68):g.tip.text="["+g.input_router.binding_label(&"interact")+"]    Вернуться в поезд"
  if yard_test:
   g.hud.hide()
   frame+=1

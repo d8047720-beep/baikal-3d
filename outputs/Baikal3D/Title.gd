@@ -22,7 +22,10 @@ var face=SystemFont.new()
 var heavy=SystemFont.new()
 var chalk=Color("e1e1d6")
 var rust=Color("ed3e21")
-var names={14:"Персонажи",13:"Продолжить",0:"Играть",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание"}
+const ABOUT_PAGE=16
+const ROW_H=54.
+const WIDE_STEP=230.
+var names={14:"Детализация персонажей",13:"Продолжить",0:"Новая игра",6:"Выйти",8:"Настройки",9:"Назад",10:"Звук",11:"Покачивание камеры",15:"Параметры игры",ABOUT_PAGE:"Об игре"}
 
 func setup(h):
  host=h
@@ -41,6 +44,7 @@ func setup(h):
  uniform float letterbox;
  uniform float gain=1.;
  uniform float grain;
+ uniform float static_noise;
  uniform vec3 tone;
  uniform vec3 second;
  uniform sampler2D view:hint_screen_texture,filter_linear;
@@ -52,11 +56,11 @@ func setup(h):
  if(grade==1.)c=mix(tone,second,smoothstep(.058,.82,l));
  if(grade==2.)c=mix(c*second,vec3(l)*second,.4)+tone*l*l;
  if(grade==3.)c=mix(tone,second,smoothstep(.21,.56,l))+.118*l;
- if(grade==4.)c=mix(c,vec3(l),.69)*second*(.87+.13*sin(FRAGCOORD.y*2.7+TIME*4.));
+ if(grade==4.)c=mix(c,vec3(l),.69)*second*(.94+.06*sin(FRAGCOORD.y*2.7+TIME*4.*(1.-static_noise)));
  if(grade==5.)c=mix(tone,second,smoothstep(.0,.48,1.-l));
  c*=gain;
  float rounded=smoothstep(.22,.72,length((vec2(h,uv.y)-vec2(.62,.47))*vec2(.84,1.)));
- float n=fract(sin(dot(mod(FRAGCOORD.xy,400.)+floor(TIME*19.),vec2(12.73,78.91)))*2412.51);
+ float n=fract(sin(dot(mod(FRAGCOORD.xy,400.)+floor(TIME*19.*(1.-static_noise)),vec2(12.73,78.91)))*2412.51);
  float edge=.97-.86*rounded;
  float overlay=.06+.94*smoothstep(.16,.56,h);
  if(side==2.)overlay=.09+.91*smoothstep(.25,.55,uv.y);
@@ -106,24 +110,32 @@ func setup(h):
 
 func open(which,selected=-1):
  page=which
- host.menu_order=[0,8,6] if page==0 else [10,11,14,9]
+ if page==0:
+  host.menu_order=[0,8,ABOUT_PAGE,6] if host.has_method("open_about_page") else [0,8,6]
+ elif page==ABOUT_PAGE:
+  host.menu_order=[9]
+ else:
+  host.menu_order=[10,11,14,15,9] if host.game.has_method("open_player_settings") else [10,11,14,9]
  if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or host.get_tree().has_meta("load_duty") or "--resume-test" in OS.get_cmdline_user_args()):
   host.menu_order.push_front(13)
  arrange(reel.index)
- host.select(host.menu_order[0] if selected<0 else selected)
+ host.select(selected if selected in host.menu_order else host.menu_order[0])
 
 func back():
  if page:open(0,page)
 
+func row_bounds(row:int)->Rect2:
+ var offset=Vector2(WIDE_STEP*row,0) if wide else Vector2(0,ROW_H*row)
+ return Rect2(base+offset-Vector2(12.,0.),Vector2(WIDE_STEP-9. if wide else (439. if page else 340.),ROW_H-3.))
+
 func pointer(e):
  cursor=(e.position/size*2.-Vector2.ONE).clamp(-Vector2.ONE,Vector2.ONE)
- var row=floori((e.position.y-base.y)/56.)
- if wide:row=floori((e.position.x-base.x)/230.)
- if e.position.x<base.x-18 or e.position.x>base.x+(230*host.menu_order.size() if wide else 404) or row<0 or row>=host.menu_order.size():return
- if wide and absf(e.position.y-base.y-28)>28:return
- var id=host.menu_order[row]
- if id!=host.choice:host.select(id)
- if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:host.choose(id)
+ for row in host.menu_order.size():
+  if not row_bounds(row).has_point(e.position):continue
+  var id=host.menu_order[row]
+  if id!=host.choice:host.select(id)
+  if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:host.choose(id)
+  return
 
 func line(t,x,y,sz,c):
  draw_string(face,Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
@@ -163,26 +175,50 @@ func arrange(id):
  accent=Color(spec[6])
  var shade=Color(treatment[4])
  var high=Color(treatment[3])
- for pair in [["side",side],["grade",treatment[2]],["gain",treatment[7]],["grain",.066 if mark==3 else .039],["letterbox",spec[8]],["tone",Vector3(shade.r,shade.g,shade.b)],["second",Vector3(high.r,high.g,high.b)]]:
+ var quiet:bool=host.game.watch.wave.low_flash
+ for pair in [["side",side],["grade",treatment[2]],["gain",treatment[7]],["grain",.009 if quiet else .027 if mark==3 else .017],["static_noise",1. if quiet else 0.],["letterbox",spec[8]],["tone",Vector3(shade.r,shade.g,shade.b)],["second",Vector3(high.r,high.g,high.b)]]:
   vignette.set_shader_parameter(pair[0],pair[1])
  var left=890 if side==1 else 105
- base=Vector2(395,209 if side==2 else 657) if wide else Vector2(left+6,389 if page else 489)
+ base=Vector2(395,209 if side==2 else 657) if wide else Vector2(left+6,293 if page else 489)
+ if page==ABOUT_PAGE:base.y=640.
  for i in 2:
   var label=logos[i]
   var font=[heavy,book,slab,type][mark]
   label.add_theme_font_override("font",font)
   var sz=[174,122,129,150][mark]
   label.add_theme_font_size_override("font_size",sz)
-  var width=437 if not wide else 325
+  var width=246 if page else 437 if not wide else 325
   label.reset_size()
   var scale_y=(.61 if wide else 1.)*(1.17 if mark in [1,2] else 1.)
-  label.scale=Vector2(width/maxf(1.,label.get_minimum_size().x),scale_y)
+  label.scale=Vector2(width/maxf(1.,label.get_minimum_size().x),scale_y*(.56 if page else 1.))
   var loc=Vector2(left,86+i*(146 if mark==0 else 126))
   if wide:loc=Vector2(380+i*347,76 if side==2 else 533)
+  if page:loc=Vector2(106,63+i*75.)
   label.position=loc
   label.modulate=Color(spec[5]) if i==0 or id in [-1,2,4,7,9,13,16,18] else accent
- if not page and host.menu_order.size()==4:base-=Vector2(115,0) if wide else Vector2(0,46)
+ if page==0 and host.menu_order.size()>=4:
+  # More items must not crowd the original title or the frame edge.
+  if wide:base.x-=115.*(host.menu_order.size()-3)
+  else:base.y-=29. if host.menu_order.size()==5 else 22.
  queue_redraw()
+
+func draw_about():
+ var x=base.x+5.
+ var bounds=Rect2(base.x-23.,249.,574.,456.)
+ draw_rect(bounds,Color("071015ea"))
+ draw_rect(bounds,Color("7e8d8a80"),false,1.)
+ line("ОБ ИГРЕ",x,289.,22,Color("f2dfb6"))
+ line("DEATH TRAIN / Байкал",x,341.,35,Color("fff5df"))
+ line("Выживание в поезде. События вымышлены.",x,373.,20,Color("d8d6c6"))
+ draw_line(Vector2(x,391.),Vector2(bounds.end.x-21.,391.),Color("83948e77"),1.)
+ line("МУЗЫКА МЕНЮ",x,420.,15,Color("dfbd8d"))
+ line("«Иней на рельсах», оригинальная тема проекта",x,443.,21,Color("eadbc4"))
+ line("Вступление «Линия. Чита»   •   Godot Engine 4.5.1",x,478.,20,Color("d4d7cc"))
+ line("Движения заражённых: Quaternius / KinemIQ, CC0",x,507.,19,Color("d4d7cc"))
+ line("Кредиты анимации и музыки меню — в файлах игры.",x,534.,18,Color("adbab4"))
+ draw_line(Vector2(x,554.),Vector2(bounds.end.x-21.,554.),Color("83948e77"),1.)
+ line("«Продолжить» — последняя контрольная точка.",x,582.,19,Color("f0e2c9"))
+ line("В игре один слот сохранения.",x,609.,19,Color("d4d7cc"))
 
 func _draw():
  if not host:return
@@ -228,33 +264,40 @@ func _draw():
     var a=Vector2(118,428+i*6)
     draw_line(a,a+Vector2(408-i*60,0),Color("c1cfd9ab"),2)
 
- if page:line("НАСТРОЙКИ",pos.x,pos.y-18,15,accent)
+ if page==ABOUT_PAGE:
+  draw_about()
+ elif page:
+  var bounds=Rect2(pos-Vector2(23.,48.),Vector2(461.,ROW_H*host.menu_order.size()+58.))
+  draw_rect(bounds,Color("071015e8"))
+  draw_rect(bounds,Color("7e8d8a74"),false,1.)
+  line("НАСТРОЙКИ",pos.x+5,pos.y-18,22,Color("f2dfb6"))
  var active=host.menu_order.find(host.choice)
  if browsing:active=0
  for row in host.menu_order.size():
   var id=host.menu_order[row]
-  var start=pos+Vector2(230*row if wide else 0,0 if wide else 56*row)
-  var x=start.x
-  var y=start.y+37
-  var c=Color("fff6e9") if active==row else Color("b5b8b7")
+  var rect=row_bounds(row)
+  var x=rect.position.x+29.
+  var y=rect.position.y+35.
+  var c=Color("fff5df") if active==row else Color("d0cebf")
+  var keyline=accent.lerp(Color("f3d9a8"),.46)
   if active==row:
-   if mark==0:
-    for j in 12:draw_circle(Vector2(x,y-9),3+j*1.6,Color(1.,.06,.02,.023))
-    draw_circle(Vector2(x,y-9),4.3,accent,true,-1.,true)
-   elif mark==1:
-    draw_colored_polygon(PackedVector2Array([Vector2(x-8,y-9),Vector2(x,y-14),Vector2(x+8,y-9),Vector2(x,y-4)]),accent)
-    draw_line(Vector2(x-33,y-9),Vector2(x,y-9),accent,1.)
-   elif mark==2:
-    draw_rect(Rect2(x-6,y-23,5,26),accent)
-    draw_rect(Rect2(x+2,y-23,2,26),accent)
-   else:line(">",x-3,y,25,accent)
-  var label=names[id].to_upper() if mark!=1 else names[id]
-  var shift=24 if active==row or wide else 0
-  draw_string([face,book,face,type][mark],Vector2(x+shift+1,y+2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("000000af"))
-  draw_string([face,book,face,type][mark],Vector2(x+shift,y),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,c)
-  if id==14:line(["Эко","Средне","Высоко"][host.game.character_quality],x+282,y,19,c)
-  if id in [10,11]:line("Вкл" if (host.game.vol>-50 if id==10 else host.game.ride.enabled) else "Выкл",x+310,y,20,c)
- if page:line("Esc    Назад",pos.x,717,16,Color("abb3b4"))
+   draw_rect(rect,Color("1a262be8"))
+   draw_rect(rect,Color("e1d7bc81"),false,1.)
+   draw_rect(Rect2(rect.position+Vector2(2.,6.),Vector2(3.,rect.size.y-12.)),keyline)
+   draw_colored_polygon(PackedVector2Array([Vector2(x-15,y-16),Vector2(x-8,y-10),Vector2(x-15,y-4)]),keyline)
+  var value=""
+  if id==14:value=["Эко","Средне","Высоко"][host.game.character_quality]
+  if id in [10,11]:value="Вкл" if (host.game.vol>-50 if id==10 else host.game.ride.enabled) else "Выкл"
+  var title=names[id]
+  var font=face
+  var px=25 if page or wide else 28
+  draw_string(font,Vector2(x+1,y+2),title,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color("000000df"))
+  draw_string(font,Vector2(x,y),title,HORIZONTAL_ALIGNMENT_LEFT,-1,px,c)
+  if not value.is_empty():
+   var len_px=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+   line(value,rect.end.x-17.-len_px,y,21,Color("f4d5a2"))
+ if page==ABOUT_PAGE:line("Esc   назад",pos.x+1,742.,18,Color("c4c6bf"))
+ elif page:line("↑ ↓   выбор     Enter   открыть     Esc   назад",pos.x+1,pos.y+ROW_H*host.menu_order.size()+42.,18,Color("c4c6bf"))
  if browsing:
   draw_rect(Rect2(0,735,1440,75),Color("080b0ef9"))
   line("%02d   /   20     %s"%[pick+1,reel.NAMES[pick]],38,780,23,chalk)
