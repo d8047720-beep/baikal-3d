@@ -15,7 +15,15 @@ bank.update(station)
 curves.update(json.loads((game/'station_motion.json').read_text('utf8')))
 cues={r[1]:r for r in csv.reader((root/'Death-Train-01.csv').read_text('utf-8-sig').splitlines(),delimiter=';') if len(r)>4}
 heard=set('S13_13 S13_14 S12_05 S02_01 S02_02 S02_03 S03_05 S03_06 S04_11 S12_01 S12_02 S12_03 S12_04 S12_09 S12_10 S12_11 S12_12'.split())
-heard.update(station)
+personalized = {f'Rescue{kind}{i}' for kind in ('Hint', 'Lag') for i in range(6)}
+names = json.loads(re.search(r'^const NAMES=(.*)', (game/'StationRescue.gd').read_text('utf8'), re.M)[1])
+assert len(names) == 6 and personalized <= station.keys()
+assert len({station[f'RescueHint{i}']['voice'] for i in range(6)}) == 6
+for i, actor in enumerate(names):
+ hint, lag = (station[f'Rescue{kind}{i}'] for kind in ('Hint', 'Lag'))
+ assert hint['who'] == lag['who'] == actor and hint['voice'] == lag['voice'], actor
+# New synthesized takes have not been listened to.
+heard.update(station.keys() - personalized)
 rows=[]
 seen={}
 cuts=json.loads(re.search('const CUTS=(.*)',(game/'Bulletin.gd').read_text('utf8'))[1])+[168.]

@@ -97,7 +97,12 @@ func run():
  s.tick(.1)
  assert(w.health==0 and w.lost)
  await retry()
+ var save=load("res://Checkpoint.gd")
  var pop=w.population()
+ assert(save.fetch_station_result(w.run_id)==null,"Failed attempts must not produce a victory record for this run")
+ test_cover()
+ var first_result={}
+ var run_id_saved=w.run_id
  for run_id in 2:
   var p=s.p
   p.walker.position=Vector3(0,0,-1.92)
@@ -130,13 +135,35 @@ func run():
       assert(s.boarded<s.found)
       key(KEY_E)
       assert(s.phase=="search")
+      p.walker.position=Vector3(s.GATE.x,0,15.11)
+      s.tick(.001)
+      assert(s.phase=="search","An early player must wait inside until everyone boards")
+      p.walker.position=s.GATE
      if s.boarded==s.found:break
     for a in s.people:print(a.id," ",a.state," ",a.pos)
     assert(s.boarded==s.found)
   assert(s.boarded==6)
-  s.left=.01
+  s.left=.02
+  p.walker.position=s.GATE
   key(KEY_E)
-  assert(s.phase=="epilogue" and w.population()==pop+6)
+  assert(s.phase=="search" and w.population()==pop,"E from outside must not complete the rescue")
+  p.walker.position=Vector3(s.GATE.x+.65,0,15.11)
+  s.tick(.001)
+  assert(s.phase=="search","Crossing beside the door must not count")
+  p.walker.position=Vector3(s.GATE.x,0,15.07)
+  s.tick(.001)
+  assert(s.phase=="search","The player is still outside the threshold")
+  # The first crossing takes place before expiration within the final simulation frame.
+  # The faster retry must not replace the first run's persisted remaining time.
+  s.left=.0005 if run_id==0 else 28.
+  p.walker.position=Vector3(s.GATE.x,0,15.11)
+  s.tick(.001)
+  assert(s.phase=="epilogue" and w.population()==pop+6,"Crossing the threshold should instantly finish the rescue")
+  var won_time=s.left
+  var result=save.fetch_station_result(run_id_saved)
+  assert(result is Dictionary and result.rescued.size()==6 and result.population==pop+6,"Result must persist before the cutscene")
+  if run_id==0:first_result=result.duplicate(true)
+  else:assert(result==first_result,"Retry must not replace the first completed result")
   if run_id==0:
    for i in 56:
     g.voice.stop_voice()
@@ -147,10 +174,80 @@ func run():
    assert(played.count("S13_13")==1)
   else:key(KEY_SPACE)
   s.finish()
-  assert(w.finished and w.population()==pop+6 and s.left==.01)
+  assert(w.finished and w.population()==pop+6 and s.left==won_time)
+  assert(save.fetch_station_result(run_id_saved)==result,"Finishing or skipping the movie must not rewrite the result")
   key(KEY_M)
   assert(w.chart.visible)
   key(KEY_ESCAPE)
   if run_id==0:await retry()
+ await return_to_menu()
+ continue_run(save)
+ assert(g.watch.finished and g.watch.sheet.visible and not g.running,"Continue must open the saved result, not replay the rescue")
+ assert(g.watch.station.rescued==first_result.rescued and save.fetch_station_result(run_id_saved)==first_result)
+ await return_to_menu()
+ g.debug_station()
+ bind_game()
+ assert(w.run_id!=run_id_saved and save.fetch_station_result(w.run_id)==null)
+ for i in 50:
+  g.voice.stop_voice()
+  w.tick(1.)
+ assert(s.phase=="ready" and not w.finished)
+ w.checkpoint()
+ var fresh_id=w.run_id
+ assert(save.fetch_checkpoint().run_id==fresh_id)
+ await return_to_menu()
+ continue_run(save)
+ assert(g.watch.run_id==fresh_id and g.watch.station.phase=="ready" and not g.watch.finished,"The old victory must not shadow a fresh run")
+ assert(save.fetch_station_result(run_id_saved)==first_result)
  print("STATION PASS")
  g.shutdown()
+
+func test_cover():
+ var person=s.people[0]
+ var mob=s.enemies[0]
+ var previous=person.duplicate(true)
+ var prior_pos=mob.pos
+ var prior_stun=mob.stun
+ var spot=Vector3(s.GATE.x,0,9.)
+ var far=spot+Vector3.BACK*3.2
+ var close=spot+Vector3.BACK*1.6
+ mob.pos=spot+Vector3.RIGHT*1.3
+ mob.stun=0.
+ assert(s.clear_line(spot,mob.pos) and s.clear_line(spot,close),"Cover fixture needs an open sightline")
+ for reason in ["close","stun","timeout"]:
+  person.pos=spot
+  person.state="follow"
+  person.cover_cooldown=0.
+  s.escort(.01,far)
+  assert(person.state=="cover" and person.pos==spot and not s.lag.is_empty(),"A threatened survivor should duck and signal")
+  if reason=="stun":mob.stun=1.
+  if reason=="timeout":
+   s.escort(4.98,far)
+   assert(person.state=="cover","Cover must persist until the escape timeout")
+  s.escort(.02,close if reason=="close" else far)
+  assert(person.state=="follow","Survivor should resume: "+reason)
+  mob.stun=0.
+ person.clear()
+ person.merge(previous)
+ mob.pos=prior_pos
+ mob.stun=prior_stun
+ s.lag.clear()
+ s.lag_time=0.
+ s.queue.clear()
+func return_to_menu():
+ key(KEY_TAB)
+ for i in 12:
+  await process_frame
+  if current_scene and current_scene!=g:break
+ assert(current_scene!=g,"Tab must reload the menu")
+ g=current_scene
+ assert(g.intro!=null,"Menu should be available on return")
+
+func continue_run(save):
+ # Title hides Continue for generic --script runs. Use --resume-test to verify its actual menu action.
+ if "--resume-test" in OS.get_cmdline_user_args():
+  assert(13 in g.intro.menu_order,"The menu should present Continue")
+  g.intro.choose(13)
+ else:
+  g.intro.finish(false,true)
+  save.restore(g.watch,save.fetch())

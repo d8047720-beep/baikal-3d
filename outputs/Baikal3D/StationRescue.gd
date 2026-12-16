@@ -2,6 +2,8 @@ extends Control
 
 const LIMIT=300.
 const GATE=Vector3(-3.25,0,14.25)
+const TRAIN_THRESHOLD=15.08
+const TRAIN_DOOR_HALF_WIDTH=.54
 const NAMES=["Вера","Пётр","Лена","Вадим","Тимур","Дарья"]
 const CAP=10
 var w
@@ -16,6 +18,8 @@ var people=[]
 var enemies=[]
 var rescued={}
 var left=LIMIT
+var prior_player=Vector3.ZERO
+var result_saved=false
 var age=0.
 var paused=false
 var found=0
@@ -85,7 +89,12 @@ func dialogue(dt):
   var row=queue.pop_front()
   var id=row[0]
   if row[1]>=0 and people[row[1]].state!="hidden":continue
-  if id=="Lag" and lag.is_empty():continue
+  if id=="Lag":
+   if lag.is_empty():continue
+   var lagger=NAMES.find(lag[0])
+   if lagger<0 or people[lagger].state not in ["follow","cover"]:continue
+   row=["RescueLag%d"%lagger,lagger]
+   id=row[0]
   if id=="Board" and boarded>=6:continue
   spoken=id
   speaker=row[1]
@@ -266,7 +275,7 @@ func scan(dt):
  if closest>=0 and next_hint<=0. and best<19. and spoken=="":
   next_hint=8.5
   var a=people[closest]
-  speak("Hide%d"%a.slot,a.id)
+  speak("RescueHint%d"%a.id,a.id)
   w.mood.nearby("step",p.to_global(a.pos),3.,.69)
  if since>24. and closest>=0:last_known="Голос   /   "+nav.SECTORS[people[closest].slot]
 
@@ -286,7 +295,7 @@ func interact():
   next_hint=4.
   target=-1
  elif p.walker.position.distance_to(GATE)<1.62:
-  if boarded==6:win()
+  if boarded==6:objective="Пройди через жёлтую дверь"
   else:objective="Ждём у двери   •   ещё %d"%(6-boarded)
 
 func command(e,k):
@@ -312,7 +321,7 @@ func command(e,k):
   return true
  if k in [KEY_ESCAPE,KEY_F1]:
   paused=not paused
-  if paused:g.pause_page("КАРЫМСКАЯ    /    ПАУЗА\n\nE   позвать группу или войти после всех     •     F   фонарь\n1–3   снаряжение    •    Shift   бег\n\nEsc   продолжить    •    F9   заново    •    Tab   меню")
+  if paused:g.pause_page("КАРЫМСКАЯ    /    ПАУЗА\n\nE   позвать группу     •     F   фонарь\nКогда все на борту — пройди через жёлтую дверь\n1–3   снаряжение    •    Shift   бег\n\nEsc   продолжить    •    F9   заново    •    Tab   меню")
   else:
    g.resume_play()
    g.hud.hide()
@@ -389,6 +398,27 @@ func escort(dt,here):
   if a.state=="found":
    a.wait-=dt
    if a.wait<=0.:a.state="follow"
+  if a.state in ["follow","cover"]:
+   a.cover_cooldown=maxf(0.,a.get("cover_cooldown",0.)-dt)
+   var threatened=false
+   if a.state=="cover" or (a.cover_cooldown<=0. and d>2.65 and a.pos.distance_to(GATE)>2.0):
+    for enemy in enemies:
+     if enemy.stun<=0. and a.pos.distance_squared_to(enemy.pos)<9.0 and clear_line(a.pos,enemy.pos):
+      threatened=true
+      break
+   if a.state=="follow" and threatened:
+    a.state="cover"
+    a.cover_left=5.
+    lag_time=0.
+   if a.state=="cover":
+    a.cover_left-=dt
+    if not threatened or a.cover_left<=0. or (d<=2.65 and clear_line(a.pos,here)):
+     a.state="follow"
+     a.cover_cooldown=10.
+     a.route.clear()
+     a.plan=0.
+    else:
+     lag.append(NAMES[a.id])
   if a.state=="follow":
    var goal=GATE if at_train else here
    var gap=.19 if at_train else 1.14+.23*index
@@ -413,7 +443,7 @@ func escort(dt,here):
     if boarded==6:speak("LastIn")
     continue
   var pt=a.pos+Vector3.UP*(.15*smoothstep(14.1,15.,a.pos.z))
-  a.actor.move_runner(dt,pt,heading,here,false)
+  a.actor.move_runner(dt,pt,heading,here,false,.30 if a.state=="cover" else 0.)
   a.actor.position.y+=pt.y
   if a.state=="hidden" and p.torch.visible and d<4. and p.camera.is_position_in_frustum(p.to_global(a.pos+Vector3.UP)):
    a.actor.reach_arm(".L",Vector3(.26,1.19,.25),Vector3(.48,.83,.03),Quaternion.from_euler(Vector3(-.4,.15,0)))
@@ -458,8 +488,21 @@ func battle(dt,here):
   a.actor.move_runner(dt,a.pos,heading,here,false)
   a.actor.strike_pose(smoothstep(1.05,1.54,a.bite),a.stun/.38)
 
+func inside_train(pos):
+ return pos.z>=TRAIN_THRESHOLD and pos.z<15.45 and absf(pos.x-GATE.x)<TRAIN_DOOR_HALF_WIDTH and absf(pos.y)<.5
+
 func search(dt):
+ var current:Vector3=p.walker.position
+ var prior=prior_player
+ prior_player=current
  var before=left
+ if boarded==6 and inside_train(current) and not inside_train(prior) and prior.z<TRAIN_THRESHOLD:
+  var fraction=(TRAIN_THRESHOLD-prior.z)/(current.z-prior.z)
+  var crossing=prior.lerp(current,fraction)
+  if absf(crossing.x-GATE.x)<TRAIN_DOOR_HALF_WIDTH and absf(crossing.y)<.5 and before>dt*fraction:
+   left=before-dt*fraction
+   win()
+   if phase!="search":return
  left=maxf(0.,left-dt)
  if left<=.000001:
   left=0.
@@ -480,11 +523,18 @@ func search(dt):
   battle(step,here)
   sub-=step
  if phase!="search":return
+ if boarded==6 and inside_train(current):
+  win()
+  if phase!="search":return
  objective="Ищи людей в зале под часами" if found==0 else "Ищи остальных или веди группу к №30" if found<6 else "К жёлтой двери №30" if boarded<6 else "Вернись в вагон №30"
  if last_known!="" and found<6:objective=last_known
+ var needing_help=[]
+ for a in people:
+  if a.state=="cover":needing_help.append(NAMES[a.id])
+ if needing_help.size():objective="Подойди и прикрой: "+", ".join(needing_help)
  if target>=0:objective="E    Позвать за собой"
  elif here.distance_to(GATE)<1.62:
-  if boarded==6:objective="E    Зайти в вагон №30"
+  if boarded==6:objective="Пройди через жёлтую дверь"
   elif found>boarded:
    var names=[]
    for a in people:
@@ -540,6 +590,7 @@ func tick(dt):
     phase="search"
     age=0.
     left=LIMIT
+    prior_player=p.walker.position
     w.viewmodel.show()
   "search":search(dt)
   "epilogue":movie(dt)
@@ -567,16 +618,16 @@ func lose(frost):
  g.voice.say("SOS7" if frost else "SOS8")
 
 func win():
- if phase!="search" or left<=0. or w.health<=0 or boarded!=6 or p.walker.position.distance_to(GATE)>1.62:return
+ if phase!="search" or left<=0. or w.health<=0 or boarded!=6 or not inside_train(p.walker.position):return
  phase="epilogue"
  age=0.
  quiet()
  for a in people:
-  # Occupy spare berths separately, keeping all existing identities and losses intact.
   for n in range(30,0,-1):
    if w.people[n]+rescued.values().count(n)<6:
     rescued["K%02d"%a.id]=n
     break
+ result_saved=w.commit_station_rescue(layout,rescued,left)
  music("platform_breath",false).volume_db=g.vol
  p.torch.hide()
  p.walker.rotation=Vector3.ZERO
@@ -659,6 +710,7 @@ func movie(dt):
 
 func finish():
  if phase!="epilogue":return
+ if not result_saved:result_saved=w.commit_station_rescue(layout,rescued,left)
  phase="done"
  w.finished=true
  w.story.data.phase="finished"
@@ -679,6 +731,7 @@ func finish():
  g.running=false
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  w.sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   6 / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[int(left)/60,int(left)%60,w.population(),w.story.OUTCOMES.get(w.story.data.outcome,""),"Список   /   "+w.story.data.writer if w.story.data.writer!="" else "Ремонтов   %d"%w.cleared]
+ if not result_saved:w.sheet.text+="\nРезультат не удалось записать"
  w.sheet.show()
  hide()
 

@@ -27,6 +27,7 @@ var report_time=0.
 var alarm=AudioStreamPlayer.new()
 var alarm_time=0.
 var finished=false
+var run_id=""
 var game
 var car
 var active=false
@@ -82,6 +83,7 @@ func _exit_tree():
 
 func start(g):
  if active:return
+ run_id=Crypto.new().generate_random_bytes(16).hex_encode()
  game=g
  active=true
  for n in range(1,31):
@@ -503,6 +505,24 @@ func fail(reason):
  game.running=false
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
+func commit_station_rescue(layout,rescued,left):
+ return Save.save_station_result({"schema":1,"type":"station_evacuation","run_id":run_id,"layout":layout,"rescued":rescued,"seconds":int(maxf(0.,left)),"population":population()-station.rescued.size()+rescued.size(),"repairs":cleared,"writer":story.data.writer,"outcome_text":story.OUTCOMES.get(story.data.outcome,"")})
+
+func show_station_result():
+ var result=Save.fetch_station_result(run_id)
+ if result==null:return false
+ finished=true
+ station.rescued=result.rescued.duplicate()
+ story.data.phase="finished"
+ game.running=false
+ game.amb.stop()
+ game.hud.hide()
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ var seconds:int=result.seconds
+ sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   %d / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[result.rescued.size(),seconds/60,seconds%60,result.population,result.outcome_text,"Список   /   "+result.writer if result.writer!="" else "Ремонтов   %d"%result.repairs]
+ sheet.show()
+ return true
+
 func population():
  var count=station.rescued.size()
  for n in people:count+=people[n]
@@ -592,7 +612,8 @@ func fragment(a,part):
 func command(e):
  if not active:return false
  var key=e.physical_keycode if e is InputEventKey and e.pressed and not e.echo else 0
- if key==KEY_F9 and Save.fetch()!=null:
+ if key==KEY_F9 and Save.fetch_checkpoint()!=null:
+  get_tree().set_meta("retry_station_checkpoint",true)
   get_tree().set_meta("load_duty",true)
   game.main_menu()
   return true

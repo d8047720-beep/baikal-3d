@@ -54,9 +54,9 @@ func run():
     goals.pop_front()
     search_time=300.-s.left
     print("RESCUE ",s.found," t=",search_time," hp=",g.watch.health)
-  if goals.size()==1 and s.boarded==6 and here.distance_to(s.GATE)<1.4:
-   key(KEY_E)
-   break
+  var entering=goals.size()==1 and s.boarded==6 and here.distance_to(s.GATE)<1.4
+  if entering:
+   delta=Vector3(s.GATE.x,0,15.12)-here
   var near=10.
   var aim=delta
   for a in s.enemies:
@@ -73,8 +73,10 @@ func run():
    e.pressed=true
    g._input(e)
   var v=p.walker.basis.inverse()*delta.normalized()
-  if goals.size()==1 and here.distance_to(s.GATE)<.68:v=Vector3.ZERO
-  p.move(dt,v,true)
+  if not entering and goals.size()==1 and here.distance_to(s.GATE)<.68:v=Vector3.ZERO
+  if entering:
+   v=p.walker.basis.inverse()*delta.limit_length(.07)/.07
+  p.move(dt,v,not entering)
   peak=maxi(peak,s.enemies.size())
   if frame!=Engine.get_process_frames():
    frame=Engine.get_process_frames()
@@ -86,7 +88,10 @@ func run():
   if ticks%300==0:print("WALK ",here," to ",goal," hp=",g.watch.health," t=",s.left," in=",s.boarded)
   if ticks>5400:break
  print("WALK END ",s.phase," hp=",g.watch.health," found=",s.found," aboard=",s.boarded," time=",s.left," total=",s.spawned," peak=",peak," fps6+=",samples*1000./maxf(1.,busy)," frames=",samples)
- if s.phase=="epilogue":
-  key(KEY_SPACE)
-  print("WALK PASS")
+ if s.phase!="epilogue":
+  push_error("WALK FAIL: playable route did not complete")
+  quit(1)
+  return
+ key(KEY_SPACE)
+ print("WALK PASS")
  g.shutdown()
