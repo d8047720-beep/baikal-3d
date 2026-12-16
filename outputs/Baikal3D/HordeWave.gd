@@ -74,6 +74,7 @@ func pending():
 func prepare():
  if done or state!=IDLE or w.mission!=4 or w.elapsed<180.+AFTER_REPORT-.00001:return
  if w.jobs.size() or w.threats.size() or w.requests.quiet>0 or w.outside() or g.voice.playing or g.seated or g.cup:return
+ w.story.interrupt()
  w.warning=false
  if not w.Save.save(w):
   w.tell("Ошибка контрольной точки • проверьте свободное место")
@@ -123,7 +124,7 @@ func call_in(i):
  radio=CALLS[i]
  radio_left=7. if i==0 else 4.3
  w.sound("hiss",1.3)
- g.voice.say("horde"+str(i))
+ g.voice.say("alarm"+str(i))
 
 func track(id):
  score.stream=g.voice.clip(id).duplicate()
@@ -160,6 +161,8 @@ func stop():
 func defeat():
  state=DEFEAT
  stop()
+ g.voice.say("S10_12")
+ g.announce("Орлов   /   "+w.story.bank["S10_12"].text,5.)
  for t in w.threats:
   if is_instance_valid(t.actor):t.actor.queue_free()
  w.threats.clear()
@@ -174,6 +177,7 @@ func acknowledge():
  g.heading.text=""
  g.objective_line.text=""
  g.resume_play()
+ w.story.aftermath()
  w.calm=35.
  w.interval=maxf(40.,w.interval)
  w.next_intrusion=maxf(65.,w.next_intrusion)
@@ -202,11 +206,16 @@ func tick(dt):
   pre+=dt
   if old<.7 and pre>=.7:
    emit("horde7",g.player.position+Vector3(1,1,-3),6.)
-   emit("shutter",g.player.position+Vector3(-1,1,-5),5.)
+   emit("slam",g.player.position+Vector3(-1,1,-5),5.)
+  if old<1.25 and pre>=1.25:
+   emit("slam",g.player.position+Vector3(.4,.1,-1.2),7.,.53)
+   shake=.26
   if old<1.6 and pre>=1.6:
    emit("siren",g.player.position+Vector3(0,2,-3),0.)
    track("tailhunt")
-   call_in(6)
+   g.voice.say("S10_01")
+   radio=w.story.bank["S10_01"].text
+   radio_left=2.6
   if old<4.2 and pre>=4.2:call_in(0)
   dt=maxf(0.,pre-INTRO)
   if pre>=INTRO-.00001:
@@ -332,6 +341,7 @@ func contact(t,dt):
  if absf(point.x-t.x)<1.1 and absf(point.z-t.z)<.7 and t.stun<=0:victim.left-=dt
  if victim.left<=0:
   if not missing.has(n):missing[n]=[]
+  w.story.lost_slot(n,victim.slot)
   missing[n].append(victim.slot)
   w.people[n]-=1
   infections.erase(n)
@@ -482,7 +492,7 @@ func _draw():
  var ink=Color("0b151aea")
  if radio_left>0:
   draw_rect(Rect2(90,710,1260,48),ink)
-  label(112,741,"ОРЛОВ   /   "+radio,19,cream)
+  label(112,741,("СЕМЁН   /   " if g.voice.cue=="S10_01" else "ОРЛОВ   /   ")+radio,19,cream)
  if state not in [WARNING,ACTIVE,CLEANUP]:return
  draw_rect(Rect2(1022,40,384,215),ink)
  draw_rect(Rect2(1022,40,4,215),red)

@@ -1,4 +1,5 @@
 extends Node
+var story=preload("res://TwoSpoons.gd").new()
 var wave=preload("res://HordeWave.gd").new()
 var console=preload("res://Instruments.gd").new()
 var mood=preload("res://Atmosphere.gd").new()
@@ -61,6 +62,7 @@ func surface(c):
  return game.paint(c)
 
 func _ready():
+ add_child(story)
  add_child(wave)
  add_child(alarm)
  alarm.stream=siren()
@@ -99,6 +101,8 @@ func start(g):
  chart=preload("res://RouteChart.gd").new()
  wave.reparent(layer)
  wave.setup(self)
+ story.reparent(layer)
+ story.setup(self)
  layer.add_child(chart)
  chart.watch=self
  for n in g.loaded:populate(n)
@@ -284,6 +288,7 @@ func populate(n):
   var a=person(group,n*7+i,false)
   var side=1 if i%2 else -1
   var p=wave.passenger(n,i)-Vector3.BACK*center(n)
+  a.set_meta("seat",i)
   a.scale.x/=room.scale.x
   a.move_runner(0.,p,Vector3(-side,0,.4),Vector3.ONE*100,false)
  if caches.has(n):
@@ -317,6 +322,7 @@ func at_exit():
 
 func breach(n,mass=false,source=null):
  if n>tail:return
+ if not mass:story.interrupt()
  serial+=1
  var side=[0.,.78,-.78][(serial-1)%3]
  var row=threats.filter(func(t):return t.n==n).size()
@@ -355,7 +361,7 @@ func start_sortie():
 func debrief():
  mission=3
  report_time=0.
- game.voice.say("crew5")
+ game.voice.say("report")
  requests.say("Дима   /   Капитан, мы внутри. Вышли шестеро. Пашку утащили. Нас осталось пятеро.")
 
 func journey(dt):
@@ -363,13 +369,14 @@ func journey(dt):
  if mission==5:return
  if mission==0:
   mission=1
-  game.voice.say("crew0")
+  story.interrupt()
+  game.voice.say("departureTime")
   requests.say("Михалыч   /   До Карымской двенадцать минут. Дима, держи рацию включённой.")
   checkpoint()
  if mission==3:
   report_time+=dt
   if report_time>=6.:
-   game.voice.say("crew6")
+   game.voice.say("answer")
    requests.say("Орлов   /   Принял. Запишу его имя. Передай Анне, пусть осмотрит остальных. Мы снова на ходу.")
    mission=4
    if requests.helper_state<2:requests.focus=7
@@ -385,20 +392,21 @@ func journey(dt):
   distance_run=1.25
   mission=5
   alarm_time=0.
-  game.voice.say("crew1")
+  story.interrupt()
+  game.voice.say("callout")
   requests.say("Михалыч   /   Авария! Бригада, к выходам в локомотиве и пятнадцатом вагоне!")
   checkpoint()
   return
  distance_run=elapsed/144.
  autosave+=dt
- if not wave.busy() and not wave.pending() and autosave>=60. and jobs.is_empty() and threats.is_empty():checkpoint()
+ if not wave.busy() and not wave.pending() and not story.data.arrived and autosave>=60. and jobs.is_empty() and threats.is_empty():checkpoint()
  stage=int(distance_run)
  if stage>last and stage<5:tell("Проходим   /   "+chart.places[stage+1],4.)
- if distance_run>=5. and wave.done and jobs.is_empty() and threats.is_empty():
+ if distance_run>=5. and wave.done and jobs.is_empty() and threats.is_empty() and story.data.phase=="finished":
   finished=true
   game.running=false
   Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\nОрлов   /   Дальше Кайдалово. Держим курс на Урульгу.\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     F9    загрузить    •    Tab    главное меню"%[population(),cleared]
+  sheet.text="КАРЫМСКАЯ    /    ПРОХОДИМ БЕЗ ОСТАНОВКИ\n\n%s\n%s\n\nВ живых   %d     •     Ремонтов   %d\n\nПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nM    карта     •     F9    загрузить    •    Tab    главное меню"%[story.OUTCOMES[story.data.outcome],"В списке    /    "+story.data.writer if story.data.writer!="" else "Следуем на Урульгу",population(),cleared]
   sheet.show()
 
 func dispatch(kind=randi_range(0,2),n=0):
@@ -411,7 +419,12 @@ func dispatch(kind=randi_range(0,2),n=0):
   kind=randi_range(0,2)
   jobs[0].left+=12.
  jobs.append({"n":n,"kind":kind,"left":maxf(75.,100.-stage*3.)+(20. if requests.repair==2 else 0.)+absf(game.player.position.z-center(n))/3.5})
- sound("alert")
+ story.interrupt()
+ sound("relay")
+ if jobs.size()==1:
+  var id="F%dA"%kind
+  game.voice.say(id)
+  requests.say(story.bank[id].who+"   /   "+story.bank[id].text)
  if kind>=3:
   exposure=24.
   marker=Node3D.new()
@@ -573,10 +586,14 @@ func command(e):
   game.save_options()
   tell("Мерцание ослаблено" if wave.low_flash else "Мерцание включено")
   return true
+ if not lost and not finished and not chart.visible and console.mode=="" and sortie==null and story.input_key(key):return true
  if sortie!=null and not lost:
   sortie.action(e,key)
   return true
  if key==KEY_F5 and not lost and not finished:
+  if mission in [2,3,5] or wave.pending():
+   tell("Контрольная точка защищена")
+   return true
   if wave.busy() or console.mode!="" or outside() or threats.size() or jobs.size():tell("Сохранение доступно в безопасном вагоне")
   else:checkpoint(true)
   return true
@@ -593,6 +610,7 @@ func command(e):
   console.action(e)
   return true
  if not game.running or game.chapter.mode!="":return false
+ if (jobs.size() or threats.size() or mission in [3,5]) and key in [KEY_E,KEY_C] and near_job()==null and not (mission==5 and at_exit()) and game.selected not in ["door","panel"]:return true
  if wave.busy() and key in [KEY_E,KEY_SPACE,KEY_B,KEY_F2,KEY_C,KEY_Q,KEY_J,KEY_T,KEY_I]:return true
  if mission==5 and key in [KEY_E,KEY_B,KEY_F2]:
   if at_exit():
@@ -617,6 +635,9 @@ func command(e):
   return true
  if key==KEY_Q:
   requests.cycle()
+  return true
+ if key==KEY_I:
+  game.pause_page("ЧИТА II    /    ТАЛОН НА ДВОИХ\n\nАС–001      Дима и Кристина\n\n"+story.OUTCOMES[story.data.outcome]+"\n\nEsc     закрыть")
   return true
  if key==KEY_J:
   requests.journal()
@@ -684,6 +705,7 @@ func advance_enemies(dt):
     var victim=false
     for n in [t.n-offset,t.n+offset]:
      if people.get(n,0)<=0:continue
+     story.lost_slot(n,wave.slots(n).back())
      people[n]-=1
      refresh(n)
      breach(n)
@@ -765,6 +787,7 @@ func finish_job(j):
   var lamp=game.loaded[j.n].get_node_or_null("Fault")
   if lamp:lamp.queue_free()
  jobs.erase(j)
+ if jobs.is_empty():story.enqueue(["F%dB"%j.kind],-1,3)
  cleared+=1
  if requests.repair==0:requests.repair=1
  if outside():
@@ -781,6 +804,7 @@ func tick(dt):
  if sortie!=null:
   if not lost:sortie.step(dt)
   return
+ story.tick(dt)
  if wave.state==wave.VICTORY:
   wave.tick(dt)
   return
@@ -816,7 +840,7 @@ func tick(dt):
   return
  var rail_dt=dt
  dt=minf(dt,.15)
- if not wave.busy() and not wave.pending():requests.passengers(dt)
+ if not wave.busy() and not wave.pending() and story.data.phase=="":requests.passengers(dt)
  requests.quiet=maxf(0.,requests.quiet-dt)
  # Conversations can postpone an alarm, never restart its countdown.
  var free=jobs.is_empty() and threats.is_empty() and not outside()
@@ -826,7 +850,7 @@ func tick(dt):
  if mission==4 and not wave.busy() and jobs.is_empty():interval-=dt
  if mission==4 and not wave.busy() and threats.is_empty():next_intrusion-=dt
  wave.prepare()
- var ready=not wave.busy() and not wave.pending() and mission==4 and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
+ var ready=story.data.phase=="" and not story.portable and not wave.busy() and not wave.pending() and mission==4 and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
  ttl-=dt
  delay=maxf(0.,delay-dt)
  draw_age+=dt
@@ -849,7 +873,7 @@ func tick(dt):
   if group:
    for actor in group.get_children():
     if actor.has_method("move_runner"):
-     var pleading=requests.helper_state in [1,3] and requests.neighbor==game.car and actor.get_index()==0
+     var pleading=requests.helper_state in [1,3] and requests.neighbor==game.car and actor.get_meta("seat",-1)==story.data.request_slot
      actor.passenger_pose(dt,game.player.position,pleading,warning or wave.busy() or threats.size()>0)
  if wave.busy():
   status.hide()
@@ -861,7 +885,7 @@ func tick(dt):
   warning=true
   next_intrusion=maxf(next_intrusion,6.)
   interval=maxf(interval,next_intrusion+1.)
-  sound("roof",.82)
+  sound("slam",.82)
   tell("Над головой скребёт металл. Шаги останавливаются.",5.)
  if ready and next_intrusion<=0 and next_intrusion<=interval:
   warning=false

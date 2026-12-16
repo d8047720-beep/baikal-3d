@@ -11,7 +11,9 @@ func hold(n):
  for i in n:await process_frame
 func go():
  var curves=JSON.parse_string(FileAccess.get_file_as_string("res://voice_motion.json"))
- assert(curves.size()==52)
+ var bank=JSON.parse_string(FileAccess.get_file_as_string("res://spoons.json"))
+ assert(curves.size()==52+bank.size())
+ for id in bank:assert(curves.has(id))
  var peak=0.
  for name in curves:
   var clip=AudioStreamOggVorbis.load_from_file("res://audio/"+name+".ogg")

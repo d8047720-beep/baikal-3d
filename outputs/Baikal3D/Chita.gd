@@ -10,6 +10,8 @@ var car
 var yard
 var eye=Camera3D.new()
 var mode="menu"
+var witnessed=false
+var watched=0.
 var bulletin
 var crowd=[]
 var background_trees=[]
@@ -353,6 +355,8 @@ func start():
   bulletin=null
  goal.text=""
  mode="run"
+ witnessed=false
+ watched=0.
  leave_front()
  age=0.
  pos=START
@@ -405,8 +409,10 @@ func finish(outside,story=false):
   game.tea=true
   game.update_all()
   game.watch.start(game)
-  game.voice.say("safe")
-  game.announce("Санька    /    Димка, ты живой! Сядь на минутку. Есть разговор.    [Пробел]   сесть",8.)
+  game.watch.story.data.seen=witnessed
+  game.watch.story.data.flags["rescued"]=true
+  game.voice.say("tea")
+  game.announce("Санька    /    Дим, ты как? Дыши. Чаю налить?    [Пробел]   сесть",8.)
  hide()
  layer.hide()
  queue_free()
@@ -519,8 +525,25 @@ func walkers(dt):
    x=p.x
    z=p.z
    dir=(pos-p).normalized() if age<8.8 or i==10 else Vector3.FORWARD
+  if i in [6,7]:
+   var pull=smoothstep(9.4,11.8,age)
+   var run_to=smoothstep(0.,7.6,age)
+   x=lerpf(4.3 if i==6 else 3.55,2.1,pull)
+   z=lerpf(16.2 if i==6 else 14.8,EXIT.z+(1.45 if i==6 else .85),run_to)
+   actor.visible=age<11.8
+   dir=Vector3(-1,0,-1) if i==6 else Vector3(1,0,1)
   if not actor.visible:continue
   actor.move_runner(dt,Vector3(x,0,z),dir,pos)
+  if i in [6,7] and age>=7.6:
+   var reach=smoothstep(7.6,8.4,age)*(1.-smoothstep(9.8,11.1,age))
+   actor.position.y-=reach*(.52 if i==6 else .18)
+   actor.pose("Spine",Vector3(-.27-.42*reach,0,0))
+   actor.reach_arm(".R",Vector3(-.18,.74+reach*(.56 if i==6 else -.24),.4),Vector3(-.36,.79,-.08),Quaternion.IDENTITY)
+   if i==6 and age<11.1:
+    var focus=actor.global_position+Vector3.UP
+    if eye.is_position_in_frustum(focus) and eye.global_position.distance_to(focus)<8.:
+     watched+=dt
+     witnessed=watched>=.42
 
 func lose(reason):
  mode="lost"
@@ -533,8 +556,11 @@ func lose(reason):
 
 func run(dt):
  var previous=age-dt
- if previous<4.6 and age>=4.6:say("run","Санька   /   Димка! За мной! К жёлтой двери!",2.9)
- if previous<7.8 and age>=7.8:say("hurry","Пассажирка   /   Они на площади! Скорее, скорее!",2.9)
+ if previous<4.6 and age>=4.6:say("S01_08","Санька   /   Димка! Жёлтая дверь! Да справа от тебя!",3.)
+ if previous<7.8 and age>=7.8:say("S01_02","Соня   /   Нога… У меня ботинок застрял!",2.36)
+ if previous<10.25 and age>=10.25:say("S01_03","Проводник   /   Оставь ботинок. Руку давай. Вот так!",3.68)
+ if previous<14.1 and age>=14.1 and witnessed:say("S01_04","Дима   /   Держу её. Сами-то как?",2.4)
+ if previous<16.75 and age>=16.75 and witnessed:say("S01_05","Проводник   /   Потом посмотрю. Пошёл!",2.)
  if previous<5.4 and age>=5.4:sound("growl")
  var v=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).normalized()
  v=v.rotated(Vector3.UP,yaw)
@@ -563,7 +589,7 @@ func run(dt):
  var d=pos.distance_to(EXIT)
  near=d<2.32
  remaining=26.-age
- status.text="До отправления    00:%02d     •     Enter   пропустить посадку"%maxi(0,ceili(remaining))
+ status.text=("ТАЛОН НА ДВОИХ     /     ЧИТА    •    " if age<6. else "")+"До отправления    00:%02d     •     Enter   пропустить посадку"%maxi(0,ceili(remaining))
  goal.text="E    Сесть в вагон №30" if near else "К жёлтой двери    ·    %d м"%ceili(d) if age<5. or d<9. or Input.is_key_pressed(KEY_ALT) else ""
  var gap=100.
  for i in [8,9,10]:
@@ -616,7 +642,7 @@ func advance(dt):
    bed.stop()
   if age>2.38 and status.text=="":
    status.text="ЗА ЧИТОЙ    /    ВАГОН 15"
-   say("go","Орлов   /   Михалыч, все внутри. Отправляйся!",3.)
+   say("outro","Орлов   /   Михалыч, все внутри. Отправляйся!",3.)
   if age>5.6:
    finish(false,true)
    return

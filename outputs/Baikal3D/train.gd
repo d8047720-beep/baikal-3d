@@ -793,15 +793,32 @@ func _ready():
  if "--yard" in OS.get_cmdline_user_args() or "--yard-test" in OS.get_cmdline_user_args():toggle_yard()
 
  var args=OS.get_cmdline_user_args()
- if "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
+ if "--spoons-test" in args or "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
   intro=preload("res://Chita.gd").new()
   intro.build(self)
   if get_tree().has_meta("load_duty"):
    get_tree().remove_meta("load_duty")
    if 13 in intro.menu_order:intro.choose.call_deferred(13)
+  elif "--spoons-test" in args and not get_tree().has_meta("spoons_started"):
+   get_tree().set_meta("spoons_started",true)
+   debug_spoons.call_deferred()
   elif "--horde-test" in args and not get_tree().has_meta("horde_started"):
    get_tree().set_meta("horde_started",true)
    debug_wave.call_deferred()
+
+func debug_spoons():
+ intro.finish(false,true)
+ voice.stop()
+ watch.requests.radio=3
+ watch.requests.ledger=3
+ watch.mission=4
+ watch.wave.done=true
+ watch.story.data.flags["aftermath"]=true
+ watch.story.data.reaction="end"
+ watch.elapsed=685.
+ watch.distance_run=watch.elapsed/144.
+ watch.calm=45.
+ watch.checkpoint()
 
 func debug_wave():
  intro.finish(false,true)
@@ -833,7 +850,7 @@ func mix_rails(dt):
  var bus=AudioServer.get_bus_index(rail_bus)
  if bus<0:return
  var voice_active=voice.playing and not voice.stream_paused
- var level=-5. if voice_active else 0.
+ var level=-9. if voice_active else 0.
  if car==15:level-=1.5
  if car>=25:level+=1.
  var old=AudioServer.get_bus_volume_db(bus)
@@ -1238,6 +1255,7 @@ func _physics_process(dt):
  if worker:prompts[selected]="Поговорить   •   "+worker.title
  if selected in ["receiver","intake","platform"]:prompts[selected]=watch.requests.prompt(selected) if watch.active else chapter.hint()
  if selected.begins_with("arrival"):prompts[selected]="Поговорить   •   "+chapter.NAMES[int(selected.right(1))]
+ if selected=="letter" and watch.active:prompts.letter="Открыть журнал рейса"
  if selected=="doctor" and chapter.letter_car()==16:prompts[selected]="Забрать письмо у Анны"
  tip.text="[E]   "+prompts[selected] if selected in prompts else ""
  if tunnel>0:breach.prompt()

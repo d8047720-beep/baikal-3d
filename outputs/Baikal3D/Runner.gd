@@ -191,6 +191,6 @@ func passenger_pose(dt,player_pos,pleading,panic):
  pack.rotation=Vector3(lean,0,.025*sin(t))
  pose("Spine",Vector3(lean,0,.055*sin(t)+shake))
  var look=clampf(atan2(gap.x,gap.z),-.94,.94)*near
- face(dt,Vector3(.39-.125*near+.071*sin(2.5*t)+shake,look+.14*cos(t),.063),lerpf(.13*shiver,.38,fear),.19*shiver)
+ face(dt,Vector3(.39-.125*near+.071*sin(2.5*t)+shake,look+.14*cos(t),.063),lerpf(.13*shiver,.38,fear),g.voice.mouth() if g.watch.story.speaker_slot==get_meta("seat",-2) and g.watch.requests.speaker!="Дима" else .19*shiver)
  reach_arm(".R",Vector3(-.246+.10*shiver,.55+.54*raise_hand,.157+.14*raise_hand),Vector3(-.37,.64,-.22),Quaternion.from_euler(Vector3(-.25,0,-.2)))
  reach_arm(".L",Vector3(.19-.12*shiver,.70+.09*shiver,.23),Vector3(.39,.66,-.16),Quaternion.from_euler(Vector3(.1,-.4,0)))

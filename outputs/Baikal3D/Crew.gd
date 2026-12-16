@@ -48,7 +48,7 @@ func _process(dt):
  var speech=g.voice.mouth() if g.voice.cue.begins_with(role) else 0.
  if g.watch.active and g.watch.requests.speaker_time>0. and g.watch.requests.speaker=={"orlov":"Орлов","driver":"Михалыч","kolya":"Коля","semen":"Семён"}.get(role,"-"):
   engaged=true
-  speech=.12+.59*absf(sin(clock*11.3)*sin(clock*6.1))
+  speech=g.voice.mouth()
  var gesture=smoothstep(.35,1.3,cycle())*(1.-smoothstep(2.4,3.55,cycle())) if not engaged else 0.
  var yaw=.11*sin(clock*.81)
  var nod=.19+.053*sin(clock)

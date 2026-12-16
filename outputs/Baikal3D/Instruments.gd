@@ -80,6 +80,9 @@ func open(kind,task=null):
   plugs=job.plugs
  value=.14
  target=randf_range(.57,.86)
+ if mode=="radio":
+  pass_no=w.story.data.channels.size()
+  target=w.story.CHANNELS[1 if 0 in w.story.data.channels else 0]
  w.sound("relay")
  show()
  queue_redraw()
@@ -169,6 +172,7 @@ func tick(dt):
  else:
   var move=float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
   value=clampf(value+move*dt*.36,0.,1.)
+  if mode=="radio" and pass_no==0:target=w.story.CHANNELS[int(value>.52)]
   var delta=absf(target-value)
   if mode=="radio":
    var strength=clampf(1.-delta*3.4,0.,1.)
@@ -177,11 +181,12 @@ func tick(dt):
   if delta<tolerance():progress+=dt
   else:progress=maxf(0.,progress-2.*dt)
   if progress>=.8:
+   if mode=="radio":w.story.frequency(int(target>.52))
    pass_no+=1
    if pass_no>=2 or (job!=null and job.kind>=3):close(true)
    else:
     w.sound("relay")
-    target=randf_range(.16,.36)
+    target=w.story.CHANNELS[int(target<.52)] if mode=="radio" else randf_range(.16,.36)
     progress=0.
  queue_redraw()
 
@@ -248,6 +253,7 @@ func meter(y):
  rect(314,y,812,99,INK)
  var x=340+760*value
  rect(340+(target-tol)*760,y+8,tol*1520,81,Color("356c5a"))
+ if radio and pass_no==0:rect(340+(w.story.CHANNELS[int(target<.52)]-tol)*760,y+8,tol*1520,81,Color("356c5a"))
  for j in 51:
   var at=340+760*j/50.
   rect(at,y+11,1,18 if j%5==0 else 8,GOLD)

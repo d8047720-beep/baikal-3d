@@ -114,3 +114,10 @@
 !/checks/portraits.gd
 !/checks/horde_wave.gd
 !/outputs/Baikal3D/Horde.cmd
+!/outputs/Baikal3D/spoons.json
+!/checks/spoons.gd
+!/checks/voice_bank.py
+!/outputs/voiceover/chapter-*.md
+!/outputs/voiceover/chapter-*.csv
+!/outputs/voiceover/chapter-*.html
+!/outputs/Baikal3D/Spoons.cmd

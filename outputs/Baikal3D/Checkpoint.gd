@@ -5,6 +5,8 @@ const QUEST=["radio","clinic","ledger","repair","focus","gossip","call_in","neig
 const TRAIN=["car","yaw","pitch","power","blanket","repaired","checked","tea"]
 
 static func path():
+ if "--spoons-test" in OS.get_cmdline_user_args():return "user://rail-spoons.bin"
+ if Array(OS.get_cmdline_args()).any(func(a):return a.ends_with("spoons.gd")):return "user://rail-spoons-check.bin"
  if "--horde-test" in OS.get_cmdline_user_args():return "user://rail-horde-debug.bin"
  if Array(OS.get_cmdline_args()).any(func(a):return a.ends_with("horde_wave.gd")):return "user://rail-wave-check.bin"
  if "--script" in OS.get_cmdline_args():
@@ -33,6 +35,7 @@ static func save(w):
  if not w.active or w.wave.busy() or w.lost or w.finished or w.outside() or w.console.mode!="":return false
  var g=w.game
  var data={"schema":1,"length":w.LENGTH,"point":g.player.position,"jobs":w.jobs,"threats":[]}
+ data.spoons=w.story.data
  data.wave_done=w.wave.done
  data.missing=w.wave.missing
  for k in STATS:data[k]=w.get(k)
@@ -64,6 +67,7 @@ static func restore(w,data):
  for k in TRAIN:g.set(k,data[k])
  w.wave.done=data.get("wave_done",false)
  w.wave.missing=data.get("missing",{})
+ w.story.restore(data)
  w.jobs=data.jobs
  w.threats=data.threats
  g.player.position=data.point

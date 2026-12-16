@@ -14,6 +14,12 @@ func snap(id):
  if "--shots" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_jpg("res://../../../ride-"+id+".jpg",.92)
+func hear():
+ for i in 45:
+  g.voice.stop()
+  w.story.tick(.1)
+  if w.story.data.question=="reaction":press(KEY_X)
+  elif w.story.current!="":press(KEY_ENTER)
 func visit(n,z):
  g.car=n
  g.seated=false
@@ -54,9 +60,11 @@ func run():
  visit(15,3.54)
  g.selected="sanka"
  press(KEY_E)
+ hear()
  visit(13,1.58*w.RATIO)
  g.selected="orlov"
  press(KEY_E)
+ hear()
  g.player.position.x=-1.05
  var target=w.requests.locate("route",13)
  var diff=target-g.cam.global_position

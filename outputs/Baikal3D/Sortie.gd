@@ -36,6 +36,8 @@ var flash_time=0.
 var bob=0.
 var latch=0.
 var line_id=0
+var cover_called=false
+var hold_called=false
 var fade=0.
 var climb_from=Vector3.ZERO
 
@@ -249,16 +251,19 @@ func aim_at(p,to):
  eye.look_at(yard.to_global(to),Vector3.UP)
 
 func cinematic(dt):
+ if line_id<1:
+  line_id=1
+  g.voice.say("alarm")
  var t=age
  if t>=12. and line_id<4:
   line_id=4
-  g.voice.say("crew4")
+  g.voice.say("outsideC")
  elif t>=9.5 and line_id<3:
   line_id=3
-  g.voice.say("crew3")
+  g.voice.say("outsideB")
  elif t>=5. and line_id<2:
   line_id=2
-  g.voice.say("crew2")
+  g.voice.say("outsideA")
  caption="Михалыч   /   Встали. Тяга пропала. Шестеро на выход, остальные запирают двери."
  var walk=smoothstep(1.,12.,t)
  var z=-269.+walk*(-10.)
@@ -302,7 +307,7 @@ func cinematic(dt):
   if t>=12. and latch==0:
    latch=1
    w.sound("growl",.73)
-   w.mood.nearby("shutter",yard.to_global(victim),3.,.69)
+   w.mood.nearby("slam",yard.to_global(victim),3.,.69)
   if t>13.4:
    handlamp.position=Vector3(8,.22,-284.)
    handlamp.light_energy=.8+.42*sin(clock*14.)
@@ -459,7 +464,7 @@ func defend(dt):
  next_noise-=dt
  if next_noise<=0:
   next_noise=randf_range(1.7,3.8)
-  w.sound(["growl","roof","shutter"].pick_random(),randf_range(.62,1.08))
+  w.sound(["growl","slam","relay"].pick_random(),randf_range(.62,1.08))
 
 func action(e,key):
  if key==KEY_ESCAPE:
@@ -537,12 +542,18 @@ func step(dt):
    return
  else:
   if phase==4:
+   if w.stock.max()<=0 and not cover_called:
+    cover_called=true
+    g.voice.say("cover")
    approach(dt)
    if w.lost:return
   else:left-=dt
+  if repair.visible and not hold_called and left>18.:
+   hold_called=true
+   g.voice.say("hold")
   if left<15. and line_id!=7:
    line_id=7
-   g.voice.say("crew7")
+   g.voice.say("back")
   if left<=0:
    finish(false)
    return
@@ -623,7 +634,7 @@ func _draw():
    draw_arc(Vector2(720,405),7,0,TAU,24,RED if marker_time>0 else PALE,2,true)
   else:label(60,"%02d:%02d   /   %s"%[int(ceili(left)/60),ceili(left)%60,"ВЕРНИСЬ В ПОЕЗД" if phase==2 else "ВОССТАНОВИ ТЯГУ И ВЕРНИСЬ"],27,RED if left<16 else AMBER)
   if repair.visible:
-   label(754,"Семён   /   Мы держим проход!" if left>20 else "Семён   /   Дима, уходим!")
+   label(754,"Семён   /   Мы держим проход!" if left>15 else "Семён   /   Дима, уходим!")
   else:
    var local=eye.to_local(yard.to_global(p))
    var turn="развернись" if local.z>0 else "левее" if local.x< -1.6 else "правее" if local.x>1.6 else "вперёд"

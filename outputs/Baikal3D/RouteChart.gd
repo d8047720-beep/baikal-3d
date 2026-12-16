@@ -189,3 +189,5 @@ func _draw():
    draw_rect(Rect2(p,Vector2(35,40)),Color("b03425") if watch.wave.sectors.has(i) else Color("273839"))
    text_at(p+Vector2(6,26),"%02d"%i,16,PAPER)
    if i==watch.game.car:draw_rect(Rect2(p,Vector2(35,40)),JADE,false,2)
+ if watch and watch.story.data.outcome in ["letter","manifest"]:
+  text_at(Vector2(50,101),watch.story.OUTCOMES[watch.story.data.outcome],18,GOLD)

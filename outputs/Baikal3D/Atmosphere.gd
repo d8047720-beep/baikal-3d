@@ -124,6 +124,7 @@ func tick(dt):
  var focus=not w.jobs.is_empty() or w.console.mode!=""
  danger=move_toward(danger,1. if high else .59 if focus else .13,dt*.63)
  bed.volume_db=g.vol-12.+danger*9.+2.5*sin(clock*.56)
+ if g.voice.playing:bed.volume_db-=7.
  if w.wave.busy() or w.wave.recovery>0:bed.volume_db=-80
  bed.pitch_scale=.88+danger*.18
  flare=maxf(0.,flare-dt)
@@ -141,7 +142,7 @@ func tick(dt):
  if next<=0 and not w.outside() and not high:
   next=randf_range(12.,24.)
   var p=g.player.position+Vector3(randf_range(-2.,2.),1.8,randf_range(-6.,6.))
-  nearby(["shutter","step","relay","vent","gatewind"].pick_random(),p,-5.,randf_range(.61,.91))
+  nearby(["slam","step","relay","vent","gatewind"].pick_random(),p,-5.,randf_range(.61,.91))
   if randf()<.58:flick=.74
  if w.warning and flick<=0 and w.next_intrusion<4.2 and w.next_intrusion>4.:flick=.65
  if flick>0:

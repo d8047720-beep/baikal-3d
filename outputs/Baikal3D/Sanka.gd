@@ -378,7 +378,7 @@ func animate(dt):
  var speech=g.voice.mouth() if speaking else 0.
  if g.watch.active and g.watch.requests.speaker=="Санька" and g.watch.requests.speaker_time>0.:
   speaking=true
-  speech=.13+.63*absf(sin(clock*10.4)*sin(clock*6.3))
+  speech=g.voice.mouth()
  var busy=tunnel or speaking or (g.info.text.begins_with("Дима") and g.timer>0.)
  if busy:
   routine=0.

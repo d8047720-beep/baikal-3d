@@ -3,6 +3,7 @@ extends RefCounted
 # Optional errands use the same world interactions as the rest of the train.
 var w
 var g
+var story
 var radio=0
 var clinic=false
 var ledger=-1
@@ -36,6 +37,7 @@ const NEEDS=[
 
 func setup(watch):
  w=watch
+ story=w.story
  g=w.game
  pin=Label.new()
  w.status.get_parent().add_child(pin)
@@ -51,19 +53,20 @@ func tasks():
  if w.mission==5:
   return [[8,w.exit_car(),"exit","Авария","К выходу №00 или №15"]]
  var cards=[]
+ if w.wave.done and story.data.phase=="":cards.append([9,story.RADIO,"receiver","Одна минута на двоих","Ответь Нине    •    Y по рации" if story.portable else "Ответь Нине у окна"])
  if w.tail>=15 and radio<3:
-  if radio==1:cards.append([0,14,"receiver","Голос в эфире","Настрой приёмник у окна"])
-  else:cards.append([0,15,"sanka","Две ложки" if radio==0 else "Голос в эфире","Сядь с Санькой за стол" if radio==0 else "Расскажи Саньке о записи"])
+  if radio==1:cards.append([0,story.RADIO,"receiver","Голос в эфире","Настрой приёмник у окна"])
+  else:cards.append([0,story.TEA,"sanka","Две ложки" if radio==0 else "Голос в эфире","Сядь с Санькой за стол" if radio==0 else "Расскажи Саньке о записи"])
  if radio<3:return cards
- if ledger<0:return [[2,13,"orlov","Приказ капитана","Передай Орлову слова Кристины"]]
- if ledger==0:return [[2,13,"route","Курс на восток","Открой карту на столе Орлова"]]
- if not clinic:
-  cards.append([1,17,"blanket","Лазарет","Забери синий плед с нижней полки"] if g.blanket==17 else [1,16,"doctor","Лазарет","Позвони Анне и запусти вентиляцию"])
+ if ledger<0:return [[2,story.COMMAND,"orlov","Приказ капитана","Передай Орлову слова Кристины"]]
+ if ledger==0:return [[2,story.COMMAND,"route","Курс на восток","Открой карту на столе Орлова"]]
+ if not clinic or g.blanket!=story.WARD:
+  cards.append([1,story.LINEN,"blanket","Лазарет","Забери синий плед с нижней полки"] if g.blanket==17 else [1,story.WARD,"doctor","Лазарет","Позвони Анне и запусти вентиляцию"])
  if w.mission==4 and not gossip.has("survivors"):
-  cards.append([7,16,"doctor","Пятеро","Передай Анне просьбу Орлова"])
+  cards.append([7,story.WARD,"doctor","Пятеро","Передай Анне просьбу Орлова"])
  if repair!=2:
   if repair==0:cards.append([3,-1,"","Резерв","Пока всё тихо, помоги Анне или пассажирам   •   Q"])
-  else:cards.append([3,13,"driver","Резерв","Вызови Михалыча по связи" if repair<0 else "Доложи о починке"])
+  else:cards.append([3,story.CAB,"driver","Резерв","Поговори с Михалычем" if repair<0 else "Доложи о починке"])
  if helper_state>=2:cards.append([6,parcel_car if helper_state==2 else neighbor,"parcel" if helper_state==2 else "help",NEEDS[voice_id][0],"Забери "+NEEDS[voice_id][1]+" из сумки" if helper_state==2 else "Вернись к пассажиру у двери"])
  return cards
 
@@ -79,7 +82,7 @@ func cycle():
 func locate(act,n):
  if act=="exit":return w.exit_point(n)
  if act=="parcel":return Vector3(-1.09,.35,w.center(n)+5.24)
- if act=="help":return Vector3(-1.25,1.52,w.center(n)-6.85*w.RATIO)
+ if act=="help" and story.data.request_slot>=0:return w.wave.passenger(n,story.data.request_slot)+Vector3.UP*1.52
  if not g.loaded.has(n):return Vector3(0,1.3,w.center(n))
  var room=g.loaded[n]
  if not is_instance_valid(pinned_room) or room!=pinned_room or pinned_action!=act:
@@ -165,6 +168,7 @@ func say(text):
 
 func journal():
  var rows=["АС–001    /    ПУТЕВОЙ ЖУРНАЛ","Чита   —   Карымская    •    Дежурная смена",""]
+ rows.append_array(story.notes())
  rows.append("Санька    /    "+["Поговорить у стола в №15","Настроить приёмник в №14","Вернуться к Саньке в №15","Запись опознана"][radio])
  if radio==3:rows.append("Орлов    /    "+("Передать сообщение в №13" if ledger<0 else "Изучить карту на столе" if ledger==0 else "Маршрут принят   •   M   карта"))
  if not on_duty():
@@ -174,75 +178,85 @@ func journal():
  rows.append("Анна    /    "+("Вентиляция работает" if clinic else "Передать плед в лазарет №16" if g.blanket==-1 else "Забрать синий плед в №17 для лазарета №16"))
  if w.mission==5:rows.append("АВАРИЯ    /    Иди к выходу №00 или №15 и нажми E.")
  if w.mission in [3,4]:rows.append("Вылазка   /   Пятеро вернулись. Паша пропал у насыпи." if gossip.has("survivors") else "Вылазка   /   Доложи Анне в №16 о группе")
- rows.append("Михалыч    /    "+("Связаться из №13" if repair<0 else "Резерв подключён" if repair==2 else "Доложить по связи в №13" if repair==1 else "Устранить любую неисправность"))
+ rows.append("Михалыч    /    "+("Кабина №00" if repair<0 else "Резерв подключён" if repair==2 else "Доложить в №00" if repair==1 else "Устранить любую неисправность"))
  if helper_state>=2:rows.append(NEEDS[voice_id][0]+"   /   "+("Красная сумка в №%02d"%parcel_car if helper_state==2 else "Вернись в №%02d"%neighbor))
  rows.append("\nJ    закрыть     •     F1    управление в рейсе")
  g.pause_page("\n".join(rows))
 
 func use(id):
+ if story.data.phase in ["live","answer","list","sign"]:return id!="door"
+ if story.occupied() and id not in ["panel","door"]:return true
+ if story.data.question=="reaction" and id=="orlov":
+  w.tell("Закончи разговор с Санькой в №15.")
+  return true
  if not on_duty() and id in ["doctor","blanket","driver","panel"]:
   say("Сначала разберись с сообщением из эфира и получи приказ капитана.")
   return true
  match id:
   "sanka":
-   focus=0
-   if radio==0:
+   if w.wave.done:
+    if story.data.outcome=="":story.once("tape",["S11_10" if story.data.reaction=="blame" else "S11_11"]+story.seq(11,12,14),story.TEA,3,"tape")
+    else:story.once("again",["R03"],story.TEA)
+   elif radio==0:
+    focus=0
     radio=1
+    story.once("tea",story.seq(2,1,6)+(story.seq(2,7,8) if g.cup else [])+story.seq(2,9,13),story.TEA,2)
     if w.Save.fetch()==null:w.checkpoint()
-    say("Санька   /   В столовой №14 есть приёмник. Послушай, кто зовёт нас по имени.")
-   elif radio==1:say("Санька   /   Приёмник на столе в №14. Я бы сходил сам, да нога…")
+   elif radio==1:story.once("wait",["waiter"],story.TEA)
    elif radio==2:
-    radio=3
-    focus=2
-    w.stock[1]+=6
-    say("Санька   /   Голос Кристины? Эту запись я слышал ещё до пожара. Передай Орлову в №13.")
-   else:say("Санька   /   В Чите я видел, как они ждали зелёного сигнала. Помнят дорогу домой.")
+    story.once("question",story.seq(4,1,4),story.TEA,4,"reaction")
+   elif ledger<0:story.once("repeat",["S04_13"],story.TEA)
+   else:story.once("sanka",["R03"],story.TEA)
   "receiver":
-   focus=0
-   if radio==1:w.console.open("radio")
-   else:say("Сначала поговори с Санькой в №15." if radio==0 else "Частота пуста. Остался только шум.")
+   if w.wave.done:story.connect_air()
+   elif radio==1:w.console.open("radio")
+   elif radio==0:w.tell("Сначала поговори с Санькой в №15.")
+   else:story.once("replay",["S03_13"],story.RADIO)
   "doctor":
-   focus=1
    if w.mission==4 and not gossip.has("survivors"):
     gossip["survivors"]=true
     w.health=mini(100,w.health+15)
-    say("Анна   /   Всех четверых уже осмотрела. Садись, Дим. Ты пятый. А Пашину койку пока оставим.")
-   elif g.blanket==-1:
-    w.console.open("clinic")
-   elif clinic:say("Анна   /   В первую ночь все просили воды. На вторую перестали узнавать родных.")
-   else:
-    g.voice.say("berth")
-    say("Анна   /   Принеси синий плед из №17. Закроем койку под изолятор, как в Чите.")
+    story.enqueue(["survivors"],story.WARD)
+   if g.blanket==-1:
+    g.blanket=story.WARD
+    g.update_room(story.WARD)
+    story.enqueue(story.seq(9,9,12),story.WARD)
+   elif not story.data.flags.has("46"):story.once("clue",["S09_13"],story.WARD)
+   elif clinic:story.once("doctor",["S09_14"],story.WARD)
+   if not clinic:w.console.open("clinic")
   "orlov":
-   if radio<3:say("Орлов   /   Санька в пятнадцатом поймал передачу. Выясни, кто вышел в эфир.")
+   if radio<3:story.once("manual",["manual"],story.COMMAND)
    elif ledger==3:w.chart.open(w.distance_run)
-   else:
+   elif ledger<0:
     focus=2
     ledger=0
-    say("Орлов   /   Карымскую проходим с ходу. Сверься с картой на столе и принимай дежурство.")
+    story.once("captain",story.seq(6,1,11)+["S06_14"],story.COMMAND,4,"briefed")
+   else:story.once("map",["S06_14"],story.COMMAND)
   "route":
-   if ledger==0:
+   if ledger==0 and story.data.flags.has("briefed"):
     ledger=3
     focus=3
     w.stock[2]+=3
-    say("Орлов   /   Ты на дежурстве. Если услышишь тревогу, сразу к месту прорыва.")
+    story.enqueue(story.seq(6,12,13),story.COMMAND,3)
+   elif ledger==0:
+    w.tell("Дослушай приказ Орлова    •    Enter   следующая реплика")
+    return true
    w.chart.open(w.distance_run)
   "driver":
-   focus=3
    if repair==1:
     repair=2
-    say("Михалыч   /   Резерв подключил. Теперь при аварии у тебя будет ещё двадцать секунд.")
-   elif repair==2:say("Михалыч   /   Первая бригада осталась в тоннеле. Их позывной до сих пор слышно по ночам.")
+    story.enqueue(story.seq(11,7,9),story.CAB,3)
+   elif repair==2:story.once("driver",["R05"],story.CAB)
    else:
     repair=0
-    say("Михалыч   /   После следующей починки вызови меня. Попробуем вернуть резервное питание.")
+    story.once("backup",["reserve"],story.CAB,3)
+   story.once("baikal",story.seq(7,1,9),story.CAB)
   "kolya","semen":
-   if gossip.has(id):return false
-   gossip[id]=true
-   say("Коля   /   В Чите они шли по рельсам. Спроси Анну, что она видела." if id=="kolya" else "Семён   /   Когда стучат в три окна разом, не отвечай. Михалыч знает почему.")
+   story.once("cards",story.seq(5,1,6),story.RADIO,2)
   "blanket":
-   focus=1
+   if g.blanket==17:story.once("linen",story.seq(9,1,3),story.LINEN)
    return false
+  "letter":journal()
   "intake":journal()
   "platform":w.try_exit()
   _:return false
@@ -251,36 +265,32 @@ func use(id):
 func completed(mode):
  if mode=="radio":
   if radio<2:radio=2
-  g.voice.say("air1")
-  say("Кристина   /   Димка, я жива! Передала конверт в Карымской. Расскажи об этом Саньке.")
+  w.tell("Оба сигнала записаны    /    J  журнал    •    К Саньке в №15")
  elif mode=="clinic":
   clinic=true
   w.health=mini(100,w.health+30)
-  g.blanket=16
-  g.update_room(16)
-  g.voice.say("warm")
-  say("Анна   /   Воздух пошёл. Давай перевяжу раны. Теперь здесь можно дышать.")
+  story.enqueue(["freshAir" if g.blanket==story.WARD else "S09_08"],story.WARD)
 
 func in_reach():
- if w.mission==5 or not helper_state or g.seated or w.outside():return false
+ if w.jobs.size() or w.threats.size() or w.mission==5 or not helper_state or g.seated or w.outside():return false
  var pos=locate("parcel",parcel_car) if helper_state==2 else locate("help",neighbor)
  return Vector2(pos.x-g.player.position.x,pos.z-g.player.position.z).length()<2.1
 
 func assist():
  if not in_reach():return
- var story=NEEDS[voice_id]
+ var slot=story.data.request_slot
  if helper_state==1:
   helper_state=2
   focus=6
-  say(story[0]+"   /   "+story[2]+" Вагон №%02d."%parcel_car)
+  story.enqueue([["S08_01","S08_02"],["S08_05"],["S08_09"]][voice_id],neighbor,2,"",slot)
  elif helper_state==2:
   if is_instance_valid(parcel):parcel.queue_free()
   helper_state=3
   focus=6
   w.sound("relay")
-  say("Дима   /   Есть. Теперь обратно в №%02d."%neighbor)
+  story.enqueue(["S08_12"])
  else:
-  say(story[0]+"   /   "+story[3])
+  story.enqueue([story.seq(8,3,4),story.seq(8,6,8 if story.alive(30,0) else 7),story.seq(8,10,11)][voice_id],neighbor,2,"",slot)
   helper_state=0
   helped+=1
   call_in=randf_range(70.,120.)
@@ -310,12 +320,22 @@ func passengers(dt):
   lamp.light_energy=.72
   lamp.light_color=Color("f7b976")
  if w.jobs.size() or w.threats.size() or g.seated or w.outside():return
- if not helper_state and helped<NEEDS.size() and w.tail>1:
+ if not helper_state and helped==0 and w.tail>1:
   call_in-=dt
   if call_in<=0 and g.timer<=0 and g.car>0 and w.people.get(g.car,0)>0:
    neighbor=g.car
    parcel_car=neighbor+1 if neighbor<w.tail else neighbor-1
    helper_state=1
-   voice_id=helped
+   var available=[]
+   for i in 3:
+    var origin=[8,21,9][i]
+    var seat=[0,0,1][i]
+    if story.alive(origin,seat):available.append(i)
+   if available.is_empty():
+    helper_state=0
+    return
+   voice_id=available.pick_random()
+   story.data.request_slot=w.wave.slots(neighbor).front()
+   story.data.swap=[[neighbor,story.data.request_slot],[[8,0],[21,0],[9,1]][voice_id]]
    w.mood.nearby("step",locate("help",neighbor),1.,.84)
-   say(NEEDS[voice_id][0]+"   /   Эй, у двери к хвосту! Подойди на секунду.    [C]   выслушать")
+   story.enqueue(["askbag"+str(voice_id)],neighbor,1,"",story.data.request_slot)

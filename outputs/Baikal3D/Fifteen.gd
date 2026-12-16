@@ -375,6 +375,21 @@ func tea_table():
  var m=Vector3(-.86,.915,1.69)
  var mug=game.solid(m,Vector3(.177,.159,.16),"cup")
  mug.name="Mug"
+ # Spare enamel mug, chipped rim and the tape beside the ticket.
+ var spare=Vector3(-.72,.84,1.31)
+ pipe(spare+Y*.062,Vector3(.125,.124,.125),"b4b1a2",4)
+ pipe(spare+Y*.125,Vector3(.114,.002,.114),"312c27",4)
+ ring(spare+Y*.127,.061,.004,"42564e")
+ for j in 12:
+  var a=PI*j/12.
+  var b=PI*(j+1)/12.
+  line(spare+Vector3(-.057-.041*sin(a),.068+.038*cos(a),0),spare+Vector3(-.057-.041*sin(b),.068+.038*cos(b),0),.009,"b4b1a2")
+ var tape=Vector3(-1.095,.852,1.799)
+ soft(tape,Vector3(.192,.024,.115),.004,"292a28",4)
+ blk(tape+Y*.013,Vector3(.165,.003,.069),"c0aa82",5)
+ for dx in [-.044,.044]:
+  pipe(tape+Vector3(dx,.016,0),Vector3(.042,.004,.042),"332d25",4)
+  pipe(tape+Vector3(dx,.019,0),Vector3(.016,.003,.016),"ded1b2",4)
  var paper=p+Vector3(.036,.058,-.083)
  soft(paper,Vector3(.28,.008,.201),.003,"d5bea1",5,Y*.123)
  for i in 7:

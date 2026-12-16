@@ -51,11 +51,22 @@ func run():
  assert(w.chart.visible and not w.requests.on_duty())
  press(g,KEY_ESCAPE)
  for id in ["sanka","receiver","sanka","orlov","route"]:
+  g.car={"sanka":15,"receiver":14,"orlov":13,"route":13}[id]
+  g.player.position.z=w.center(g.car)
+  g.stream_rooms()
   g.selected=id
   press(g,KEY_E)
   if id=="receiver":tune(g)
+  for line in 36:
+   g.voice.stop()
+   w.story.tick(.1)
+   if w.story.data.question=="reaction":press(g,KEY_Z)
+   elif w.story.current!="":press(g,KEY_ENTER)
  assert(w.chart.visible and w.requests.on_duty())
  press(g,KEY_ESCAPE)
+ g.car=15
+ g.player.position=Vector3(-.02,.05,3.54)
+ g.stream_rooms()
  g.selected="driver"
  press(g,KEY_E)
  assert(w.requests.repair==0)
@@ -150,7 +161,11 @@ func run():
  for job in w.jobs.duplicate():w.finish_job(job)
  w.wave.done=true # Isolate arrival from the separately tested story battle.
  w.elapsed=719.99
- w.tick(.1)
+ for frame in 80:
+  g.voice.stop()
+  w.tick(1.)
+  if w.story.data.question=="list":w.story.choose(0)
+  if w.finished:break
  assert(w.finished and not g.running and not w.lost and "Урульгу" in w.sheet.text)
  press(g,KEY_M)
  assert(w.chart.visible and w.chart.progress==5.)

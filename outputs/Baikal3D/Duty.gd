@@ -71,6 +71,13 @@ func join_shift(manager,i,row):
 
 func talk():
  chat=3.4
+ if g.watch.active:
+  var story=g.watch.story
+  var ids=["R%02d"%(11+runner_id)]
+  if title=="Лёша" and not story.data.flags.has("ledger"):ids=story.seq(5,11,15)
+  if title=="Фёдор" and g.blanket!=17:ids=story.seq(9,4,6)
+  story.once("duty"+title+ids[0],ids,g.car,2)
+  return
  var end=roundi(15.-(high if direction>0 else low)/g.watch.LENGTH)
  var line=job+"  •  Иду в №%02d."%end
  if g.tunnel>0.:line="Тише… Слышишь, по крыше бегут?"
@@ -132,7 +139,7 @@ func tick(dt):
  var glance=to_local(g.cam.global_position)-Vector3(0,1.2,.15)
  var focused=close_by and (glance.z>.18 or chat>0.)
  var look=clampf(atan2(glance.x,glance.z),-.94,.94) if focused else .18*sin(clock*.93)
- var talk_move=(.5+.45*sin(clock*14.)) if chat>0. else 0.
+ var talk_move=g.voice.mouth() if g.watch.active and g.watch.requests.speaker==title and g.watch.requests.speaker_time>0 else 0.
  var lean=-.248+.048*effort+.014*sin(clock*2.)
  activity=move_toward(activity,1. if wait>1.5 or chat>.5 else 0.,dt*2.1)
  pose("Spine",Vector3(lean,.097*swing,.032*swing))
