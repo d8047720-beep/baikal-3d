@@ -132,6 +132,15 @@ func play_next(dt):
  if data.question!="":return
  while data.queue.size():
   var q=data.queue.front()
+  # A player can move on while earlier lines are still queued, including after loading.
+  # Only retire superseded introductions. Manual replay and the journal remain available.
+  var head:String=q.ids.front()
+  var past_tea=r.radio>=2 and (head.begins_with("S02_") or head=="waiter")
+  var past_radio=data.flags.has("question") and head.begins_with("S03_") and head!="S03_13"
+  if past_tea or past_radio:
+   interrupt()
+   data.queue.pop_front()
+   continue
   if q.slot>=0 and not alive(q.where,q.slot):
    interrupt()
    data.queue.pop_front()
@@ -349,7 +358,8 @@ func aftermath():
 
 func tick(dt):
  var pause=not g.running or w.chart.visible or (w.console.mode!="" and w.console.mode!="radio")
- visible=not pause and g.ui_on and not occupied()
+ # H hides travel overlays, but cannot suppress mandatory dialogue choices.
+ visible=not pause and (g.ui_on or active_choice()) and not occupied()
  if pause:
   if current!="":g.voice.stream_paused=true
   sounds.stream_paused=true
@@ -375,7 +385,7 @@ func tick(dt):
    if portable:data.seconds=maxf(0.,data.seconds-dt)
    if w.elapsed>660.:once("pass",["pass"],-1,3)
   if w.elapsed>=720. and not (portable and data.phase=="" and data.seconds>0.):ending()
- if active_choice() and data.question=="air" and g.ui_on:
+ if active_choice() and data.question=="air":
   data.seconds=maxf(0.,data.seconds-dt)
   if data.seconds<=.00001:choose(2)
  if visit!=g.car:
@@ -412,7 +422,7 @@ func _draw():
  if line!="":
   draw_rect(Rect2(237,590,966,48),ink)
   draw_string(font,Vector2(242,621),line,HORIZONTAL_ALIGNMENT_CENTER,956,21,gold)
- if subtitle!="":
+ if g.ui_on and subtitle!="":
   var y=330 if w.console.mode=="radio" else 679
   draw_rect(Rect2(105,y,1230,101),ink)
   draw_rect(Rect2(105,y,3,101),gold)

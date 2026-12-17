@@ -1258,7 +1258,7 @@ func _pause_audio_snapshot()->Array[Dictionary]:
  return sounds
 
 func _pause_hide_world_ui(route:StringName)->Array[Dictionary]:
- var controls:Array=[hud,watch.status,watch.hint,watch.requests.pin]
+ var controls:Array=[hud,watch.status,watch.hint,watch.requests.pin,watch.story]
  if route==&"chita":
   controls.append_array([intro.status,intro.goal,intro.subtitle,intro.station_hint,intro.station_caption])
  var states:Array[Dictionary]=[]
