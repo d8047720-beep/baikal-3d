@@ -9,7 +9,7 @@
 !/outputs/Car15-*.png
 !/outputs/Baikal-3D.png
 !/outputs/Baikal-v15.html
-!/outputs/Baikal-3D-Car15-Windows.zip
+!/outputs/WindowsRuntime.zip
 /outputs/Baikal3D/*
 !/outputs/Baikal3D/*.gd
 !/outputs/Baikal3D/*.tscn

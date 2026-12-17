@@ -1,12 +1,12 @@
 # DEATH TRAIN
 
-[Анимации персонажей, опора в Чите и тесты](checks/animation_checks.md). Изменения в исходниках Godot. Готовый ZIP не пересобирался.
+Скачайте ветку **main** целиком (Code → Download ZIP) и распакуйте в доступную для записи папку. Запустите `outputs/Baikal3D/Play.cmd`. При первом запуске он извлечёт Godot 4.5.1 из соседнего `outputs/WindowsRuntime.zip`. Интернет не нужен. Сам архив движка игры не содержит.
 
-[Актуальные исходники и запуск в Godot 4.5.1](outputs/Baikal3D/LOCAL_UPDATE.md). Старый ZIP ниже не пересобирался для этого обновления.
+[Проверки](QA/README.md) · [Анимации](checks/animation_checks.md) · [Запуск в редакторе](outputs/Baikal3D/LOCAL_UPDATE.md)
 
 [Прослушивание полного каталога 545 реплик (Windows)](VoicePreview/README.md).
 
-[Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео меню](outputs/DeathTrain.mp4) · [Архив вступления · 2 мин 48 с](outputs/BlackVein.mp4) · [История мира](outputs/BlackVein.md)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Видео меню](outputs/DeathTrain.mp4) · [Архив вступления · 2 мин 48 с](outputs/BlackVein.mp4) · [История мира](outputs/BlackVein.md)
 
 ![Death Train](outputs/DeathTrain.png)
 
@@ -115,7 +115,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ## Купе у окна · Сборка 24
 
-[Скачать для Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео из игры](outputs/Title24.mp4) · [Блокнот](outputs/Title24-journal.png)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Видео из игры](outputs/Title24.mp4) · [Блокнот](outputs/Title24-journal.png)
 
 ![Главное меню](outputs/Title24-menu.png)
 
@@ -125,7 +125,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ## Материалы и взаимодействия · Сборка 23
 
-[Скачать для Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Кабина и вагоны 01–30](outputs/Inspection23.jpg) · [Проверка игрового мира](checks/world.gd)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Кабина и вагоны 01–30](outputs/Inspection23.jpg) · [Проверка игрового мира](checks/world.gd)
 
 В №17 наведите взгляд на синий плед на нижней полке. В №25 восстановить свет можно у щита с красной лампой и жёлтой разметкой у перехода из №24. В №27 передайте плед у койки с переговорным устройством «Анна / Связь». Действие выполняется клавишей E.
 
@@ -145,7 +145,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ## Обход вагонов · Сборка 22
 
-[Скачать для Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео из игры](outputs/Shift22.mp4) · [Дежурный](outputs/Shift22-walk.png) · [Зал ожидания](outputs/Shift22-guest.png)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Видео из игры](outputs/Shift22.mp4) · [Дежурный](outputs/Shift22-walk.png) · [Зал ожидания](outputs/Shift22-guest.png)
 
 В меню выберите «Вагон №15» и посмотрите в сторону №14. Витя идёт навстречу. Подойдите к нему и нажмите E, чтобы узнать, куда он спешит. Дежурные обходят свои участки, открывают переходы, пропускают Диму и задерживаются на конечных точках. Лёша отвечает за вагоны 01–05, Павел за 06–12, Витя за 13–17, Егор за 18–22, Фёдор за 23–26, Борис за 27–30. Михалыч, Орлов и остальные сюжетные персонажи остаются на своих местах.
 
@@ -161,7 +161,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ## Карымская · Сборка 21
 
-[Скачать для Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Перрон](outputs/Karymskaya21-train.png) · [Зал ожидания](outputs/Karymskaya21-hall.png)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Перрон](outputs/Karymskaya21-train.png) · [Зал ожидания](outputs/Karymskaya21-hall.png)
 
 ![Станция Карымская](outputs/Karymskaya21-facade.png)
 
@@ -179,7 +179,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 Дима успел на последний поезд из Читы. В эфире он слышит голос Кристины. Сестра передала ему конверт через одного из трёх людей у восточных ворот Карымской. Чтобы узнать связного, Диме придётся вспомнить, как Кристина пьёт чай.
 
-[Сборка Windows x64](outputs/Baikal-3D-Car15-Windows.zip) · [Видео из игры](outputs/Chapter20.mp4) · [Новые голоса](outputs/Chapter20-voices.mp3) · [Управление](outputs/Baikal3D/README.txt)
+[Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md) · [Видео из игры](outputs/Chapter20.mp4) · [Новые голоса](outputs/Chapter20-voices.mp3) · [Управление](outputs/Baikal3D/README.txt)
 
 ![Атака на заднее окно у ворот Карымской](outputs/Chapter20-gate.png)
 
@@ -203,7 +203,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ![Эвакуация с первого пути](outputs/Station19-run.png)
 
-[Видео с озвучкой](outputs/Station19.mp4) · [Главное меню](outputs/Chita18-menu.png) · [Сборка для Windows](outputs/Baikal-3D-Car15-Windows.zip)
+[Видео с озвучкой](outputs/Station19.mp4) · [Главное меню](outputs/Chita18-menu.png) · [Запуск Windows x64](outputs/Baikal3D/LOCAL_UPDATE.md)
 
 Распакуйте архив и запустите Play.cmd. Выберите «Начать эвакуацию» мышью или стрелками и Enter. У Димы 26 секунд, чтобы уйти от заражённых и сесть в хвостовой вагон №30. Бегите за пассажирами вдоль поезда к жёлтой двери. WASD — движение, мышь — обзор, Shift — бег, E у двери — посадка. Esc — пауза, M на паузе — вернуться в меню. Если не успели или заражённый догнал Диму, нажмите R.
 
@@ -280,7 +280,7 @@ godot --headless --path outputs/Baikal3D --script "$PWD/checks/sortie.gd" -- --m
 
 ## Запуск на Windows x64
 
-Скачайте [сборку с Godot](outputs/Baikal-3D-Car15-Windows.zip) через **Download raw file**, распакуйте целиком и запустите `Baikal3D/Play.cmd`. [Управление и подсказки](outputs/Baikal3D/README.txt).
+Скачайте ветку **main** целиком (Code → Download ZIP) и распакуйте в доступную для записи папку. Запустите `outputs/Baikal3D/Play.cmd`. При первом запуске он извлечёт Godot 4.5.1 из соседнего `outputs/WindowsRuntime.zip`. Интернет не нужен. Сам архив движка игры не содержит. [Управление и подсказки](outputs/Baikal3D/README.txt).
 
 ## Разработка
 
