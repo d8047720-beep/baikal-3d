@@ -392,7 +392,7 @@ func advance(dt):
   if t.stun<=0 and t.rise<=0:
    if biting:
     t.bite-=dt
-    if t.bite<=0 and w.hurt_lock<=0:
+    if t.bite<=0 and w.hurt_lock<=0 and w.bite_clear(t):
      t.bite=1.85
      w.hurt_lock=1.05
      w.health-=12

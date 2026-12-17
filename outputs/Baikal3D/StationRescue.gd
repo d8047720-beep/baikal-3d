@@ -165,12 +165,12 @@ func prepare(dt):
  var title="КАРЫМСКАЯ    /    "+("Экстренная остановка" if phase=="arrival" else "Эвакуация   •   6 человек")
  w.requests.title=title
  w.requests.prompt_line="Вагон №%02d    →    №30    /    к жёлтой двери со стороны №29"%g.car
- if near_exit():w.requests.prompt_line="Дождись приказа" if phase=="arrival" else "E    Выйти     •     05:00 с выхода, в зале тоже холодно"
+ if near_exit():w.requests.prompt_line="Дождись приказа" if phase=="arrival" else g.input_router.binding_label(&"interact")+"    Выйти     •     05:00 с выхода, в зале тоже холодно"
  g.top.text=title
  g.heading.text=title
  g.objective_line.text=w.requests.prompt_line
  w.status.visible=g.ui_on
- w.status.text="Здоровье  %d     •     %s  %d\n%s"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon],"R    взять резерв у двери" if near_exit() and phase=="ready" else "Тайники у ящиков    •    R"]
+ w.status.text="Здоровье  %d     •     %s  %d\n%s"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon],g.input_router.binding_label(&"item_return")+"    взять резерв у двери" if near_exit() and phase=="ready" else "Тайники у ящиков    •    "+g.input_router.binding_label(&"item_return")]
  w.delay=maxf(0.,w.delay-dt)
  w.switch_age=maxf(0.,w.switch_age-dt)
  w.pose()
@@ -321,7 +321,7 @@ func command(e,k):
   return true
  if k in [KEY_ESCAPE,KEY_F1]:
   paused=not paused
-  if paused:g.pause_page("КАРЫМСКАЯ    /    ПАУЗА\n\nE   позвать группу     •     F   фонарь\nКогда все на борту — пройди через жёлтую дверь\n1–3   снаряжение    •    Shift   бег\n\nEsc   продолжить    •    F9   заново    •    Tab   меню")
+  if paused:g.pause_page("КАРЫМСКАЯ    /    ПАУЗА\n\n%s   позвать группу     •     %s   фонарь\nКогда все на борту — пройди через жёлтую дверь\n1–3   снаряжение    •    %s   бег\n\nEsc   продолжить    •    F9   заново    •    Tab   меню"%[g.input_router.binding_label(&"interact"),g.input_router.binding_label(&"flashlight"),g.input_router.binding_label(&"sprint")])
   else:
    g.resume_play()
    g.hud.hide()
@@ -344,8 +344,9 @@ func command(e,k):
   w.weapon=k-KEY_1
   w.equip()
  elif e is InputEventMouseMotion:
-  p.walker.rotation.y-=e.relative.x*.0022
-  p.camera.rotation.x=clampf(p.camera.rotation.x-e.relative.y*.0022,-1.47,1.47)
+  var look:Vector2=g.input_router.mouse_look(e)
+  p.walker.rotation.y-=look.x
+  p.camera.rotation.x=clampf(p.camera.rotation.x-look.y,-1.47,1.47)
  elif e is InputEventMouseButton:
   if e.button_index==MOUSE_BUTTON_RIGHT:p.camera.fov=43. if e.pressed else 66.
   elif e.button_index==MOUSE_BUTTON_LEFT and e.pressed:w.attack()
@@ -533,7 +534,7 @@ func search(dt):
  for a in people:
   if a.state=="cover":needing_help.append(NAMES[a.id])
  if needing_help.size():objective="Подойди и прикрой: "+", ".join(needing_help)
- if target>=0:objective="E    Позвать за собой"
+ if target>=0:objective=g.input_router.binding_label(&"interact")+"    Позвать за собой"
  elif here.distance_to(GATE)<1.62:
   if boarded==6:objective="Пройди через жёлтую дверь"
   elif found>boarded:
@@ -752,7 +753,7 @@ func _draw():
   var secs=ceili(left)
   label_at("%02d:%02d     /     Найдено  %d/6     •     В поезде  %d/6"%[secs/60,secs%60,found,boarded],54,25,Color("ff976b" if secs<=60 else "a4e6d9"))
   label_at(objective,103,21)
-  label_at("Здоровье  %d     /     %s   %d     •     1   2   3     /     F   фонарь%s"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon],"    •    Отстали  %d"%lag.size() if lag.size() else ""],772,19)
+  label_at("Здоровье  %d     /     %s   %d     •     1   2   3     /     %s   фонарь%s"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon],g.input_router.binding_label(&"flashlight"),"    •    Отстали  %d"%lag.size() if lag.size() else ""],772,19)
   draw_circle(Vector2(720,405),2.6,Color.WHITE)
  elif phase=="opening":
   draw_rect(Rect2(0,0,1440,810),Color(0,0,0,1.-smoothstep(.0,.85,age)))

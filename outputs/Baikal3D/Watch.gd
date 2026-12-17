@@ -742,6 +742,13 @@ func near_job():
   elif j.n==game.car and not outside() and absf(game.player.position.z-center(j.n))<1.9:return j
  return null
 
+func bite_clear(t)->bool:
+ # Check only when damage is due. A door can still be sliding shut during a lunge.
+ var start=Vector3(t.x,1.12,t.z)
+ var target=game.player.global_position+Vector3.UP*1.12
+ var line=PhysicsRayQueryParameters3D.create(start,target,1,[game.player.get_rid()])
+ return game.get_world_3d().direct_space_state.intersect_ray(line).is_empty()
+
 func advance_enemies(dt):
  hurt_lock=maxf(0.,hurt_lock-dt)
  if wave.busy():
@@ -786,7 +793,7 @@ func advance_enemies(dt):
    z-=signf(gap)*dt*.89
   elif here and distance<1.26:
    t.bite-=dt
-   if t.bite<=0 and hurt_lock<=0:
+   if t.bite<=0 and hurt_lock<=0 and bite_clear(t):
     t.bite=1.85
     hurt_lock=.88
     mood.wound=.52
