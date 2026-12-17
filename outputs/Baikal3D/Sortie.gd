@@ -643,7 +643,7 @@ func _draw():
    label(56,"ПРОБЕЙСЯ К ЩИТУ   /   ЗАРАЖЁННЫХ  %d"%remaining if remaining else "ДОБЕРИСЬ ДО ЩИТА   /   У ЩИТА НАЧНЁТСЯ ОТСЧЁТ",23,AMBER)
    label(95,"Семён   /   Прикрою! Двигайся к щиту!" if w.stock.max()<=0 else "♥ %d    /    %s   %d    •    1–3   сменить    •    ЛКМ   атака"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon]],18)
    draw_arc(Vector2(720,405),7,0,TAU,24,RED if marker_time>0 else PALE,2,true)
-  else:label(60,"%02d:%02d   /   %s"%[int(ceili(left)/60),ceili(left)%60,"ВЕРНИСЬ В ПОЕЗД" if phase==2 else "ВОССТАНОВИ ТЯГУ И ВЕРНИСЬ"],27,RED if left<16 else AMBER)
+  else:label(60,"%02d:%02d   /   %s"%[int(ceili(left)/60.0),ceili(left)%60,"ВЕРНИСЬ В ПОЕЗД" if phase==2 else "ВОССТАНОВИ ТЯГУ И ВЕРНИСЬ"],27,RED if left<16 else AMBER)
   if repair.visible:
    label(754,"Семён   /   Мы держим проход!" if left>15 else "Семён   /   Дима, уходим!")
   else:

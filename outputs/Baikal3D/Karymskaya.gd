@@ -278,14 +278,14 @@ func armour():
   for j in 6:disk(Vector3(x,1.876+.263*j,.1),.033,.056,BLACK)
  for n in 3:
   var x=(n-1)*SPACING
-  var shutter=Node3D.new()
-  add_child(shutter)
-  shutter.position=Vector3(x,3.289,-.041)
-  panels.append(shutter)
+  var shutter_panel=Node3D.new()
+  add_child(shutter_panel)
+  shutter_panel.position=Vector3(x,3.289,-.041)
+  panels.append(shutter_panel)
   for j in 12:
-   piece(Vector3(0,-.064-.127*j,0),Vector3(1.065,.128,.088),"42504e" if j%3 else "526160",0,Vector3.ZERO,shutter)
-   piece(Vector3(0,-.118-.127*j,.057),Vector3(1.046,.012,.024),BLACK,0,Vector3.ZERO,shutter)
-  piece(Vector3(0,-1.47,.07),Vector3(1.05,.094,.084),"b77b35",0,Vector3.ZERO,shutter)
+   piece(Vector3(0,-.064-.127*j,0),Vector3(1.065,.128,.088),"42504e" if j%3 else "526160",0,Vector3.ZERO,shutter_panel)
+   piece(Vector3(0,-.118-.127*j,.057),Vector3(1.046,.012,.024),BLACK,0,Vector3.ZERO,shutter_panel)
+  piece(Vector3(0,-1.47,.07),Vector3(1.05,.094,.084),"b77b35",0,Vector3.ZERO,shutter_panel)
   signals.append(piece(Vector3(x,3.257,.097),Vector3(.32,.048,.059),EDGE))
   lights.append(light(Vector3(x,3.136,.123),"ff5c35",0.,1.66))
  light(Vector3(0,3.46,1.47),"ffd09c",.86,4.1)
@@ -372,11 +372,11 @@ func advance(dt):
  camera.position.y=2.52+.023*shook*sin(timer*73.)+.0032*sin(timer*4.8)
  camera.rotation.z=.012*shook*sin(timer*47.)
  if pulling:
-  var t=minf(timer/4.2,1.)
-  set_doors(1.-smoothstep(.15,.83,t))
-  world.position.z=-29.*t*t
+  var departure_progress=minf(timer/4.2,1.)
+  set_doors(1.-smoothstep(.15,.83,departure_progress))
+  world.position.z=-29.*departure_progress*departure_progress
   for i in 3:
-   var opened=smoothstep(.18,.62,t)
+   var opened=smoothstep(.18,.62,departure_progress)
    panels[i].scale.y=maxf(.001,1.-opened)
    lights[i].light_energy=0.
    runners[i].hide()
@@ -384,7 +384,7 @@ func advance(dt):
   monitor.write("status","ХВОСТ В БЕЗОПАСНОСТИ",monitor.MINT)
   monitor.write("notice","")
   monitor.write("help","Карымская остаётся позади.")
-  if t>=1.:story.depart()
+  if departure_progress>=1.:story.depart()
   return
  var lane=order[stage]
  var runner=runners[lane]
@@ -433,16 +433,16 @@ func advance(dt):
   shook=1.
   story.start_sound(crash,"growl")
   crash.pitch_scale=[.89,1.19,.76][lane]
- var ready=t>CONTACT-.48
+ var in_range=t>CONTACT-.48
  if stage>0 or t>3.74:monitor.write("notice","",monitor.PALE)
- if ready and held[lane]:progress=minf(1.,progress+dt*.978)
+ if in_range and held[lane]:progress=minf(1.,progress+dt*.978)
  elif not held[lane]:progress=maxf(0.,progress-dt*.72)
  panels[lane].scale.y=maxf(.001,progress)
  bars[lane].size.x=393.*progress
- signals[lane].material_override=mat("+ff4a24" if ready else "+ffd06a")
- lights[lane].light_energy=(.67+.29*sin(t*8.)) if ready else .11
- widgets[lane].color=Color("863821" if ready else "76512c")
- monitor.write("task","Удерживай "+["A","W","D"][lane]+"    •    Опусти штору" if ready else "Шаги на крыше! Следи за центральным окном." if lane==1 else "Следи за окном. Жди красного сигнала.")
+ signals[lane].material_override=mat("+ff4a24" if in_range else "+ffd06a")
+ lights[lane].light_energy=(.67+.29*sin(t*8.)) if in_range else .11
+ widgets[lane].color=Color("863821" if in_range else "76512c")
+ monitor.write("task","Удерживай "+["A","W","D"][lane]+"    •    Опусти штору" if in_range else "Шаги на крыше! Следи за центральным окном." if lane==1 else "Следи за окном. Жди красного сигнала.")
  monitor.write("status","СЕКЦИИ    %d / 3       •       %.1f с"%[stage,maxf(0.,DEADLINE-t)],monitor.RED if t>DEADLINE-2. else monitor.GOLD)
  monitor.write("help","Удерживай клавишу под заражённым     •     Можно использовать стрелки     •     Esc   пауза")
  if progress>=1.:

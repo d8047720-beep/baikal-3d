@@ -139,9 +139,9 @@ func tell(t,d=3.):
 
 # A pair of quiet, breathy voices, synthesized once per watch.
 func siren():
- var wave=AudioStreamWAV.new()
- wave.mix_rate=16000
- wave.format=AudioStreamWAV.FORMAT_16_BITS
+ var clip=AudioStreamWAV.new()
+ clip.mix_rate=16000
+ clip.format=AudioStreamWAV.FORMAT_16_BITS
  var data=PackedByteArray()
  data.resize(64000)
  for i in 32000:
@@ -150,29 +150,29 @@ func siren():
   var phase=TAU*(440. if int(t*2)%2 else 660.)*u
   var env=smoothstep(0.,.04,u)*(1.-smoothstep(.33,.49,u))
   data.encode_s16(i*2,int(14500.*env*(sin(phase)+.22*sin(phase*3.))))
- wave.data=data
- return wave
+ clip.data=data
+ return clip
 
 func lament(hz,sobs):
- var wave=AudioStreamWAV.new()
- wave.mix_rate=11025
- wave.format=AudioStreamWAV.FORMAT_16_BITS
+ var clip=AudioStreamWAV.new()
+ clip.mix_rate=11025
+ clip.format=AudioStreamWAV.FORMAT_16_BITS
  var data=PackedByteArray()
- data.resize(2*wave.mix_rate*3)
+ data.resize(2*clip.mix_rate*3)
  var phase=0.
  var air=0.
  var rng=RandomNumberGenerator.new()
  rng.seed=int(hz)
- for i in wave.mix_rate*3:
-  var t=float(i)/wave.mix_rate
+ for i in clip.mix_rate*3:
+  var t=float(i)/clip.mix_rate
   var u=fmod(t,.75)/.75 if sobs else t/3.
   var amp=sin(PI*u)*sin(PI*t/3.)
-  phase+=TAU*hz*(1.12-.24*u+.041*sin(t*34.)+.023*sin(t*17.))/wave.mix_rate
+  phase+=TAU*hz*(1.12-.24*u+.041*sin(t*34.)+.023*sin(t*17.))/clip.mix_rate
   air=.79*air+.21*rng.randf_range(-1.,1.)
   var voice=sin(phase)+.47*sin(2*phase)+.22*sin(3*phase)+.11*sin(5*phase)
   data.encode_s16(i*2,int(10500*amp*(voice+air*.52)))
- wave.data=data
- return wave
+ clip.data=data
+ return clip
 
 func sound(id,p=1.):
  audio.volume_db=game.vol
@@ -523,7 +523,7 @@ func show_station_result():
  game.hud.hide()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  var seconds:int=result.seconds
- sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   %d / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[result.rescued.size(),seconds/60,seconds%60,result.population,result.outcome_text,"Список   /   "+result.writer if result.writer!="" else "Ремонтов   %d"%result.repairs]
+ sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   %d / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[result.rescued.size(),int(seconds/60.0),seconds%60,result.population,result.outcome_text,"Список   /   "+result.writer if result.writer!="" else "Ремонтов   %d"%result.repairs]
  sheet.show()
  return true
 
@@ -744,9 +744,9 @@ func near_job():
 
 func bite_clear(t)->bool:
  # Check only when damage is due. A door can still be sliding shut during a lunge.
- var start=Vector3(t.x,1.12,t.z)
+ var ray_origin=Vector3(t.x,1.12,t.z)
  var target=game.player.global_position+Vector3.UP*1.12
- var line=PhysicsRayQueryParameters3D.create(start,target,1,[game.player.get_rid()])
+ var line=PhysicsRayQueryParameters3D.create(ray_origin,target,1,[game.player.get_rid()])
  return game.get_world_3d().direct_space_state.intersect_ray(line).is_empty()
 
 func advance_enemies(dt):
@@ -911,7 +911,7 @@ func tick(dt):
  if mission==4 and not wave.busy() and jobs.is_empty():interval-=dt
  if mission==4 and not wave.busy() and threats.is_empty():next_intrusion-=dt
  wave.prepare()
- var ready=story.data.phase=="" and not story.portable and not wave.busy() and not wave.pending() and mission==4 and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
+ var can_trigger=story.data.phase=="" and not story.portable and not wave.busy() and not wave.pending() and mission==4 and distance_run<4.8 and free and calm<=0. and (requests.quiet<=0. or minf(interval,next_intrusion)< -12.)
  ttl-=dt
  delay=maxf(0.,delay-dt)
  draw_age+=dt
@@ -942,13 +942,13 @@ func tick(dt):
   wave.tick(rail_dt)
   return
  if wave.recovery>0:wave.tick(rail_dt)
- if ready and next_intrusion<15. and next_intrusion<=interval and not warning:
+ if can_trigger and next_intrusion<15. and next_intrusion<=interval and not warning:
   warning=true
   next_intrusion=maxf(next_intrusion,6.)
   interval=maxf(interval,next_intrusion+1.)
   sound("slam",.82)
   tell("Над головой скребёт металл. Шаги останавливаются.",5.)
- if ready and next_intrusion<=0 and next_intrusion<=interval:
+ if can_trigger and next_intrusion<=0 and next_intrusion<=interval:
   warning=false
   breach(clampi(game.car+randi_range(-1,1),1,tail))
   next_intrusion=randf_range(maxf(100.,120.-stage*3.),165.)
@@ -961,7 +961,7 @@ func tick(dt):
    alarm.volume_db=game.vol-4.
    if DisplayServer.get_name()!="headless":alarm.play()
  elif alarm.playing:alarm.stop()
- if ready and interval<=0 and threats.is_empty():
+ if can_trigger and interval<=0 and threats.is_empty():
   if cleared==0:dispatch(2,clampi(game.car+1,1,tail))
   else:dispatch()
   if stage>=3 and randf()<.12:dispatch()
@@ -1015,7 +1015,7 @@ func tick(dt):
  elif jobs.is_empty():lines.append("%s   •   Людей  %d   /   J   просьбы   •   Q   цель"%[next_stop(),population()])
  if requests.on_duty() and jobs.is_empty() and threats.is_empty():
   var eta=ceili(720.-elapsed)
-  lines[1]="Карымская   %02d:%02d   •   В живых  %d   •   J   журнал"%[int(eta/60),eta%60,population()]
+  lines[1]="Карымская   %02d:%02d   •   В живых  %d   •   J   журнал"%[int(eta/60.0),eta%60,population()]
  if mission==5:
   lines[1]="АВАРИЯ   /   Выходы №00 и №15"
   if at_exit():msg="E   Выйти с бригадой"

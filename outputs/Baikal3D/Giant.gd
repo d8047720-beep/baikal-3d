@@ -50,7 +50,7 @@ func build(parent,kind):
  play("Breathe")
  player.advance(.28*kind)
 
-func crest(rig):
+func crest(skeleton_root):
  var horn=StandardMaterial3D.new()
  horn.albedo_color=Color("28252a")
  horn.roughness=.78
@@ -58,7 +58,7 @@ func crest(rig):
  tip.albedo_color=Color("140e14")
  for joint in ["skull","chest"]:
   var mount=BoneAttachment3D.new()
-  rig.add_child(mount)
+  skeleton_root.add_child(mount)
   mount.bone_name=joint
   for s in [-1,1]:
    for i in (3 if joint=="skull" else 6):

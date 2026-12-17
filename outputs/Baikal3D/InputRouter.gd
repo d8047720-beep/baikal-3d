@@ -69,8 +69,8 @@ static func _resolved_keys(raw:Variant)->Dictionary:
   if not again:return result
  return DEFAULT_KEYS.duplicate()
 
-static func _read_float(map:Dictionary,key:String,minimum:float,maximum:float,fallback:float)->float:
- var value:Variant=map.get(key,fallback)
+static func _read_float(map:Dictionary,setting_key:String,minimum:float,maximum:float,fallback:float)->float:
+ var value:Variant=map.get(setting_key,fallback)
  if not (value is float or value is int) or not is_finite(float(value)):return fallback
  return clampf(float(value),minimum,maximum)
 
@@ -106,18 +106,18 @@ func _install(action:StringName)->void:
  InputMap.action_set_deadzone(name,look_deadzone if LOOK_AXES.has(action) else .19 if MOVE_AXES.has(action) else .5)
  if keys.has(action):
   var event:=InputEventKey.new()
-  event.physical_keycode=int(keys[action])
+  event.physical_keycode=int(keys[action]) as Key
   InputMap.action_add_event(name,event)
  if PAD_BUTTONS.has(action):
   var button:=InputEventJoypadButton.new()
   button.device=-1
-  button.button_index=int(PAD_BUTTONS[action])
+  button.button_index=int(PAD_BUTTONS[action]) as JoyButton
   InputMap.action_add_event(name,button)
  var spec:Variant=MOVE_AXES.get(action,LOOK_AXES.get(action,null))
  if spec!=null:
   var axis:=InputEventJoypadMotion.new()
   axis.device=-1
-  axis.axis=int(spec[0])
+  axis.axis=int(spec[0]) as JoyAxis
   axis.axis_value=float(spec[1])
   InputMap.action_add_event(name,axis)
 

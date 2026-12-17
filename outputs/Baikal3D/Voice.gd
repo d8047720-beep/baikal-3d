@@ -74,11 +74,11 @@ func _install_buses():
  _make_bus(ROUTES.radio_fx,-3.3,210.,4900.)
  _make_bus(ROUTES.station_pa,-.2,165.,5600.)
 
-func _make_bus(name: StringName,db: float,high: float=0.,low: float=0.):
- if AudioServer.get_bus_index(name)>=0:return
+func _make_bus(bus_name: StringName,db: float,high: float=0.,low: float=0.):
+ if AudioServer.get_bus_index(bus_name)>=0:return
  AudioServer.add_bus()
  var index=AudioServer.bus_count-1
- AudioServer.set_bus_name(index,name)
+ AudioServer.set_bus_name(index,bus_name)
  AudioServer.set_bus_send(index,&"Master")
  AudioServer.set_bus_volume_db(index,db)
  if high>0.:
@@ -148,17 +148,17 @@ func _selected(id:String) -> AudioStream:
 
 func _synthetic(id:String) -> AudioStream:
  var row=pack.get(id,{})
- var name="";var sub=""
+ var file_name="";var sub=""
  if row is Dictionary:
-  name=str(row.get("file",""))
- elif row is String:name=row
+  file_name=str(row.get("file",""))
+ elif row is String:file_name=row
  # Only authored relative basenames or the single manifest wave subfolder
  # may resolve. No absolute/file URLs or arbitrary path traversal.
- if name.begins_with("wav/"):sub="wav/";name=name.trim_prefix("wav/")
- elif name.begins_with("ogg/"):sub="ogg/";name=name.trim_prefix("ogg/")
- elif name.begins_with("retakes/"):sub="retakes/";name=name.trim_prefix("retakes/")
- if name not in [id+".wav",id+".ogg"] or (sub=="retakes/" and name!=id+".wav"):return null
- return _asset(_pack_folder().path_join(sub+name))
+ if file_name.begins_with("wav/"):sub="wav/";file_name=file_name.trim_prefix("wav/")
+ elif file_name.begins_with("ogg/"):sub="ogg/";file_name=file_name.trim_prefix("ogg/")
+ elif file_name.begins_with("retakes/"):sub="retakes/";file_name=file_name.trim_prefix("retakes/")
+ if file_name not in [id+".wav",id+".ogg"] or (sub=="retakes/" and file_name!=id+".wav"):return null
+ return _asset(_pack_folder().path_join(sub+file_name))
 
 func resolve(id:String) -> Dictionary:
  var key=canonical(id)

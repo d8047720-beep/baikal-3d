@@ -19,7 +19,8 @@ var phone_note=preload("res://PhoneNote.gd").new()
 var ride=preload("res://Ride.gd").new()
 var torch=SpotLight3D.new()
 var aim=RayCast3D.new()
-var input_router=preload("res://InputRouter.gd").new()
+const InputRouterScript=preload("res://InputRouter.gd")
+var input_router=InputRouterScript.new()
 var player_settings:RefCounted
 var control_panel
 var pause_panel
@@ -328,7 +329,7 @@ func mesh(par,pos,sz,mat,k=0):
  par.add_child(o)
  return o
 
-func sign3(txt,pos,size,angle=0):
+func sign3(txt,pos,size,angle:float=0.0):
  var t=Label3D.new()
  t.text=txt
  t.pixel_size=size/64.0
@@ -424,7 +425,7 @@ func room(n):
    box(Vector3(side*.6,1.12,z),Vector3(.08,2.26,.21),STEEL)
    for yy in [.21,.27,2.04]:box(Vector3(side*1.11,yy,z),Vector3(1,.035,.16),CREAM)
   box(Vector3(0,2.4,z),Vector3(1.36,.43,.18),DARK)
-  sign3(("К ХВОСТУ   " if k<0 else "К ГОЛОВЕ   ")+pad_num(dest) if dest>=0 and dest<=30 else "КОНЕЦ СОСТАВА",Vector3(0,2.39,z-k*.11),.112,0 if k<0 else PI)
+  sign3(("К ХВОСТУ   " if k<0 else "К ГОЛОВЕ   ")+pad_num(dest) if dest>=0 and dest<=30 else "КОНЕЦ СОСТАВА",Vector3(0,2.39,z-k*.11),.112,0.0 if k<0 else PI)
   if k==-1 and n<30:door(n)
   elif dest<0 or dest>30:
    box(Vector3(0,1.1,z),Vector3(1.17,2.2,.15),RED)
@@ -493,7 +494,7 @@ func door(n):
    mesh(b,Vector3(0,-.8+j*.07,k*.048),Vector3(.47,.043,.027),paint(BLACK))
   t.text=pad_num(n+1 if k==1 else n)
   t.position=Vector3(0,.4,k*.068)
-  t.rotation.y=0 if k==1 else PI
+  t.rotation.y=0.0 if k==1 else PI
   t.font_size=96
   t.pixel_size=.003
   t.modulate=Color("d8c49b")
@@ -1138,7 +1139,7 @@ func _controls_panel_closed()->void:
  if controls_restore.is_empty():return
  running=bool(controls_restore.running)
  voice.stream_paused=bool(controls_restore.voice_paused)
- Input.mouse_mode=int(controls_restore.mouse)
+ Input.mouse_mode=int(controls_restore.mouse) as Input.MouseMode
  controls_restore.clear()
  input_router.neutral_before_move=true
  input_router.guard_next_mouse=true
@@ -1377,7 +1378,7 @@ func _release_pause()->void:
  var stage:Array=state.stage
  if not stage.is_empty() and is_instance_valid(stage[0]):stage[0].set(stage[1],state.stage_value)
  running=bool(state.running)
- process_mode=int(state.node_mode)
+ process_mode=int(state.node_mode) as Node.ProcessMode
  for node in state.nodes:
   if is_instance_valid(node):node.process_mode=Node.PROCESS_MODE_INHERIT
  get_tree().paused=bool(state.tree_paused)
@@ -1388,7 +1389,7 @@ func _release_pause()->void:
  for sound in state.audio:
   if is_instance_valid(sound.player):sound.player.stream_paused=bool(sound.paused)
  voice.stream_paused=bool(state.voice_paused)
- Input.mouse_mode=int(state.mouse)
+ Input.mouse_mode=int(state.mouse) as Input.MouseMode
  input_router.neutral_before_move=true
  input_router.guard_next_mouse=true
  camera_turn_pending=false
@@ -1473,7 +1474,7 @@ func _input(e):
  if _pause_panel_is_open():
   if pause_panel.consume_event(e):get_viewport().set_input_as_handled()
   return
- var raw:int=input_router.raw_key(e)
+ var raw:int=InputRouterScript.raw_key(e)
  if raw==KEY_F10 and open_player_settings():
   get_viewport().set_input_as_handled()
   return
@@ -1498,7 +1499,7 @@ func _input(e):
  if weather.shortcut(e):return
  if chapter.command(e):return
  if not running:
-  var menu_key:int=input_router.raw_key(e) if e is InputEventKey else control_key
+  var menu_key:int=InputRouterScript.raw_key(e) if e is InputEventKey else control_key
   if menu_key!=KEY_NONE:
    if menu_key in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_I,KEY_M,KEY_N,KEY_ENTER,KEY_F1]:resume_play()
   if e is InputEventMouseButton and e.pressed:resume_play()

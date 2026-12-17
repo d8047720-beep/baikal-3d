@@ -247,7 +247,7 @@ func shell():
    for y in [.75,1.69]:
     line(Vector3(x,y,z-k*.13),Vector3(x,y,z),.037,B)
   soft(Vector3(0,2.4,z),Vector3(1.32,.42,.18),.038,O,4)
-  game.sign3("16   •   К ХВОСТУ" if k<0 else "14   •   К ГОЛОВЕ",Vector3(0,2.38,z-.11*k),.103,0 if k<0 else PI)
+  game.sign3("16   •   К ХВОСТУ" if k<0 else "14   •   К ГОЛОВЕ",Vector3(0,2.38,z-.11*k),.103,0.0 if k<0 else PI)
  game.door(15)
 
 func beds(z,k,i):
@@ -365,7 +365,7 @@ func tea_table():
  bake(pivot)
  l=mount
  game.lamp(Vector3(-1.39,1.42,.85),"ffa95c",.15,.82,"tea")
- var fill=game.lamp(Vector3(-.745,1.436,1.203),"a5c1df",.36,1.64,"sky")
+ game.lamp(Vector3(-.745,1.436,1.203),"a5c1df",.36,1.64,"sky")
  var light=game.lamp(l-Y*.092,"ffbc76",.45,1.83,"tea")
  light.name="TeaLight"
  light.shadow_enabled=true
@@ -420,15 +420,15 @@ func make_mug(parent):
  wall.height=.138
  wall.cap_top=false
  wall.radial_segments=48
- var shell=MeshInstance3D.new()
- shell.mesh=wall
- shell.position.y=-.009
+ var wall_mesh=MeshInstance3D.new()
+ wall_mesh.mesh=wall
+ wall_mesh.position.y=-.009
  var enamel=StandardMaterial3D.new()
  enamel.cull_mode=BaseMaterial3D.CULL_DISABLED
  enamel.albedo_color=Color("998463")
  enamel.roughness=.35
- shell.material_override=enamel
- parent.add_child(shell)
+ wall_mesh.material_override=enamel
+ parent.add_child(wall_mesh)
  var liquid=MeshInstance3D.new()
  liquid.name="Tea"
  liquid.mesh=geo["c"]
@@ -663,7 +663,7 @@ func hatch():
    soft(stripe,Vector3(.291,.121,.012),.005,"b9b08b",4)
    var num=Label3D.new()
    num.position=stripe+Z*k*.012
-   num.rotation.y=0 if k==1 else PI
+   num.rotation.y=0.0 if k==1 else PI
    num.text="%02d"%(n+1 if k==1 else n)
    num.modulate=Color("22231e")
    num.font_size=64
@@ -712,8 +712,8 @@ func closet():
  for side in [-1,1]:
   for j in [1,2,4,5]:
    var z=-7.5+3*j
-   var q=Vector3(.636*side,2.135,z)
-   line(q-Z*1.14,q+Z*1.14,.017,B)
+   var rail_center=Vector3(.636*side,2.135,z)
+   line(rail_center-Z*1.14,rail_center+Z*1.14,.017,B)
    var extent=.37+(.94 if (j==4 and side==1) else .0)
    var key="cloth"+str(j)+str(side)
    if not geo.has(key):
@@ -721,8 +721,8 @@ func closet():
      var w=extent*u
      var a=u*TAU*(6 if extent<.7 else 11)
      return Vector3(-side*(.015+.044*sin(a+v*1.37)+.016*sin(2*a-v)+.027*v),-.018-v*(.884+.012*sin(a)+.03*sin(u*9)),1.12-w-.062*v*sin(PI*u)))
-   put(key,q,Vector3.ONE,"7d6759" if j%2==0 else "69635f",5)
-   for i in 7:ring(q+Z*(1.12-extent*i/6.),.022,.005,B,4,X*H)
+   put(key,rail_center,Vector3.ONE,"7d6759" if j%2==0 else "69635f",5)
+   for i in 7:ring(rail_center+Z*(1.12-extent*i/6.),.022,.005,B,4,X*H)
  var p=Vector3(-1.165,1.86,-.21)
  for s in [-1,1]:
   var shoulder=p+X*.165*s
@@ -736,8 +736,8 @@ func closet():
  for i in 6:
   egg(p+Z*.091-Y*(.128+.104*i),Vector3(.021,.021,.013),B,4)
  for j in 6:
-  var q=Vector3(1.524,1.865,-6.8+j*2.7)
-  line(q-Y*.27,q+Y*.23,.03,S)
+  var post_center=Vector3(1.524,1.865,-6.8+j*2.7)
+  line(post_center-Y*.27,post_center+Y*.23,.03,S)
  var q=Vector3(-1.332,.862,1.395)
  for i in 3:
   var p0=q+Y*i*.017

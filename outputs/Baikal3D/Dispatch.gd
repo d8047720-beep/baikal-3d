@@ -125,7 +125,7 @@ func tune(freq,signal_level,found,msg,locked,playing):
  write("instruction",msg)
  write("keys","Идёт передача     •     Esc   отойти" if playing else "A / D   или колесо    частота          E    принять сигнал          Esc    отойти" if found<2 else "Обе записи в блокноте     •     E   вернуться в вагон")
 
-func inspection(id,asked,readout,chosen,notice,speaking):
+func inspection(id,asked,readout,chosen,notice,_speaking):
  var n=chapter.verdicts.size()
  write("no","ДОСМОТР     /     %02d   ИЗ   03        •        № %d"%[n+1,[613,472,385][id]])
  write("person",chapter.NAMES[id])

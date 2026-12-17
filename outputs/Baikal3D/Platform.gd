@@ -298,7 +298,7 @@ func walk(dt):
  var v:Vector3=game.input_router.movement()
  move(dt,v,game.input_router.held(&"sprint"))
 
-func move(dt,v,sprint):
+func move(_dt,v,sprint):
  var speed=5.1 if sprint else 2.96
  var start=walker.position
  walker.velocity=walker.global_basis*v*speed-Y*1.8

@@ -653,8 +653,8 @@ func win():
   var mm=obj.multimesh
   if not mm.mesh is CylinderMesh:continue
   for i in mm.instance_count:
-   var tr=mm.get_instance_transform(i)
-   if absf(tr.origin.y-.492)<.001:wheels.append([mm,i,tr])
+   var wheel_transform=mm.get_instance_transform(i)
+   if absf(wheel_transform.origin.y-.492)<.001:wheels.append([mm,i,wheel_transform])
  movie(0.)
 
 func movie(dt):
@@ -697,9 +697,9 @@ func movie(dt):
   var shift=.244*t*t
   for obj in train:obj.position.z=train[obj]+shift
   for row in wheels:
-   var tr=row[2]
-   tr.basis=Basis(Vector3.RIGHT,shift/.498)*tr.basis
-   row[0].set_instance_transform(row[1],tr)
+   var wheel_transform=row[2]
+   wheel_transform.basis=Basis(Vector3.RIGHT,shift/.498)*wheel_transform.basis
+   row[0].set_instance_transform(row[1],wheel_transform)
   for obj in p.building.moving:obj.visible=false
   if t<6.:
    p.camera.position=Vector3(-8.+shift,2.08,13.57)
@@ -732,7 +732,7 @@ func finish():
  g.voice.near.unit_size=2.1
  g.running=false
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
- w.sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   6 / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[int(left)/60,int(left)%60,w.population(),w.story.OUTCOMES.get(w.story.data.outcome,""),"Список   /   "+w.story.data.writer if w.story.data.writer!="" else "Ремонтов   %d"%w.cleared]
+ w.sheet.text="ПРОДОЛЖЕНИЕ СЛЕДУЕТ\n\nКарымская    →    Кайдалово    →    Урульга\nСпасены   6 / 6     •     Осталось   %02d:%02d     •     В составе   %d\n%s\n%s\n\nM   карта    •    F9   повтор    •    Tab   меню"%[int(int(left)/60.0),int(left)%60,w.population(),w.story.OUTCOMES.get(w.story.data.outcome,""),"Список   /   "+w.story.data.writer if w.story.data.writer!="" else "Ремонтов   %d"%w.cleared]
  if not result_saved:w.sheet.text+="\nРезультат не удалось записать"
  w.sheet.show()
  hide()
@@ -751,7 +751,7 @@ func _draw():
    var a=cold*(1.-i/12.)*.58
    draw_rect(Rect2(i*5,i*5,1440-10*i,810-10*i),Color(.74,.87,1.,a),false,5.1)
   var secs=ceili(left)
-  label_at("%02d:%02d     /     Найдено  %d/6     •     В поезде  %d/6"%[secs/60,secs%60,found,boarded],54,25,Color("ff976b" if secs<=60 else "a4e6d9"))
+  label_at("%02d:%02d     /     Найдено  %d/6     •     В поезде  %d/6"%[int(secs/60.0),secs%60,found,boarded],54,25,Color("ff976b" if secs<=60 else "a4e6d9"))
   label_at(objective,103,21)
   label_at("Здоровье  %d     /     %s   %d     •     1   2   3     /     %s   фонарь%s"%[w.health,w.ARMS[w.weapon],w.stock[w.weapon],g.input_router.binding_label(&"flashlight"),"    •    Отстали  %d"%lag.size() if lag.size() else ""],772,19)
   draw_circle(Vector2(720,405),2.6,Color.WHITE)

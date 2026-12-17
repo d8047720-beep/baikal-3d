@@ -54,9 +54,9 @@ func make_scene(train):
  for obj in intruder.find_children("*","MeshInstance3D",true,false):
   if not obj.mesh:continue
   for i in obj.mesh.get_surface_count():
-   var mat=obj.get_surface_override_material(i)
-   if mat is ShaderMaterial and mat.get_shader_parameter("wool")==true:
-    mat.set_shader_parameter("dye",Vector3(.018,.014,.012))
+   var surface_material=obj.get_surface_override_material(i)
+   if surface_material is ShaderMaterial and surface_material.get_shader_parameter("wool")==true:
+    surface_material.set_shader_parameter("dye",Vector3(.018,.014,.012))
  red=light(Vector3(.72,1.68,-.52),"ff280d",1.3,1.24)
  rim=light(Vector3(.052,1.68,-.703),"8acbff",2.,1.02)
  light(Vector3(-.33,1.31,.11),"88b9c9",.31,1.3)

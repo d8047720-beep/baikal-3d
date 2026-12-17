@@ -30,9 +30,9 @@ func _init():
   var a=direction(PATH[n-1]-i) if n else 2
   var b=direction(PATH[n+1]-i) if n<11 else 0
   target.append([a,b])
-  var turn=randi_range(1,3) if n in [1,3,4,6,8,9,10] else 0
-  turns.append(turn)
-  angles.append(turn*PI*.5)
+  var initial_turn=randi_range(1,3) if n in [1,3,4,6,8,9,10] else 0
+  turns.append(initial_turn)
+  angles.append(initial_turn*PI*.5)
  hide()
 
 func direction(d):

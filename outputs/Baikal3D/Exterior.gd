@@ -71,20 +71,20 @@ func bolt(p,side=false):
  part(p,Vector3(.047,.031,.047),BOLT,Z*H if side else X*H,3)
 
 func label_at(txt,p,angle,sz):
- var sign=Label3D.new()
- sign.text=txt
+ var placard=Label3D.new()
+ placard.text=txt
  if wagon_index>=0:
   p.x+=signf(p.x)*1.02
-  sign.set_meta("wagon",wagon_index)
- sign.position=p+Z*car_z
- sign.rotation.y=angle
- sign.font_size=96
- sign.pixel_size=sz/96.
- sign.outline_size=0
- sign.modulate=Color("c2ae8e")
- sign.visibility_range_end=60.
- add_child(sign)
- return sign
+  placard.set_meta("wagon",wagon_index)
+ placard.position=p+Z*car_z
+ placard.rotation.y=angle
+ placard.font_size=96
+ placard.pixel_size=sz/96.
+ placard.outline_size=0
+ placard.modulate=Color("c2ae8e")
+ placard.visibility_range_end=60.
+ add_child(placard)
+ return placard
 
 func metal(ground):
  var mat=ShaderMaterial.new()

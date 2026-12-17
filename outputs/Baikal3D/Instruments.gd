@@ -276,7 +276,6 @@ func meter(y):
   rect(at,y+11,1,18 if j%5==0 else 8,GOLD)
   if j%10==0:text_line(at-15,y+80,str(500+5*j if radio else j*2),14,PAPER)
  for i in 190:
-  var t=i*.04
   var amp=6.
   rect(340+i*4,y+43+amp*sin(i*.36-time*8.),4,2,BLUE)
  rect(x-2,y+4,4,91,PAPER if ok else COLOR[0])

@@ -64,7 +64,7 @@ func sample_light():
 func label():
  var minutes=floori(hour*60.)
  var condition="Метель" if storm>.74 else "Снег" if storm>.23 else "Ясно"
- return "%02d:%02d   ·   %s"%[minutes/60,minutes%60,condition]
+ return "%02d:%02d   ·   %s"%[int(minutes/60.0),minutes%60,condition]
 
 func shortcut(e):
  if not e is InputEventKey or not e.pressed or e.echo or not game.running:return false

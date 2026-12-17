@@ -144,7 +144,7 @@ func sip():
  sipping=1.48
  return true
 
-func advance(dt,walking):
+func advance(dt,_walking):
  if not visible:return
  clock+=dt
  if not returning and pending and sipping<=0.:
@@ -236,7 +236,7 @@ func build_torch():
  spill.light_energy=.034
  spill.omni_range=.245
 
-func hold_light(dt,walking):
+func hold_light(dt,_walking):
  var use=g.torch.visible and not g.cup
  raised=move_toward(raised,1. if use else 0.,dt*3.65)
  flashlight.visible=raised>0. and not g.cup

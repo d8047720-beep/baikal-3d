@@ -449,7 +449,7 @@ func advance_radio(dt):
  var strength=1.-smoothstep(0.,54.,delta)
  var locked=delta<=3.5
  station.radio_pose(frequency,strength,heard)
- noise.volume_db=-80 if g.vol<-50 or heard==3 else -38 if playing>0. else -14.-strength*17.
+ noise.volume_db=-80.0 if g.vol<-50 or heard==3 else -38.0 if playing>0. else -14.-strength*17.
  var msg="Вращай ручку. Чем ближе передатчик, тем сильнее сигнал."
  if locked:msg="Передача уже записана. Найди второй сигнал." if heard&(1<<i) else "Сигнал чистый. Нажми E, чтобы записать передачу."
  elif heard!=0:msg="Ищи второй голос "+("справа по шкале." if heard==1 else "слева по шкале.")

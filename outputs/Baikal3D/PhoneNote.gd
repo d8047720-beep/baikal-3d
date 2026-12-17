@@ -9,8 +9,8 @@ var elapsed=0.
 var tone_done=false
 var playback_done=false
 
-func setup(owner):
- game=owner
+func setup(host):
+ game=host
 
 func set_letter(text):
  letter_open=true

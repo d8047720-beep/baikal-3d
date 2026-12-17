@@ -89,9 +89,9 @@ func building():
  # Breached entrances, central pavilion and canopy.
  for z in [6.5,-11.]:
   for side in [-1,1]:
-   var p=Vector3(10.78,0,z+side*(4.6 if z>0 else 2.24))
-   b(p+Y*3.42,Vector3(.64,5.,.66),TRIM)
-   for y in [1.17,5.59]:b(p+Y*y,Vector3(.93,.43,.93),STONE)
+   var pillar_base=Vector3(10.78,0,z+side*(4.6 if z>0 else 2.24))
+   b(pillar_base+Y*3.42,Vector3(.64,5.,.66),TRIM)
+   for y in [1.17,5.59]:b(pillar_base+Y*y,Vector3(.93,.43,.93),STONE)
   var wide=10.4 if z>0 else 5.67
   b(Vector3(13.45,5.94,z),Vector3(8.32,.37,wide),ROOF)
   b(Vector3(13.45,6.17,z),Vector3(8.5,.15,wide),ICE)

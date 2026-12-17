@@ -197,8 +197,8 @@ func tick(dt):
   var u=maxf(0.,(phase-.58)/.42)
   var reach=stride*.29/scale.y
   var z=reach-phase*stride/scale.y if phase<.58 else lerpf(-reach,reach,smoothstep(0.,1.,u))
-  var lift=.091*sin(PI*u)
-  var ankle=Vector3(0,.103+lift*effort-hip,z*effort)
+  var stride_height=.091*sin(PI*u)
+  var ankle=Vector3(0,.103+stride_height*effort-hip,z*effort)
   plant(side_id,ankle,effort*.33*sin(PI*u),phase<.58 and effort>.32)
   var gesture=activity if sign_x<0 else 0.
   var arc=cos(TAU*phase)*effort

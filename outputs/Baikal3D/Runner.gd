@@ -72,11 +72,11 @@ var pack:Node3D
 func move_runner(dt,point,heading,player,platform=true,crouch_drop=0.):
  var p=point
  if platform and not infected:
-  var offset=0.
+  var dodge_target=0.
   var gap=Vector2(p.x-player.x,p.z-player.z).length()
   if gap<1.38 and p.z>-14.:
-   offset=(.67 if p.x>=player.x else -.67)*(1.-smoothstep(.42,1.38,gap))
-  dodge=move_toward(dodge,offset,dt*2.35) if dt>0. else 0.
+   dodge_target=(.67 if p.x>=player.x else -.67)*(1.-smoothstep(.42,1.38,gap))
+  dodge=move_toward(dodge,dodge_target,dt*2.35) if dt>0. else 0.
   p.x=clampf(p.x+dodge,2.09,8.75)
  if dt<=0.:
   anchors.clear()
@@ -141,9 +141,9 @@ func move_runner(dt,point,heading,player,platform=true,crouch_drop=0.):
   var z=reach-phase*stride_length/scale.z
   if phase>contact:
    z=lerpf(-reach,reach,smoothstep(.21,.91,u))-.133*stride_blend*sin(PI*minf(u/.491,1.))+.062*sin(PI*smoothstep(.62,1.,u))
-  var lift=power*(lerpf(.082,.27,stride_blend)*sin(PI*pow(u,.76))+.026*sin(TAU*u))
-  var ankle=Vector3(-balance,.1+lift-hip,z*power)
-  plant(side,ankle,lift*.76+(.18+.36*stride_blend)*power*sin(PI*minf(u*1.65,1.)),phase<=contact and power>.28,platform)
+  var stride_height=power*(lerpf(.082,.27,stride_blend)*sin(PI*pow(u,.76))+.026*sin(TAU*u))
+  var ankle=Vector3(-balance,.1+stride_height-hip,z*power)
+  plant(side,ankle,stride_height*.76+(.18+.36*stride_blend)*power*sin(PI*minf(u*1.65,1.)),phase<=contact and power>.28,platform)
   var swing=sin((phase-.415)*TAU)*power
   var wrist=Vector3(sign_x*(.244+.039*cos(TAU*phase)),pelvis+.285+.17*swing,.232+.323*swing)
   if not infected:
@@ -198,7 +198,7 @@ func clear_boarding_tread(side:String,hip:Vector3,ankle:Vector3,roll:float)->Vec
  var exit:Vector3=stage.EXIT
  var into_station:Transform3D=stage.global_transform.affine_inverse()*skeleton.global_transform
  var pitches:=Quaternion(Vector3.RIGHT,roll)
- var lift:=0.
+ var clearance:=0.
  # This boot releases its lower-step plant into the upper riser. Lead that
  # existing transfer before its XZ anchor changes, rather than snapping up.
  var upper_transfer:=1.-smoothstep(exit.x+.255,exit.x+.42,position.x) if side==".R" else 0.
@@ -214,8 +214,8 @@ func clear_boarding_tread(side:String,hip:Vector3,ankle:Vector3,roll:float)->Vec
    var high:=1.-smoothstep(-.006,.14,high_out)
    var surface:=exit.y+maxf(.174*low,.291*high)
    if upper_transfer>0. and low>.5:surface=maxf(surface,exit.y+.174+.117*upper_transfer)
-   lift=maxf(lift,surface-mid.y)
- return ankle+Vector3.UP*(minf(lift,.318)/maxf(.01,into_station.basis.y.length()))
+   clearance=maxf(clearance,surface-mid.y)
+ return ankle+Vector3.UP*(minf(clearance,.318)/maxf(.01,into_station.basis.y.length()))
 
 func solve_leg(side,ankle,roll):
  var length1=legs[side][2]

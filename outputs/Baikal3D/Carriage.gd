@@ -91,7 +91,7 @@ static func build(g,n):
    var p=Vector3(s*1.54,1.49,face)
    g.box(p,Vector3(.76,.59,.056),"282d2b")
    g.box(p-Vector3(0,0,end*.036),Vector3(.713,.542,.021),accent)
-   g.sign3("✚" if med else "%02d"%n,p-Vector3(0,0,end*.055),.29,PI if end>0 else 0)
+   g.sign3("✚" if med else "%02d"%n,p-Vector3(0,0,end*.055),.29,PI if end>0 else 0.0)
    g.box(p+Vector3(0,.38,0),Vector3(.64,.086,.14),g.STEEL)
    g.lamp(p+Vector3(0,.28,-end*.26),"a0d4c8" if med else "ffb572",.49,1.55)
   for i in 3:
@@ -160,22 +160,22 @@ static func build(g,n):
   g.lamp(Vector3(.97,2.,g.watch.EXIT_Z),"ff7931",1.,2.2)
 
 static func curtain(g,room,side,z,med):
- var curtain=MeshInstance3D.new()
+ var curtain_mesh=MeshInstance3D.new()
  var drop=1.89 if med else 1.18
  var reach=1.08 if med else .56
- curtain.mesh=g.sleeper.grid(42,9,func(u,v):
+ curtain_mesh.mesh=g.sleeper.grid(42,9,func(u,v):
   var fold=sin(u*TAU*7.1+v*.63)
   var x=.055*fold+.08*v*v
   return Vector3(-side*x,-drop*v+v*.018*fold,u*reach*(.83+.18*v)+.051*v*v))
  var material=g.hands.cloth.duplicate()
  material.albedo_color=Color("679991" if med else "8b614e")
  material.cull_mode=BaseMaterial3D.CULL_DISABLED
- curtain.material_override=material
- curtain.position=Vector3(side*1.63,2.22,z-1.11)
- room.add_child(curtain)
- register_sway(room,curtain,z+side,false)
+ curtain_mesh.material_override=material
+ curtain_mesh.position=Vector3(side*1.63,2.22,z-1.11)
+ room.add_child(curtain_mesh)
+ register_sway(room,curtain_mesh,z+side,false)
  g.box(Vector3(side*1.63,2.25,z),Vector3(.032,2.34,.032),g.BRASS,1,Vector3(PI/2,0,0))
- for j in 7:g.box(curtain.position+Vector3(0,.016,.119*j*reach),Vector3(.024,.092,.03),g.DARK)
+ for j in 7:g.box(curtain_mesh.position+Vector3(0,.016,.119*j*reach),Vector3(.024,.092,.03),g.DARK)
 
 static func strap(g,s,z):
  var node=Node3D.new()

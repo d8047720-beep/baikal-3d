@@ -282,7 +282,7 @@ func apply_render(view: Viewport) -> void:
   view.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR
   view.scaling_3d_scale=scale
  var samples:=int(_values.msaa_3d)
- if view.msaa_3d!=samples:view.msaa_3d=samples
+ if view.msaa_3d!=samples:view.msaa_3d=samples as Viewport.MSAA
 
 func window_snapshot() -> Dictionary:
  if DisplayServer.get_name()=="headless":return {}

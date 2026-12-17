@@ -375,7 +375,8 @@ func advance(dt):
   t.stun=maxf(0.,t.stun-dt)
   t.phase+=dt
   t.immune=maxf(0.,t.immune-dt)
-  var victim=contact(t,dt) if t.rise<=0 else null
+  var victim: Variant = null
+  if t.rise<=0: victim=contact(t,dt)
   if victim!=null and distance<1.6:
    infections.erase(t.n)
    victim=null

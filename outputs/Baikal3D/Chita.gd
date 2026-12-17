@@ -363,7 +363,7 @@ func build(g):
   actor.spawn(self,i,i>=8)
   crowd.append(actor)
   if i<STATION_CAST.size():actor.set_meta("station_role",STATION_CAST[i][0])
- for sound in [bed,steps,fx,title_music,title_train,station_voice]:add_child(sound)
+ for player_node in [bed,steps,fx,title_music,title_train,station_voice]:add_child(player_node)
  station_voice.name="StationConversation"
  station_voice.unit_size=3.
  station_voice.max_distance=12.
@@ -385,7 +385,7 @@ func whole_pcm16_loop(source: AudioStreamWAV) -> AudioStreamWAV:
  var score: AudioStreamWAV=source.duplicate()
  score.loop_mode=AudioStreamWAV.LOOP_FORWARD
  score.loop_begin=0
- score.loop_end=score.data.size()/(4 if score.stereo else 2)
+ score.loop_end=score.data.size() >> (2 if score.stereo else 1)
  return score
 
 func stop_title_mix():
@@ -508,7 +508,7 @@ func start(bridge_texture:Texture2D=null):
  station_gesture_target.clear()
  remaining=26.
  danger=0.
- bed.volume_db=PLATFORM_DUCK_DB if game.vol>-50 else -80
+ bed.volume_db=PLATFORM_DUCK_DB if game.vol>-50 else -80.0
  if not bed.playing and DisplayServer.get_name()!="headless":bed.play()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if auto else Input.MOUSE_MODE_CAPTURED
  for actor in crowd:actor.show()
