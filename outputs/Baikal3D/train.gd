@@ -1878,6 +1878,7 @@ func _notification(what):
 func shutdown():
  _release_pause()
  set_process(false)
+ journey_audio.stop_sounds()
  watch.stop_sounds()
  for actor in roster.workers:
   actor.footfall.stop()

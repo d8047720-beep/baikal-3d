@@ -79,6 +79,12 @@ func bind(host):
   air_gate.stream=wind
  air_player.volume_db=-80.
 
+func stop_sounds():
+ live=false
+ for player in [air_player,air_gate,foot,door]:
+  player.stop()
+  player.stream=null
+
 func _exit_tree():
  for id in created:
   var idx=AudioServer.get_bus_index(id)
