@@ -116,8 +116,9 @@ func open(which,selected=-1):
   host.menu_order=[9]
  else:
   host.menu_order=[10,11,14,15,9] if host.game.has_method("open_player_settings") else [10,11,14,9]
- if page==0 and preload("res://Checkpoint.gd").fetch()!=null and ("--script" not in OS.get_cmdline_args() or host.get_tree().has_meta("load_duty") or "--resume-test" in OS.get_cmdline_user_args()):
-  host.menu_order.push_front(13)
+ if page==0 and ("--script" not in OS.get_cmdline_args() or host.get_tree().has_meta("load_duty") or host.get_tree().has_meta("load_chita") or "--resume-test" in OS.get_cmdline_user_args()):
+  if preload("res://Checkpoint.gd").fetch()!=null or preload("res://ChitaCheckpoint.gd").fetch()!=null:
+   host.menu_order.push_front(13)
  arrange(reel.index)
  host.select(selected if selected in host.menu_order else host.menu_order[0])
 

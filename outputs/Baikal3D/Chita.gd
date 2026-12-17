@@ -288,7 +288,7 @@ func refresh_subtitle_preferences()->void:
 func open_about_page()->void:
  menu.open(16)
 
-func choose(i):
+func choose(i, slot: StringName=&"auto"):
  if mode!="menu":return
  if i==15:
   game.open_player_settings()
@@ -297,11 +297,22 @@ func choose(i):
  if i!=choice:select(i)
  match i:
   13:
-   var saved=preload("res://Checkpoint.gd").fetch()
+   var rail_source=preload("res://Checkpoint.gd")
+   var station_source=preload("res://ChitaCheckpoint.gd")
+   var saved=rail_source.fetch()
+   var station_saved=station_source.fetch()
+   if slot==&"chita":
+    if station_saved!=null:resume_station_checkpoint(station_saved)
+    return
+   if slot==&"auto" and station_saved!=null:
+    var rail_time:int=rail_source.newest_valid_mtime() if saved!=null else 0
+    var station_time:int=station_source.newest_valid_mtime()
+    if saved==null or station_time>rail_time:
+     if resume_station_checkpoint(station_saved):return
    if saved!=null:
     get_tree().set_meta("bulletin_seen",true)
     finish(false,true)
-    preload("res://Checkpoint.gd").restore(game.watch,saved)
+    rail_source.restore(game.watch,saved)
   0:prologue()
   8:menu.open(i)
   9:menu.back()
@@ -910,3 +921,60 @@ func advance(dt):
    return
  yard.flakes.position=yard.to_local(eye.global_position)+Vector3.UP*3.
 
+func resume_station_checkpoint(data)->bool:
+ var checkpoint=preload("res://ChitaCheckpoint.gd")
+ if mode!="menu" or auto or game.intro!=self or game.watch.active or not checkpoint.compatible(self,data):return false
+ # Restore a quiet moment without calling start(): it would replay the PA,
+ # reset the deadline and escort, and emit the opening video/dialogue triggers.
+ remove_postroll_bridge()
+ leave_front()
+ stop_dialogue()
+ game.voice.stream_paused=false
+ mode="run"
+ age=data.age
+ time=data.time
+ pos=data.pos
+ yaw=data.yaw
+ pitch=data.pitch
+ eye.transform=data.eye
+ distance=data.distance
+ foot=data.foot
+ remaining=26.-age
+ near=pos.distance_to(EXIT)<2.32
+ danger=0.
+ pause=false
+ last_call=false
+ bed.stream_paused=false
+ steps.stop()
+ steps.stream_paused=false
+ fx.stop()
+ fx.stream_paused=false
+ watched=data.watched
+ witnessed=data.witnessed
+ station_heard.clear()
+ for id in data.heard:station_heard[id]=true
+ station_gesture_mix=data.gesture_mix.duplicate()
+ station_gesture_mouth=data.gesture_mouth.duplicate()
+ station_gesture_target=data.gesture_target.duplicate()
+ rng.state=data.rng
+ checkpoint.restore_crowd(self,data)
+ status.text=data.status
+ goal.text=data.goal
+ subtitle.text=""
+ caption_time=0.
+ fade.color.a=0.
+ if game.watch.wave.low_flash:
+  for fire in fires:fire.light_energy=STATION_FIRE_STEADY_ENERGY
+ else:
+  for j in fires.size():fires[j].light_energy=2.4+.84*sin(time*13.+j)+.66*cos(time*26.)
+ yard.flakes.position=yard.to_local(eye.global_position)+Vector3.UP*3.
+ update_station_actor(0.)
+ if bed.stream!=null and bed.stream.get_length()>0.:
+  bed.volume_db=-80. if game.vol<-50. else (data.bed_db if data.bed_db>-79. else PLATFORM_BED_DB)
+  if DisplayServer.get_name()!="headless":
+   bed.play(fposmod(data.bed_time,bed.stream.get_length()))
+ game.input_router.neutral_before_move=true
+ game.input_router.guard_next_mouse=true
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ get_tree().set_meta("bulletin_seen",true)
+ return true

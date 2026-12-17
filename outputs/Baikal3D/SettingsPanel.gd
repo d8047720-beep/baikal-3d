@@ -413,8 +413,12 @@ func _finish_binding() -> void:
 
 func consume_key(event:InputEvent) -> bool:
  if not visible:return false
- if not (event is InputEventKey and event.pressed and not event.echo):return false
- var key:int=event.physical_keycode if event.physical_keycode!=0 else event.keycode
+ var key:int=0
+ if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]:
+  key=KEY_ESCAPE
+ elif event is InputEventKey and event.pressed and not event.echo:
+  key=event.physical_keycode if event.physical_keycode!=0 else event.keycode
+ else:return false
  if key==KEY_ESCAPE:
   if display_preview:
    _reject_display()

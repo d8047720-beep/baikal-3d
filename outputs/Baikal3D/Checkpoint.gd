@@ -20,7 +20,16 @@ static func fetch():
  var checkpoint=fetch_checkpoint()
  return checkpoint if checkpoint!=null else fetch_station_result()
 
-static func fetch_checkpoint():
+# Only timestamp packets that Restore can actually read, including a matching
+# evacuation result. A broken primary must not make its older backup look new.
+static func newest_valid_mtime()->int:
+ var source:={}
+ var checkpoint=fetch_checkpoint(source)
+ var run_id=checkpoint.get("run_id","") if checkpoint!=null else null
+ fetch_station_result(run_id,source)
+ return source.get("mtime",0)
+
+static func fetch_checkpoint(source=null):
  for suffix in ["",".bak"]:
   var f=FileAccess.open(path()+suffix,FileAccess.READ)
   if not f:continue
@@ -29,7 +38,9 @@ static func fetch_checkpoint():
   var bytes=f.get_buffer(f.get_length()-32)
   if checksum!=hash_data(bytes):continue
   var data=bytes_to_var(bytes)
-  if data is Dictionary and data.get("schema")==1:return data
+  if data is Dictionary and data.get("schema")==1:
+   if source!=null:source.mtime=FileAccess.get_modified_time(path()+suffix)
+   return data
  return null
 
 static func result_path():
@@ -45,7 +56,7 @@ static func valid_station_result(data):
  var seconds=data.get("seconds")
  return data.get("layout") is Array and seconds is int and seconds>=0 and data.get("population") is int and data.get("repairs") is int and data.get("writer") is String and data.get("outcome_text") is String
 
-static func fetch_station_result(run_id=null):
+static func fetch_station_result(run_id=null,source=null):
  for suffix in ["",".bak"]:
   var f=FileAccess.open(result_path()+suffix,FileAccess.READ)
   if not f or f.get_length()<36 or f.get_length()>2000000:continue
@@ -53,7 +64,9 @@ static func fetch_station_result(run_id=null):
   var bytes=f.get_buffer(f.get_length()-32)
   if checksum!=hash_data(bytes):continue
   var data=bytes_to_var(bytes)
-  if valid_station_result(data) and (run_id==null or data.get("run_id","")==run_id):return data
+  if valid_station_result(data) and (run_id==null or data.get("run_id","")==run_id):
+   if source!=null:source.mtime=maxi(source.get("mtime",0),FileAccess.get_modified_time(result_path()+suffix))
+   return data
  return null
 
 static func save_station_result(data):

@@ -15,7 +15,7 @@ var frame: Control
 var ink: MarginContainer
 var body: VBoxContainer
 var heading: Label
-var meta: Label
+var title_label: Label
 var context_frame: Control
 var context_card: VBoxContainer
 var context_label: Label
@@ -26,7 +26,6 @@ var footer_status: Label
 var panel_stack: VBoxContainer
 var ui_font := SystemFont.new()
 var mono := SystemFont.new()
-var logo_font := SystemFont.new()
 var view: StringName = &"root"
 var payload: Dictionary = {}
 var rows: Array[Button] = []
@@ -34,6 +33,8 @@ var buttons: Dictionary = {}
 var guide_scroll: ScrollContainer
 var selection: StringName = &"resume"
 var pending: StringName = &""
+var confirm_origin: StringName = &"root"
+var load_slot: StringName = &"rail"
 var last_axis := 0
 var status := ""
 var row_height := 51.
@@ -47,8 +48,6 @@ func _ready() -> void:
  ui_font.font_weight=650
  mono.font_names=PackedStringArray(["Consolas","Courier New"])
  mono.font_weight=600
- logo_font.font_names=PackedStringArray(["Impact","Arial Black","Arial"])
- logo_font.font_weight=900
  _build()
  hide()
 
@@ -71,12 +70,7 @@ func _layout() -> void:
  ink.offset_right=inset+left
  ink.offset_bottom=h-(24. if compact else 51.)
  body.add_theme_constant_override("separation",7 if compact else 12)
- var word_size:=clampi(roundi(left*.147),42,79)
- if compact:word_size=mini(word_size,46)
- for label in [frame.get_node("Ink/Body/Brand/White"),frame.get_node("Ink/Body/Brand/Rust")]:
-  label.add_theme_font_size_override("font_size",word_size)
- var reserved:=15. if compact else 21.
- meta.add_theme_font_size_override("font_size",int(reserved))
+ title_label.add_theme_font_size_override("font_size",31 if compact else 43)
  heading.add_theme_font_size_override("font_size",16 if compact else 19)
  context_frame.visible=w>=1020. and h>=530.
  context_frame.position=Vector2(maxf(w*.665,inset+left+70),top+7)
@@ -149,19 +143,9 @@ func _build() -> void:
  body.name="Body"
  body.mouse_filter=Control.MOUSE_FILTER_IGNORE
  ink.add_child(body)
- meta=_label("А С - 0 0 1    /    П А У З А",21,Color("f2dfb6"),mono)
- body.add_child(meta)
- var brand:=HBoxContainer.new()
- brand.name="Brand"
- brand.add_theme_constant_override("separation",12)
- brand.mouse_filter=Control.MOUSE_FILTER_IGNORE
- body.add_child(brand)
- var white:=_label("DEATH",73,CHALK,logo_font)
- white.name="White"
- brand.add_child(white)
- var red:=_label("TRAIN",73,ACCENT,logo_font)
- red.name="Rust"
- brand.add_child(red)
+ title_label=_label("Пауза",43,PAPER)
+ title_label.name="PauseTitle"
+ body.add_child(title_label)
  heading=_label("Игра приостановлена",19,MUTED)
  body.add_child(heading)
  panel_stack=VBoxContainer.new()
@@ -314,27 +298,55 @@ func _render(which: StringName, choose: StringName) -> void:
   pending=&""
   heading.text="Игра приостановлена"
   _row(&"resume","Продолжить")
-  _row(&"settings","Настройки",bool(payload.get("settings",true)),str(payload.get("settings_hint","Настройки сейчас недоступны.")))
+  _row(&"settings","Настройки")
   _row(&"controls","Управление")
-  _row(&"save","Сохранить игру",bool(payload.get("save",false)),str(payload.get("save_hint","Здесь нельзя сохранить игру.")))
-  _row(&"load","Загрузить сохранение",bool(payload.get("load",false)),str(payload.get("load_hint","Контрольной точки нет.")))
-  _row(&"title","В главное меню",bool(payload.get("title",true)))
+  _row(&"save","Сохранить игру")
+  _row(&"load","Загрузить сохранение")
+  _row(&"title","В главное меню")
   footer_hint.text="Esc / Tab  продолжить     •     ↑ ↓  выбор     •     Enter  открыть"
  elif view==&"guide":
   heading.text="Управление"
   _build_guide()
   _row(&"back","Назад")
   footer_hint.text="Esc / Tab  назад     •     ↑ ↓ / колесо  прокрутка"
+ elif view==&"save_unavailable":
+  heading.text="Сохранение в этом эпизоде"
+  _message(str(payload.get("save_hint","Сохранись в безопасном вагоне.")))
+  _row(&"back","Назад")
+  footer_hint.text="Esc / Tab  назад     •     Enter  выбрать"
+ elif view==&"empty":
+  heading.text="Нет доступного сохранения"
+  _message(str(payload.get("load_hint","Здесь появится твоя контрольная точка.")))
+  _row(&"back","Назад")
+  if bool(payload.get("save",false)):_row(&"save","Сохранить игру сейчас")
+  footer_hint.text="Esc / Tab  назад     •     ↑ ↓  выбор     •     Enter  открыть"
+ elif view==&"loads":
+  heading.text="Загрузить сохранение"
+  _message("Выбери контрольную точку. Загрузка не перезаписывает сохранения.")
+  _row(&"back","Назад")
+  for item in payload.get("load_slots",[]):
+   _row(StringName(item.get("id","rail")),str(item.get("name","Рейс")))
+  footer_hint.text="Esc / Tab  назад     •     ↑ ↓  выбор     •     Enter  открыть"
  elif view==&"confirm":
-  heading.text="Вернуться в главное меню?" if pending==&"title" else "Загрузить сохранение?"
-  var box:=PanelContainer.new()
-  box.add_theme_stylebox_override("panel",_shade(DARK))
-  panel_stack.add_child(box)
-  var msg:=_label("Несохранённый прогресс будет потерян.",20,CHALK)
-  msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  box.add_child(msg)
+  var question:="Загрузить сохранение?"
+  var detail:="Несохранённый прогресс будет потерян."
+  var accept:="Загрузить"
+  if pending==&"title":
+   question="Вернуться в главное меню?"
+   accept="В главное меню"
+  elif pending==&"save":
+   question="Заменить сохранение?"
+   detail=str(payload.get("replace_hint","Текущая контрольная точка заменит предыдущую."))
+   accept="Заменить"
+  elif pending==&"load":
+   for item in payload.get("load_slots",[]):
+    if StringName(item.get("id","rail"))==load_slot:
+     detail=str(item.get("name","Рейс"))+"\n"+detail
+     break
+  heading.text=question
+  _message(detail)
   _row(&"cancel","Отмена")
-  _row(&"accept","В главное меню" if pending==&"title" else "Загрузить")
+  _row(&"accept",accept)
   footer_hint.text="Esc / Tab  отменить     •     ↑ ↓  выбор     •     Enter  подтвердить"
  set_status(status)
  _layout()
@@ -345,6 +357,16 @@ func _render(which: StringName, choose: StringName) -> void:
     choice=b
     break
  if is_instance_valid(choice):choice.grab_focus()
+
+func _message(words: String) -> void:
+ var box:=PanelContainer.new()
+ box.add_theme_stylebox_override("panel",_shade(DARK))
+ panel_stack.add_child(box)
+ var msg:=_label(words,20,CHALK)
+ msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ msg.custom_minimum_size.y=46
+ msg.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ box.add_child(msg)
 
 func _build_guide() -> void:
  guide_scroll=ScrollContainer.new()
@@ -393,25 +415,59 @@ func _build_guide() -> void:
   line.add_child(label)
  guide_scroll.scroll_vertical=0
 
+func review_save(info: Dictionary) -> void:
+ payload=info.duplicate(true)
+ var origin:=&"empty" if view==&"empty" else &"root"
+ if not bool(payload.get("save",false)):_render(&"save_unavailable",&"back")
+ elif bool(payload.get("replace",false)):_confirm(&"save",origin)
+ else:action_requested.emit(&"save")
+
+func _confirm(action: StringName, origin: StringName) -> void:
+ pending=action
+ confirm_origin=origin
+ _render(&"confirm",&"cancel")
+
+func _cancel_confirm() -> void:
+ var focus:=selection
+ if confirm_origin==&"empty":focus=&"save"
+ elif confirm_origin==&"loads":focus=load_slot
+ _render(confirm_origin,focus)
+
 func _choose(id: StringName) -> void:
  if not visible:return
  if view==&"root":
   selection=id
-  if buttons[id].disabled:return
   match id:
    &"controls":_render(&"guide",&"back")
-   &"load",&"title":
-    pending=id
-    _render(&"confirm",&"cancel")
+   &"save":review_save(payload)
+   &"load":
+    var slots: Array=payload.get("load_slots",[])
+    if not bool(payload.get("load",false)):_render(&"empty",&"back")
+    elif slots.size()>1:_render(&"loads",&"back")
+    else:
+     load_slot=StringName(slots[0].get("id","rail")) if slots.size()==1 else &"rail"
+     _confirm(&"load",&"root")
+   &"title":_confirm(&"title",&"root")
    _:action_requested.emit(id)
  elif view==&"guide":
   if id==&"back":_render(&"root",&"controls")
+ elif view==&"empty":
+  if id==&"back":_render(&"root",&"load")
+  elif id==&"save":review_save(payload)
+ elif view==&"save_unavailable":
+  if id==&"back":_render(&"root",selection)
+ elif view==&"loads":
+  if id==&"back":_render(&"root",&"load")
+  else:
+   load_slot=id
+   _confirm(&"load",&"loads")
  elif view==&"confirm":
-  if id==&"accept" and pending in [&"load",&"title"]:
-   var accepted:=pending
-   pending=&""
-   action_requested.emit(accepted)
-  elif id==&"cancel":_render(&"root",selection)
+  if id==&"accept":
+   match pending:
+    &"title": action_requested.emit(&"title")
+    &"save": action_requested.emit(&"save_replace")
+    &"load": action_requested.emit(&"load_chita" if load_slot==&"chita" else &"load")
+  elif id==&"cancel":_cancel_confirm()
 
 func _step(step: int) -> void:
  if view==&"guide" and is_instance_valid(guide_scroll):
@@ -428,6 +484,7 @@ func _back() -> void:
  if view==&"root":
   action_requested.emit(&"resume")
  elif view==&"guide":_render(&"root",&"controls")
+ elif view==&"confirm":_cancel_confirm()
  else:_render(&"root",selection)
 
 func _activate() -> void:

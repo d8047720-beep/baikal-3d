@@ -837,9 +837,12 @@ func _ready():
  if "--station-rescue-test" in args or "--spoons-test" in args or "--horde-test" in args or args.is_empty() or "--menu" in args or "--chita-test" in args:
   intro=preload("res://Chita.gd").new()
   intro.build(self)
-  if get_tree().has_meta("load_duty"):
+  if get_tree().has_meta("load_chita"):
+   get_tree().remove_meta("load_chita")
+   if 13 in intro.menu_order:intro.choose.call_deferred(13,&"chita")
+  elif get_tree().has_meta("load_duty"):
    get_tree().remove_meta("load_duty")
-   if 13 in intro.menu_order:intro.choose.call_deferred(13)
+   if 13 in intro.menu_order:intro.choose.call_deferred(13,&"rail")
   elif "--station-rescue-test" in args and not get_tree().has_meta("station_started"):
    get_tree().set_meta("station_started",true)
    debug_station.call_deferred()
@@ -1089,6 +1092,9 @@ func _settings_are_open()->bool:
  return is_instance_valid(control_panel) and control_panel.visible
 
 func _controls_panel_allowed(from_pause:=false)->bool:
+ # Once the host has frozen the scene, authored modal/phase guards are no longer needed.
+ # Retain them for the separate live F10 and title entry paths.
+ if from_pause:return _pause_active()
  if intro!=null:return intro.mode=="menu" and not intro.menu.browsing
  if watch.station.phase!="":return false
  if watch.sortie!=null or watch.console.mode!="" or chapter.mode!="" or tunnel>0.:return false
@@ -1160,10 +1166,73 @@ func _pause_route()->StringName:
  return &"train"
 
 func _pause_save_allowed()->bool:
- return pause_restore.get("route",&"")==&"train" and watch.can_manual_checkpoint() and watch.station.phase==""
+ match pause_restore.get("route",&""):
+  &"chita":return _can_save_chita()
+  &"train":return watch.can_manual_checkpoint() and watch.station.phase==""
+  &"station":
+   # The authored writer/loader handles ready, never a partial outdoor evacuation.
+   return watch.station.phase=="ready" and watch.station.p==null and _ready_station_plan_valid() and watch.Save.fetch_station_result(watch.run_id)==null and watch.can_manual_checkpoint()
+ return false
+
+func _ready_station_plan_valid()->bool:
+ var layout:Array=watch.station.layout
+ if layout.size()!=3:return false
+ var seen:Dictionary={}
+ for sector in layout:
+  if not (sector is int) or sector<0 or sector>=6 or seen.has(sector):return false
+  seen[sector]=true
+ return true
+
+func _chita_checkpoint():
+ return load("res://ChitaCheckpoint.gd") if ResourceLoader.exists("res://ChitaCheckpoint.gd","Script") else null
+
+func _can_save_chita()->bool:
+ var source=_chita_checkpoint()
+ return source!=null and intro!=null and source.can_save(intro)
+
+func _valid_chita_save():
+ var source=_chita_checkpoint()
+ return source.fetch() if source!=null else null
+
+func _pause_slot_occupied()->bool:
+ if pause_restore.get("route",&"")==&"chita":
+  var source=_chita_checkpoint()
+  return source!=null and (FileAccess.file_exists(source.path()) or FileAccess.file_exists(source.path()+".bak"))
+ var target:String=watch.Save.path()
+ return FileAccess.file_exists(target) or FileAccess.file_exists(target+".bak") or watch.Save.fetch_station_result()!=null
+
+func _pause_load_slots()->Array[Dictionary]:
+ var slots:Array[Dictionary]=[]
+ var rail=watch.Save.fetch()
+ if rail is Dictionary:
+  var label:="Рейс · вагон №%02d"%int(rail.get("car",15))
+  if rail.get("type","")=="station_evacuation":label="Карымская · итог эвакуации"
+  elif rail.has("shelters"):label="Карымская · подготовка к эвакуации"
+  slots.append({"id":&"rail","name":label})
+ if _valid_chita_save()!=null:slots.append({"id":&"chita","name":"Чита II · вокзал"})
+ return slots
 
 func _pause_load_allowed()->bool:
- return watch.active and watch.Save.fetch()!=null
+ return not _pause_load_slots().is_empty()
+
+func _pause_save_description(route:StringName)->String:
+ match route:
+  &"chita":
+   if _chita_checkpoint()!=null:return "Возобнови игру и дождись паузы между репликами. Сохранись на платформе, пока рядом нет угрозы. Сейв рейса не изменится."
+   return "На вокзале эту сцену нельзя восстановить. Сохрани игру после посадки, в безопасном вагоне. Твой прежний сейв не изменился."
+  &"station":
+   if watch.station.phase=="ready":return "Это контрольная точка перед выходом. Если результат эвакуации уже записан, он сохраняется отдельно."
+   return "Игра сохраняется перед выходом на Карымской. Текущее спасение людей нельзя сохранить посередине; предыдущая точка не изменена."
+  _:return "Сохраниться можно в безопасном вагоне, когда закончится текущая задача или тревога."
+
+func _pause_empty_description()->String:
+ var rail:String=watch.Save.path()
+ var station=_chita_checkpoint()
+ if FileAccess.file_exists(rail) or FileAccess.file_exists(rail+".bak") or (station!=null and (FileAccess.file_exists(station.path()) or FileAccess.file_exists(station.path()+".bak"))):
+  return "Не удалось прочитать сохранение. Его файлы не изменены."
+ if FileAccess.file_exists("user://death-train-watch-a.json") or FileAccess.file_exists("user://death-train-watch-b.json"):
+  return "Рейс из старой версии хранится отдельно. Эта версия его не открывает и не изменяет."
+ return "Здесь появится контрольная точка. Сохрани игру, когда окажешься в безопасном месте."
 
 func _pause_settings_allowed()->bool:
  return player_settings!=null and ResourceLoader.exists("res://SettingsPanel.gd","Script") and _controls_panel_allowed(true)
@@ -1232,14 +1301,12 @@ func pause_info()->Dictionary:
    detail="Текущая вылазка"
   _:
    if watch.active:detail+=" · %d пассажиров"%watch.population()
- var can_save:=_pause_save_allowed()
- var can_load:=_pause_load_allowed()
- var can_settings:=_pause_settings_allowed()
- var save_hint:="Только в безопасном вагоне" if watch.active else "Сохранение в этом эпизоде недоступно"
- if route==&"station":save_hint="Контрольная точка создаётся перед выходом"
- return {"context":where,"detail":detail,"settings":can_settings,"save":can_save,"load":can_load,"title":true,
-  "save_hint":"" if can_save else save_hint,"load_hint":"" if can_load else "Нет доступной контрольной точки",
-  "settings_hint":"" if can_settings else "Настройки недоступны в этом эпизоде","controls":_pause_control_rows(route)}
+ var slots:=_pause_load_slots()
+ return {"context":where,"detail":detail,"settings":_pause_settings_allowed(),"save":_pause_save_allowed(),
+  "load":not slots.is_empty(),"load_slots":slots,"replace":_pause_slot_occupied(),
+  "save_hint":_pause_save_description(route),"load_hint":_pause_empty_description(),
+  "replace_hint":"Прежняя точка в Чите будет заменена. Сейв рейса и старой версии останется нетронутым." if route==&"chita" else "Текущая контрольная точка заменит предыдущую. Старый рейс из другой версии останется нетронутым.",
+  "controls":_pause_control_rows(route)}
 
 func _pause_stage_flag(route:StringName)->Array:
  match route:
@@ -1333,20 +1400,28 @@ func _pause_action(action:StringName)->void:
   &"settings":
    if _pause_settings_allowed() and open_player_settings(true):pause_panel.suspend()
    else:pause_panel.set_status("Настройки недоступны в этом эпизоде")
-  &"save":
-   if not _pause_save_allowed():
-    pause_panel.set_status("Сохранение доступно только в безопасном вагоне")
+  &"save",&"save_replace":
+   if not _pause_save_allowed() or (action==&"save" and _pause_slot_occupied()):
+    pause_panel.review_save(pause_info())
     return
-   var ok:bool=watch.checkpoint(true)
-   if ok:pause_panel.present(pause_info(),true)
-   pause_panel.set_status("Рейс сохранён" if ok else "Не удалось записать рейс")
-  &"load":
-   if _pause_load_allowed():
+   var ok:=false
+   if pause_restore.get("route",&"")==&"chita":
+    var source=_chita_checkpoint()
+    ok=source!=null and source.save(intro)
+   else:ok=watch.checkpoint(true)
+   pause_panel.present(pause_info(),true)
+   pause_panel.set_status(("Чита II сохранена" if pause_restore.get("route",&"")==&"chita" else "Рейс сохранён") if ok else "Не удалось записать сохранение")
+  &"load",&"load_chita":
+   var existing:=_valid_chita_save()!=null if action==&"load_chita" else watch.Save.fetch()!=null
+   if existing:
     pause_exit_pending=true
-    get_tree().set_meta("load_duty",true)
+    get_tree().set_meta("load_chita" if action==&"load_chita" else "load_duty",true)
     main_menu()
-   else:pause_panel.set_status("Нет доступной контрольной точки")
+   else:
+    pause_panel.present(pause_info(),true)
+    pause_panel.set_status("Нет доступной контрольной точки")
   &"title":
+   pause_exit_pending=true
    main_menu()
 
 func cancel_live_scope()->void:

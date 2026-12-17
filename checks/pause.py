@@ -44,24 +44,35 @@ def main() -> int:
             "DT_PAUSE_CHECK_COPY": str(target),
             "DT_PAUSE_CHECK_PROFILE": str(profile),
         })
-        log = root / 'pause-check.log'
-        try:
-            result = subprocess.run(
-                [command, "--headless", "--audio-driver", "Dummy", "--fixed-fps", "60",
-                 "--path", str(target), "--log-file", str(log), "--script", str(SCRIPT), "--", "--menu"],
-                cwd=target, env=env, timeout=100,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-            )
-        except subprocess.TimeoutExpired:
-            print("PAUSE CHECK timeout", flush=True)
-            return 124
-        notes = log.read_text(encoding='utf-8', errors='replace') if log.is_file() else ''
-        markers = re.findall(r'PAUSE CHECK (\d+)/(\d+)', notes)
-        if result.returncode or not markers or markers[-1][0] != markers[-1][1] or int(markers[-1][1]) < 18:
-            print(notes[-3000:], flush=True)
-            print('PAUSE CHECK missing a complete success marker', flush=True)
-            return result.returncode or 2
-        print('PAUSE CHECK '+ '/'.join(markers[-1]), flush=True)
+        for phase, minimum in (("initial", 32), ("rail", 13), ("platform", 16), ("fallback", 17)):
+            print("PAUSE CHECK phase", phase, flush=True)
+            env["DT_PAUSE_PHASE"] = phase
+            if phase == "fallback":
+                # A failed newer write must not give an old backup priority over Chita.
+                train = target / "rail-test.bin"
+                train.replace(target / "rail-test.bin.bak")
+                train.write_bytes(b"truncated")
+            log = root / f'{phase}.log'
+            try:
+                result = subprocess.run(
+                    [command, "--headless", "--audio-driver", "Dummy", "--fixed-fps", "60",
+                     "--path", str(target), "--log-file", str(log), "--script", str(SCRIPT), "--", "--menu", "--resume-test"],
+                    cwd=target, env=env, timeout=100,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+            except subprocess.TimeoutExpired:
+                print("PAUSE CHECK timeout", flush=True)
+                return 124
+            notes = log.read_text(encoding='utf-8', errors='replace') if log.is_file() else ''
+            for line in notes.splitlines():
+                if line.startswith("Audio files:"):
+                    print(line, flush=True)
+            markers = re.findall(r'PAUSE CHECK (\d+)/(\d+)', notes)
+            if result.returncode or not markers or markers[-1][0] != markers[-1][1] or int(markers[-1][1]) < minimum or "SCRIPT ERROR:" in notes:
+                print(notes[-3000:], flush=True)
+                print('PAUSE CHECK missing a complete success marker', flush=True)
+                return result.returncode or 2
+            print('PAUSE CHECK '+ '/'.join(markers[-1]), flush=True)
         return 0
 
 
